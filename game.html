@@ -146,7 +146,7 @@
   #title .card h1{order:-3} #title .card .lead{order:-2} #title .card .btns{order:-1;margin:0 0 6px}
 
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="hud" class="hidden">
@@ -289,8 +289,8 @@ document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1b2130);
-scene.fog = new THREE.Fog(0x1b2130, 28, 60);
+scene.background = new THREE.Color(0x05080f); // 近未来の会場：暗い空間に光のラインが浮かぶ
+scene.fog = new THREE.Fog(0x05080f, 26, 58);
 const camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 200);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
@@ -299,14 +299,24 @@ function fitScreen() {
   const w = document.documentElement.clientWidth || innerWidth, h = document.documentElement.clientHeight || innerHeight;
   camera.aspect = w / h; camera.updateProjectionMatrix();
   renderer.setSize(w, h);
+  if (composer) composer.setSize(w, h);
   if (typeof updateModeInfo === 'function') updateModeInfo();
 }
 addEventListener('resize', fitScreen);
 addEventListener('orientationchange', () => { setTimeout(fitScreen, 300); setTimeout(fitScreen, 800); });
 if (window.visualViewport) visualViewport.addEventListener('resize', fitScreen);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.4));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+// 光のにじみ（ブルーム）：明るく光る部分だけがにじんで輝いて見える。スマホは重くなるので使わない
+let composer = null;
+if (!IS_TOUCH) Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass'].map(n => import(`three/addons/postprocessing/${n}.js`))).then(([E, R, U, O]) => {
+  const c = new E.EffectComposer(renderer);
+  c.addPass(new R.RenderPass(scene, camera));
+  c.addPass(new U.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.5, 0.78)); // 強さ・広がり・光り始める明るさ
+  c.addPass(new O.OutputPass());
+  composer = c; fitScreen();
+}).catch(() => {}); // 読み込めなくても、ふつうに描く
+scene.add(new THREE.HemisphereLight(0xa9c2ff, 0x0c0f1e, 1.15));
+const sun = new THREE.DirectionalLight(0xe2ebff, 2.0);
 sun.position.set(-5, 18, 7); sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
@@ -320,45 +330,60 @@ function canvasTex(w, h, draw) {
 }
 
 // ================= 体育館・コート =================
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), std(0x2d6a80));
+// 床：暗い床に、うっすら光る格子
+const floorTex = canvasTex(128, 128, x => { x.fillStyle = '#0a0f1d'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(70,160,255,0.22)'; x.lineWidth = 2; x.strokeRect(0, 0, 128, 128); x.strokeStyle = 'rgba(70,160,255,0.08)'; x.beginPath(); x.moveTo(64, 0); x.lineTo(64, 128); x.moveTo(0, 64); x.lineTo(128, 64); x.stroke(); });
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(30, 30);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.35, metalness: 0.35 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-const court = new THREE.Mesh(new THREE.PlaneGeometry(9, 18), std(0xd6853a));
+// コート：深い青の面に、細かい六角形の模様
+const courtTex = canvasTex(256, 512, x => {
+  x.fillStyle = '#12203d'; x.fillRect(0, 0, 256, 512); x.strokeStyle = 'rgba(110,190,255,0.10)'; x.lineWidth = 1.5;
+  const r = 14, w = r * Math.sqrt(3);
+  for (let row = 0; row * r * 1.5 < 540; row++) for (let col = -1; col * w < 280; col++) {
+    const cx = col * w + (row % 2 ? w / 2 : 0), cy = row * r * 1.5; x.beginPath();
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; x[k ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a)); } x.closePath(); x.stroke();
+  }
+});
+const court = new THREE.Mesh(new THREE.PlaneGeometry(9, 18), new THREE.MeshStandardMaterial({ map: courtTex, roughness: 0.3, metalness: 0.25 }));
 court.rotation.x = -Math.PI / 2; court.position.y = 0.002; court.receiveShadow = true; scene.add(court);
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0x6ff4ff }); // ネオンに光るライン
 function addLine(cx, cz, sx, sz) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), lineMat);
   m.rotation.x = -Math.PI / 2; m.position.set(cx, 0.004, cz); scene.add(m);
 }
-addLine(-4.5, 0, 0.05, 18.05); addLine(4.5, 0, 0.05, 18.05);
-addLine(0, -9, 9.05, 0.05); addLine(0, 9, 9.05, 0.05);
-addLine(0, 0, 9, 0.05); addLine(0, 3, 9, 0.05); addLine(0, -3, 9, 0.05);
+addLine(-4.5, 0, 0.06, 18.06); addLine(4.5, 0, 0.06, 18.06);
+addLine(0, -9, 9.06, 0.06); addLine(0, 9, 9.06, 0.06);
+addLine(0, 0, 9, 0.06); addLine(0, 3, 9, 0.06); addLine(0, -3, 9, 0.06);
 
 // 壁と観客席（向きの目印）
-const wallMat = std(0x39415a), standMat = std(0x55395a);
+const wallMat = std(0x0d1426, { metalness: 0.45, roughness: 0.4 }), standMat = std(0x141a30, { metalness: 0.3, roughness: 0.5 });
 for (const [x, z, w, d] of [[0, -17, 30, 0.5], [0, 17, 30, 0.5], [-13, 0, 0.5, 34], [13, 0, 0.5, 34]]) {
   const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 8, d), wallMat); wall.position.set(x, 4, z); scene.add(wall);
   const st = new THREE.Mesh(new THREE.BoxGeometry(w === 30 ? 26 : 1.5, 2.2, d === 34 ? 30 : 1.5), standMat);
   st.position.set(x === 0 ? 0 : x - Math.sign(x) * 1.2, 1.1, z === 0 ? 0 : z - Math.sign(z) * 1.2); scene.add(st);
 }
+// 壁に走る光の帯（上下2本）
+const stripMat = new THREE.MeshBasicMaterial({ color: 0x2bb8ff });
+for (const [x, z, w, d] of [[0, -16.7, 26, 0.06], [-12.7, 0, 0.06, 30], [12.7, 0, 0.06, 30]]) for (const y of [0.9, 6.6]) { const st = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), stripMat); st.position.set(x, y, z); scene.add(st); }
 // 自陣側の壁にだけ明るい帯（どっちが後ろか分かるように）
-const band = new THREE.Mesh(new THREE.BoxGeometry(26, 0.6, 0.1), new THREE.MeshBasicMaterial({ color: 0x3a7bd5 }));
+const band = new THREE.Mesh(new THREE.BoxGeometry(26, 0.6, 0.1), new THREE.MeshBasicMaterial({ color: 0x47b4ff }));
 band.position.set(0, 3.2, 16.7); scene.add(band);
-const band2 = band.clone(); band2.material = new THREE.MeshBasicMaterial({ color: 0xd04848 }); band2.position.z = -16.7; scene.add(band2);
+const band2 = band.clone(); band2.material = new THREE.MeshBasicMaterial({ color: 0xff3f5e }); band2.position.z = -16.7; scene.add(band2);
 
 // ネット
 const netTex = canvasTex(64, 64, x => {
-  x.strokeStyle = 'rgba(15,15,15,0.95)'; x.lineWidth = 2;
+  x.strokeStyle = 'rgba(90,200,255,0.55)'; x.lineWidth = 2;
   for (let i = 0; i <= 64; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); }
 });
 netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(9.8 / 0.4, 1 / 0.4);
 const net = new THREE.Mesh(new THREE.PlaneGeometry(9.8, 1), new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
 net.position.set(0, NET_H - 0.5, 0); scene.add(net);
-const tape = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+const tape = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: 0xc8f8ff })); // 光る白帯
 tape.position.set(0, NET_H - 0.035, 0); scene.add(tape);
 for (const s of [-1, 1]) {
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, NET_H + 0.1, 10), std(0x9aa0aa));
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, NET_H + 0.1, 10), std(0x8a95ad, { metalness: 0.85, roughness: 0.25 }));
   post.position.set(5.1 * s, (NET_H + 0.1) / 2, 0); post.castShadow = true; scene.add(post);
-  const antTex = canvasTex(8, 64, x => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#fff' : '#e02525'; x.fillRect(0, i * 8, 8, 8); } });
+  const antTex = canvasTex(8, 64, x => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#ff3df0'; x.fillRect(0, i * 8, 8, 8); } });
   const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.8, 6), new THREE.MeshBasicMaterial({ map: antTex }));
   ant.position.set(4.5 * s, NET_H - 0.1, 0); scene.add(ant);
 }
@@ -376,6 +401,7 @@ function makeLabel(text, color = '#ffffff') {
 // 関節のある体：腰 → 太もも → ひざ → すね、腰 → 背骨 → 肩 → ひじ → 前腕。
 // ゲームの処理は今までどおり userData.arms[i].rotation.x（腕を上げる角度）だけを決める。
 // 実際の関節は、毎フレーム animatePerson が「移動の速さ・高さ・腕の角度」から自動で決める（走る・しゃがむ・前傾・ひじ）
+// 見た目は「CG人形」：筋肉の流れに沿った形を1色のつやのある質感でつなげ、関節に丸みを入れて継ぎ目を目立たなくする
 const HIP_H = 0.98, LEG_L = 0.90, SKIN = 0xe9c29b, PEOPLE = [];
 const geoCache = {}, matCache = {};
 const gget = (key, make) => geoCache[key] || (geoCache[key] = make());
@@ -385,103 +411,124 @@ function limb(r, len, color, shadow = true) {
   const m = new THREE.Mesh(gget(`c${r}_${len}`, () => new THREE.CapsuleGeometry(r, len - 2 * r, 3, 8)), mget(color));
   m.position.y = -len / 2; m.castShadow = shadow; return m;
 }
-// 関節から下へ垂れる、太さの変わる手足。prof＝[半径, 関節からの深さ] の並び（上から下へ）
-function shaped(key, prof, color, shadow = false, segs = 9) {
-  const geo = gget(key, () => new THREE.LatheGeometry(prof.map(([r, d]) => new THREE.Vector2(r, -d)).reverse(), segs));
-  const m = new THREE.Mesh(geo, mget(color)); m.castShadow = shadow; return m;
+// CG人形の質感：つやのある単色。輪郭のふちが明るく光る（見る向きと面の向きがずれるほど明るい）
+function dollMat(color, rimColor = null, o = {}) {
+  const key = 'doll' + color + '_' + rimColor + '_' + (o.metal ?? ''); if (matCache[key]) return matCache[key];
+  const c = new THREE.Color(color);
+  const m = new THREE.MeshStandardMaterial({ color: c, roughness: o.rough ?? 0.28, metalness: o.metal ?? 0.08, emissive: c.clone().multiplyScalar(o.glow ?? 0.18) });
+  const rim = rimColor != null ? new THREE.Color(rimColor).multiplyScalar(o.rimK ?? 1) : c.clone().lerp(new THREE.Color(0xffffff), 0.5);
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRim = { value: rim };
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  float rimF = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));\n  totalEmissiveRadiance += uRim * pow(rimF, 3.0) * 0.6;');
+  };
+  m.customProgramCacheKey = () => 'dollRim';
+  return (matCache[key] = m);
 }
-// 一人ひとりの違い：肌・髪の色・髪型（並び順で決まるので、開くたびに同じ顔ぶれ）
-const SKINS = [0xeac39d, 0xd9a77e, 0xc48a5e, 0xf1d3b3, 0xb87a4f];
-const HAIRS = [0x16110e, 0x2a1f1a, 0x3d2a1c, 0x0f0d0c, 0x5b3a22];
-let lookSeq = 0;
-// ユニフォームの柄（背番号・脇のライン）。胴は u=0.25 が -z 側、u=0.75 が +z 側になるように巻く
-function jerseyMat(shirt, trim, num, face) {
-  const key = `j${shirt}_${trim}_${num}_${face}`;
-  if (matCache[key]) return matCache[key];
-  const W = 512, Hh = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
-  const x = cv.getContext('2d'), col = '#' + shirt.toString(16).padStart(6, '0'), tc = '#' + trim.toString(16).padStart(6, '0');
-  x.fillStyle = col; x.fillRect(0, 0, W, Hh);
-  // 脇のライン（体の左右＝u 0 と 0.5 のあたり）と、襟・すその縁取り
-  x.fillStyle = tc;
-  for (const u of [0, 0.5, 1]) x.fillRect(u * W - 14, 0, 28, Hh);
-  x.fillRect(0, 0, W, 10); x.fillRect(0, Hh - 8, W, 8);
-  const backU = face > 0 ? 0.75 : 0.25, frontU = face > 0 ? 0.25 : 0.75;
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = tc;
-  x.font = 'bold 96px "Arial Black", Arial, sans-serif'; x.fillText(String(num), backU * W, Hh * 0.44); // 背中：大きく
-  x.font = 'bold 50px "Arial Black", Arial, sans-serif'; x.fillText(String(num), frontU * W, Hh * 0.33); // 胸：小さく
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return (matCache[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+// 関節から下へ垂れる、太さの変わる部品。prof＝[半径, 関節からの深さ] の並び（上から下へ）。両端は丸く閉じる
+function shaped(key, prof, mat, shadow = true, segs = 12) {
+  const geo = gget(key, () => {
+    const pts = prof.map(([r, d]) => new THREE.Vector2(r, -d));
+    const top = prof[0], bot = prof[prof.length - 1];
+    pts.unshift(new THREE.Vector2(0.001, -top[1] + top[0] * 0.6)); pts.push(new THREE.Vector2(0.001, -bot[1] - bot[0] * 0.6)); // 端を丸める
+    return new THREE.LatheGeometry(pts.reverse(), segs);
+  });
+  const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; return m;
 }
-// 顔（目・まゆ・口）を描いた頭の柄。球は u=0.75 が -z 側、u=0.25 が +z 側
-function faceMat(skin, face, hair) {
-  const key = `f${skin}_${face}_${hair}`;
-  if (matCache[key]) return matCache[key];
-  const W = 256, Hh = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
-  const x = cv.getContext('2d'), sc = '#' + skin.toString(16).padStart(6, '0'), hc = '#' + hair.toString(16).padStart(6, '0');
-  x.fillStyle = sc; x.fillRect(0, 0, W, Hh);
-  const cu = (face > 0 ? 0.75 : 0.25) * W, ey = Hh * 0.47;
-  x.fillStyle = '#1b1411';
-  for (const s of [-1, 1]) {
-    x.beginPath(); x.ellipse(cu + s * 13, ey, 3.2, 4.2, 0, 0, Math.PI * 2); x.fill(); // 目
-    x.fillStyle = hc; x.fillRect(cu + s * 13 - 7, ey - 12, 14, 3.2); x.fillStyle = '#1b1411'; // まゆ
+const ball_ = (key, r, mat, x, y, z, sx = 1, sy = 1, sz = 1, shadow = false) => {
+  const m = new THREE.Mesh(gget(key, () => new THREE.SphereGeometry(r, 14, 10)), mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = shadow; return m;
+};
+// いくつかの形を1つにまとめる（指のある手など。部品の数を増やさずに細かい形を作る）
+function mergeGeos(parts) {
+  const pos = [], nor = [], idx = []; let off = 0;
+  for (const [geo, mat4] of parts) {
+    const g = geo.clone(); g.applyMatrix4(mat4);
+    const p = g.attributes.position.array, n = g.attributes.normal.array;
+    for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
+    const ix = g.index ? g.index.array : [...Array(p.length / 3).keys()];
+    for (const i of ix) idx.push(i + off);
+    off += p.length / 3;
   }
-  x.fillStyle = 'rgba(0,0,0,0.13)'; x.fillRect(cu - 2.5, ey + 3, 5, 12); // 鼻の影
-  x.strokeStyle = '#7a3e34'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(cu - 8, ey + 23); x.quadraticCurveTo(cu, ey + 26, cu + 8, ey + 23); x.stroke(); // 口
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  return (matCache[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 }));
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx);
+  return out;
 }
-// opts.num＝背番号、opts.look＝見た目の番号（同じ人を別の人形で表すとき〔サーバー〕にそろえる）、opts.shorts／trim＝色
+const M4 = (x, y, z, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), new THREE.Vector3(sx, sy, sz));
+// 手：手のひら＋4本の指＋親指（親指は体の前側＝-z を向く）
+const handGeo = () => gget('handDoll', () => {
+  const parts = [[new THREE.SphereGeometry(0.048, 12, 8), M4(0, -0.035, 0, 0, 0, 0.42, 1.05, 0.9)]];
+  for (let i = 0; i < 4; i++) parts.push([new THREE.CapsuleGeometry(0.0105, 0.055 + (i === 1 || i === 2 ? 0.012 : 0), 3, 6), M4(0, -0.115 - (i === 1 || i === 2 ? 0.006 : 0), -0.03 + i * 0.02, 0, 0)]);
+  parts.push([new THREE.CapsuleGeometry(0.012, 0.045, 3, 6), M4(0, -0.05, -0.048, -0.7, 0)]);
+  return mergeGeos(parts);
+});
+// 足：かかとからつま先へ細くなる形（前＝-z）
+const footGeo = () => gget('footDoll', () => mergeGeos([
+  [new THREE.SphereGeometry(0.045, 12, 8), M4(0, 0, 0.03, 0, 0, 0.95, 0.75, 1.25)],
+  [new THREE.SphereGeometry(0.043, 12, 8), M4(0, -0.008, -0.07, 0, 0, 1.05, 0.55, 1.5)],
+]));
+// チームの色（呼び出し側のユニフォームの色を、人形の色に置き換える）
+// 近未来のスーツ：つやのある暗い色の体に、チーム色に光るネオン（バイザー・胸のコア・ベルト・ひざと手首のリング）
+const SUITS = {
+  0x2f6fd6: { suit: 0x1b2d55, neon: 0x3ad6ff }, // 味方
+  0x2bb673: { suit: 0x143d30, neon: 0x3dffa6 }, // 味方のリベロ
+  0xd04040: { suit: 0x45141f, neon: 0xff3b55 }, // 相手
+  0xe8c33a: { suit: 0x423411, neon: 0xffd23a }, // 相手のリベロ
+  hero:     { suit: 0xe9eef8, neon: 0xffcf4a },  // 自分（セッター）：白いパールのスーツに金色の光
+};
+const neonMat = c => matCache['neon' + c] || (matCache['neon' + c] = new THREE.MeshBasicMaterial({ color: c }));
+// 光るリング（関節に巻く）。体の向きに関係なく同じ形
+const ring_ = (r, tube, mat, y, sx = 1, sz = 1) => { const m = new THREE.Mesh(gget(`ring${r}_${tube}`, () => new THREE.TorusGeometry(r, tube, 6, 20)), mat); m.rotation.x = Math.PI / 2; m.position.y = y; m.scale.set(sx, 1, sz); return m; };
 function makePerson(shirt, label, labelColor, faceOpt = null, opts = {}) {
   const g = new THREE.Group();
   const face = faceOpt ?? (shirt === 0xd04040 ? -1 : 1); // 向き：味方は相手コート（-z）、相手はこちら（+z）を向く
-  const look = opts.look ?? lookSeq++;
-  const skin = SKINS[(look * 7 + 3) % SKINS.length], hairC = HAIRS[(look * 5 + 1) % HAIRS.length], style = (look * 3 + 1) % 4;
-  const trim = opts.trim ?? (face < 0 ? 0xffffff : 0xf2f2f2), shortsC = opts.shorts ?? (face < 0 ? 0x1a1a1f : 0x162038);
-  const num = opts.num ?? (1 + (look * 7) % 18);
+  const pal = SUITS[opts.hero ? 'hero' : shirt] || SUITS[0x2f6fd6];
+  const mat = opts.hero ? dollMat(pal.suit, pal.neon, { metal: 0.45, rough: 0.2, glow: 0.35, rimK: 1.6 }) : dollMat(pal.suit, pal.neon, { metal: 0.55, rough: 0.3, glow: 0.1 });
+  const neon = neonMat(pal.neon);
   const body = new THREE.Group(); g.add(body); // フライングのときは、この土台ごと前へ倒して滑らせる
   const hips = new THREE.Group(); hips.position.y = HIP_H; body.add(hips);
-  // 短パン（腰まわり）
-  const shorts = shaped('shorts', [[0.19, -0.1], [0.2, 0.0], [0.215, 0.1], [0.22, 0.16]], shortsC, true, 12);
-  shorts.scale.z = 0.72; hips.add(shorts);
+  // 骨盤（前後に少し平たい）
+  const pelvis = shaped('pelvis', [[0.15, -0.1], [0.175, -0.02], [0.185, 0.06], [0.16, 0.13]], mat, true, 16);
+  pelvis.scale.z = 0.7; hips.add(pelvis);
+  hips.add(ring_(0.168, 0.011, neon, 0.1, 1, 0.7)); // ベルト
   const legs = [];
   for (const s of [-1, 1]) {
-    const th = new THREE.Group(); th.position.set(0.11 * s, -0.04, 0); hips.add(th);
-    const leg = shaped('shortLeg', [[0.1, 0], [0.098, 0.17]], shortsC); th.add(leg); // 短パンの裾
-    th.add(shaped('thigh', [[0.088, 0.02], [0.09, 0.12], [0.08, 0.3], [0.064, 0.44], [0.06, 0.47]], skin, true)); // 太もも（付け根が太い）
+    const th = new THREE.Group(); th.position.set(0.095 * s, -0.04, 0); hips.add(th);
+    th.add(shaped('thighD', [[0.088, 0.0], [0.094, 0.07], [0.086, 0.2], [0.072, 0.34], [0.058, 0.46]], mat)); // 太もも：付け根が太く、ひざへ細くなる
     const kn = new THREE.Group(); kn.position.y = -0.46; th.add(kn);
-    const pad = new THREE.Mesh(gget('pad', () => new THREE.CylinderGeometry(0.074, 0.074, 0.12, 10)), mget(0x26292f)); kn.add(pad); // ひざのサポーター
-    kn.add(shaped('shin', [[0.058, 0.02], [0.066, 0.12], [0.056, 0.24], [0.044, 0.33]], skin, true)); // すね（ふくらはぎのふくらみ）
-    kn.add(shaped('sock', [[0.046, 0.31], [0.042, 0.43]], 0xf4f4f4)); // ソックス
-    const shoe = new THREE.Mesh(gget('shoe', () => new THREE.BoxGeometry(0.1, 0.065, 0.25)), mget(0xf0f0f0));
-    shoe.position.set(0, -0.44, -0.045 * face); shoe.castShadow = true; kn.add(shoe);
-    const sole = new THREE.Mesh(gget('sole', () => new THREE.BoxGeometry(0.108, 0.024, 0.265)), mget(face < 0 ? 0xc02020 : 0x1d4fb0));
-    sole.position.set(0, -0.468, -0.045 * face); kn.add(sole);
+    kn.add(ball_('kneeD', 0.057, mat, 0, 0.004, -0.004 * face)); // ひざ
+    kn.add(shaped('shinD', [[0.054, 0.02], [0.062, 0.11], [0.058, 0.17], [0.044, 0.3], [0.032, 0.42]], mat)); // すね：ふくらはぎのふくらみ
+    kn.add(ball_('ankleD', 0.034, mat, 0, -0.425, 0));
+    kn.add(ring_(0.06, 0.009, neon, -0.07)); // ひざのリング
+    const foot = new THREE.Mesh(footGeo(), mat); foot.position.set(0, -0.455, -0.01 * face); if (face < 0) foot.scale.z = -1; foot.castShadow = true; kn.add(foot);
     legs.push({ th, kn });
   }
   const spine = new THREE.Group(); hips.add(spine);
-  // 胴：腰が細く、胸と肩が広い。背番号と脇のラインを描いたユニフォームを巻く
-  const torsoGeo = gget('torso2', () => new THREE.LatheGeometry([[0.18, 0], [0.165, 0.1], [0.158, 0.18], [0.178, 0.3], [0.212, 0.42], [0.222, 0.5], [0.2, 0.56], [0.13, 0.6], [0.075, 0.62]].map(([r, y]) => new THREE.Vector2(r, y)), 16, Math.PI / 2));
-  const torso = new THREE.Mesh(torsoGeo, jerseyMat(shirt, trim, num, face));
-  torso.scale.z = 0.62; torso.position.y = -0.02; torso.castShadow = true; spine.add(torso);
-  const neck = new THREE.Mesh(gget('neck', () => new THREE.CylinderGeometry(0.05, 0.058, 0.12, 10)), mget(skin)); neck.position.y = 0.64; spine.add(neck);
+  // 胴：くびれ → 肋骨 → 胸板 → なで肩。前後に平たい
+  const torso = shaped('torsoD', [[0.07, 0.63], [0.15, 0.6], [0.215, 0.555], [0.225, 0.5], [0.212, 0.42], [0.2, 0.34], [0.178, 0.24], [0.157, 0.14], [0.152, 0.06], [0.16, 0.0]].map(([r, y]) => [r, -y]), mat, true, 18);
+  torso.scale.z = 0.6; spine.add(torso);
+  for (const s of [-1, 1]) spine.add(ball_('pec', 0.07, mat, 0.075 * s, 0.43, -0.075 * face, 1.1, 0.75, 0.55)); // 胸の筋肉のふくらみ
+  const core = new THREE.Mesh(gget('core', () => new THREE.CylinderGeometry(0.032, 0.032, 0.012, 6)), neon); core.rotation.x = Math.PI / 2; core.position.set(0, 0.41, -0.128 * face); spine.add(core); // 胸のコア（六角形）
+  spine.add(shaped('neckD', [[0.05, -0.72], [0.054, -0.64], [0.062, -0.58]], mat, false, 12));
   const head = new THREE.Group(); head.position.y = 0.66; spine.add(head);
-  const skull = new THREE.Mesh(gget('head2', () => new THREE.SphereGeometry(0.112, 18, 14)), faceMat(skin, face, hairC));
-  skull.position.y = 0.11; skull.scale.set(0.9, 1.1, 1.0); skull.castShadow = true; head.add(skull);
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(gget('ear', () => new THREE.SphereGeometry(0.026, 8, 6)), mget(skin)); ear.position.set(0.1 * s, 0.1, 0.005 * face); ear.scale.set(0.5, 1, 0.8); head.add(ear); }
-  // 髪型：0 短髪、1 坊主に近い短髪、2 上を立てた髪、3 少し長め
-  const hairPhi = [0.5, 0.44, 0.48, 0.6][style];
-  const hair = new THREE.Mesh(gget('hair' + style, () => new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * hairPhi)), mget(hairC));
-  hair.position.set(0, 0.115 + (style === 1 ? -0.004 : 0), 0.014 * face); hair.scale.set(0.93, 1.1, 1.04); head.add(hair);
-  if (style === 2) { const top = new THREE.Mesh(gget('hairTop', () => new THREE.SphereGeometry(0.075, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5)), mget(hairC)); top.position.set(0, 0.2, 0.01 * face); top.scale.set(1, 0.8, 1.1); head.add(top); }
-  if (style === 3) { const back = new THREE.Mesh(gget('hairBack', () => new THREE.SphereGeometry(0.1, 10, 8)), mget(hairC)); back.position.set(0, 0.07, 0.045 * face); back.scale.set(1.05, 0.9, 0.7); head.add(back); }
+  head.add(ball_('skullD', 0.108, mat, 0, 0.12, 0.005 * face, 0.88, 1.08, 1.0, true)); // 頭
+  head.add(ball_('jawD', 0.07, mat, 0, 0.05, -0.012 * face, 0.95, 0.85, 0.95)); // あご
+  head.add(ball_('noseD', 0.014, mat, 0, 0.1, -0.098 * face, 0.75, 1.5, 0.9)); // 鼻
+  const visor = new THREE.Mesh(gget('visor', () => new THREE.TorusGeometry(0.1, 0.017, 6, 20, Math.PI * 1.1)), neon); // バイザー（目の高さに前半分）
+  visor.rotation.set(-Math.PI / 2 * face, 0, -0.05 * Math.PI); visor.position.set(0, 0.13, 0.004 * face); visor.scale.set(0.92, 1.0, 1.0); head.add(visor);
+  for (const s of [-1, 1]) {
+    head.add(ball_('earD', 0.024, mat, 0.095 * s, 0.11, 0.005 * face, 0.45, 1.0, 0.75)); // 耳
+  }
   const sh = [], el = [];
   for (const s of [-1, 1]) {
-    const p = new THREE.Group(); p.position.set(0.25 * s, 0.53, 0); spine.add(p);
-    const delt = new THREE.Mesh(gget('delt', () => new THREE.SphereGeometry(0.075, 10, 8)), mget(shirt)); delt.position.y = -0.01; delt.scale.set(1, 1.15, 0.95); p.add(delt); // 肩（袖）
-    p.add(shaped('upperArm', [[0.06, 0.04], [0.058, 0.1], [0.05, 0.24], [0.044, 0.32]], skin, true)); // 二の腕
+    const p = new THREE.Group(); p.position.set(0.235 * s, 0.53, 0); spine.add(p);
+    p.add(ball_('deltD', 0.07, mat, -0.022 * s, -0.025, 0, 1.15, 1.05, 0.9, true)); // 肩（胴に半分埋めて、なだらかにつなぐ）
+    p.add(shaped('upperD', [[0.056, 0.03], [0.058, 0.09], [0.052, 0.17], [0.046, 0.25], [0.041, 0.31]], mat)); // 二の腕
     const e = new THREE.Group(); e.position.y = -0.31; p.add(e);
-    e.add(shaped('foreArm', [[0.044, 0], [0.047, 0.07], [0.038, 0.2], [0.033, 0.27]], skin)); // 前腕
-    const hand = new THREE.Mesh(gget('palm', () => new THREE.SphereGeometry(0.05, 8, 6)), mget(skin)); hand.position.y = -0.31; hand.scale.set(0.72, 1.15, 0.42); e.add(hand); // 手のひら
+    e.add(ball_('elbowD', 0.04, mat, 0, 0.004, 0));
+    e.add(shaped('foreD', [[0.043, 0.01], [0.048, 0.06], [0.041, 0.16], [0.031, 0.26]], mat, false)); // 前腕
+    e.add(ring_(0.034, 0.007, neon, -0.235)); // 手首のリング
+    const hand = new THREE.Mesh(handGeo(), mat); hand.position.y = -0.265; if (face < 0) hand.scale.z = -1; e.add(hand); // 指のある手
     sh.push(p); el.push(e);
   }
   if (label) { const sp = makeLabel(label, labelColor); sp.position.y = 2.35; g.add(sp); g.userData.label = sp; }
@@ -814,8 +861,9 @@ zoneFill.rotation.x = -Math.PI / 2; scene.add(zoneFill);
 
 // 自分の手
 const hands = [-1, 1].map(s => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), std(0xe9c29b));
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.3, 8), std(0x2f6fd6));
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), dollMat(0xe9eef8, 0xffcf4a, { metal: 0.45, rough: 0.2, glow: 0.35, rimK: 1.6 }));
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.3, 8), dollMat(0xe9eef8, 0xffcf4a, { metal: 0.45, rough: 0.2, glow: 0.35, rimK: 1.6 }));
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 6, 18), new THREE.MeshBasicMaterial({ color: 0xffcf4a })); cuff.rotation.x = Math.PI / 2; cuff.position.y = -0.04; m.add(cuff); // 手首の金色のリング
   fore.position.y = -0.17; m.add(fore);
   m.userData.s = s; camera.add(m); return m;
 });
@@ -2172,12 +2220,26 @@ function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $(
 // 動画を撮るのではなく、全員の位置・関節の角度とボールの位置を毎秒30回記録しておき、
 // いいプレーで得点したら、その記録で人形を動かして、中継カメラから描き直す（決め手はズームしてスロー）
 // --- 自分（セッター）の体：ふだんは見えない（一人称なので）。リプレイのときだけ映す
-const meBody = makePerson(0x2f6fd6, null, null, 1, { num: 1 });
+const meBody = makePerson(0x2f6fd6, null, null, 1, { num: 1, hero: true });
 meBody.visible = false; meBody.userData.alwaysAnim = true; meBody.userData.setter = true;
-{ // 目印：黄色の腕章と、胸の黄色いマーク
-  const r = meBody.userData.rig;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.07, 10), mget(0xffd84a)); band.position.y = -0.13; r.sh[1].add(band);
-  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.02), mget(0xffd84a)); badge.position.set(0, 0.28, -0.142); r.spine.add(badge); // 胸の番号の下の線（キャプテンマークのような目印）
+// 自分だけの輝き：体のまわりの金色のオーラ（脈打つ）と、まわりを照らす光
+const glowTex = canvasTex(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,225,140,0.9)'); g.addColorStop(0.35, 'rgba(255,200,80,0.35)'); g.addColorStop(1, 'rgba(255,190,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+const heroAura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+heroAura.scale.set(1.9, 2.6, 1); heroAura.position.y = 1.0; meBody.userData.rig.body.add(heroAura);
+// 光の数が変わると全部の質感の作り直しで一瞬止まるので、光はいつも置いたまま、明るさだけを変える
+const heroLight = new THREE.PointLight(0xffc860, 0, 4.5, 1.6); scene.add(heroLight);
+// プレー中（一人称）の輝き：足もとの金色の光の輪と、まわりを照らす光。自分の手も金色に光る
+const heroFloor = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshBasicMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+heroFloor.rotation.x = -Math.PI / 2; heroFloor.position.y = 0.015; scene.add(heroFloor);
+const heroLive = new THREE.PointLight(0xffc860, 1.4, 3.2, 1.8); scene.add(heroLive);
+function updateHeroGlow() {
+  const pulse = 0.8 + 0.2 * Math.sin(performance.now() / 260);
+  heroAura.material.opacity = 0.75 * pulse;
+  heroLight.intensity = replay ? 2.2 * pulse : 0; // リプレイ中だけ、映っている自分のまわりを照らす
+  if (replay) heroLight.position.set(meBody.position.x, 1.2 + meBody.position.y, meBody.position.z);
+  const live = game.state === 'play' && !replay;
+  heroFloor.visible = live; heroLive.intensity = live ? 1.4 * pulse : 0;
+  if (live) { heroFloor.position.set(me.pos.x, 0.015, me.pos.z); heroFloor.material.opacity = 0.7 * pulse; heroLive.position.set(me.pos.x, 0.9 + me.y, me.pos.z); }
 }
 // スマホは影の計算を軽くする：影を落とすのは胴と短パンだけ（手足・頭の影は省く）
 if (IS_TOUCH) for (const g of PEOPLE) { const r = g.userData.rig; g.traverse(o => { if (o.isMesh) o.castShadow = false; }); r.spine.children[0].castShadow = true; r.hips.children[0].castShadow = true; }
@@ -2879,7 +2941,8 @@ function frame(t) {
   } else if (game.state === 'title') {
     camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0);
   }
-  renderer.render(scene, camera);
+  updateHeroGlow();
+  if (composer) composer.render(); else renderer.render(scene, camera);
 }
 updateSel(); resetRally(); requestAnimationFrame(frame);
 
