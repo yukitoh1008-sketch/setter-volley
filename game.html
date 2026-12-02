@@ -340,9 +340,9 @@ function limb(r, len, color, shadow = true) {
   const m = new THREE.Mesh(gget(`c${r}_${len}`, () => new THREE.CapsuleGeometry(r, len - 2 * r, 3, 8)), mget(color));
   m.position.y = -len / 2; m.castShadow = shadow; return m;
 }
-function makePerson(shirt, label, labelColor) {
+function makePerson(shirt, label, labelColor, faceOpt = null) {
   const g = new THREE.Group();
-  const face = shirt === 0xd04040 ? -1 : 1; // 向き：味方は相手コート（-z）、相手はこちら（+z）を向く
+  const face = faceOpt ?? (shirt === 0xd04040 ? -1 : 1); // 向き：味方は相手コート（-z）、相手はこちら（+z）を向く
   const hips = new THREE.Group(); hips.position.y = HIP_H; g.add(hips);
   const shorts = new THREE.Mesh(gget('shorts', () => new THREE.CylinderGeometry(0.2, 0.22, 0.26, 10)), mget(0x1f2430));
   shorts.scale.z = 0.7; shorts.position.y = 0.0; shorts.castShadow = true; hips.add(shorts);
@@ -611,12 +611,14 @@ const B = [
   { home: 3.0, min: -0.6, max: 4.3, speed: 2.6, react: 0.32 },
 ];
 for (const b of B) { b.mesh = makePerson(0xd04040, b.middle ? '相手ミドル' : null, '#ffb0b0'); b.x = b.home; b.y = 0; b.jumpT = -99; b.reactAt = Infinity; }
-// 相手は6人：前衛3人（B）＋後衛3人（左後ろ・真ん中後ろの2人＋右後ろの相手セッター）。
-// 相手のサーブのときは、真ん中後ろ（diggers[1]）がサーバーになる（サーブを打ったらコートへ入って戻る）
-const diggers = [[-2.5, -6.6], [0.2, -7.6]].map(([x, z]) => { const m = makePerson(0xd04040); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
+// 相手は6人：前衛3人（B：x<0 が相手から見て右＝オポジット、真ん中＝ミドル、x>0 が相手から見て左＝アウトサイド）
+// ＋後衛3人（diggers[0]＝後衛のアウトサイド〔相手から見て左後ろ〕、diggers[1]＝リベロ〔真ん中後ろ・黄色〕、相手セッター〔相手から見て右後ろ〕）。
+// ※相手はこちらを向いているので、相手の「右」はこちらから見て左（x<0）。
+// 相手のサーブのときは、後衛のアウトサイド（diggers[0]）がサーバーになる（リベロはサーブを打てない）
+const diggers = [[2.7, -6.6, 0xd04040], [0, -7.8, 0xe8c33a]].map(([x, z, c]) => { const m = makePerson(c, null, null, -1); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
 const server = makePerson(0xd04040); server.position.set(0, 0, -10);
 // 相手セッター：ふだんは後ろで待ち、相手がレシーブしたらネット前のトス位置へ走り込む
-const OPP_SET_HOME = new V3(2.4, 0, -6.4); // 相手セッターの守備位置（右後ろ）。相手の攻撃ではここからネット際へ走り込んでトスする
+const OPP_SET_HOME = new V3(-2.7, 0, -6.6); // 相手セッターの守備位置（相手から見て右後ろ）。相手の攻撃ではここからネット際へ走り込んでトスする
 const oppSetter = makePerson(0xd04040, '相手セッター', '#ffb0b0'); oppSetter.position.copy(OPP_SET_HOME); oppSetter.userData.setter = true;
 // トスに入るときだけ足元に赤い輪（後ろの守備位置からでも見つけやすく）
 const oppSetRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.52, 32), new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -847,7 +849,7 @@ function resetRally() {
   server.position.set(rand(-3, 3), 0, -10); server.visible = game.serving === 'opp';
   oppSetter.position.copy(OPP_SET_HOME);
   for (const d of diggers) { d.position.copy(d.userData.home); d.visible = true; }
-  if (game.serving === 'opp') diggers[1].visible = false; // サーバーが真ん中後ろの選手を兼ねる（コートに7人立たない）
+  if (game.serving === 'opp') diggers[0].visible = false; // サーバーが後衛のアウトサイドを兼ねる（コートに7人立たない）
   game.charging = false; game.charge = 0;
   const dx = libero.position.x - me.pos.x, dz = libero.position.z - me.pos.z;
   me.yaw = Math.atan2(-dx, -dz); me.pitch = 0.02;
@@ -976,11 +978,13 @@ function serveOutcome(P, v, power, pr, mine) {
   }
   // 一番近い相手が落下点へ走る。間に合わない・ライン際・強いサーブほどエースになりやすい
   const land = pr.land, L0 = new V3(land.x, 0, land.z);
-  const rc = diggers.reduce((a, b) => a.position.distanceTo(L0) < b.position.distanceTo(L0) ? a : b);
-  const late = rc.position.distanceTo(L0) > 5.0 * pr.tL;
+  // 受けるのは3人：後衛のアウトサイド・リベロ・前衛のアウトサイド（B[2]）。一番近い人が落下点へ走る
+  const cands = [...diggers.filter(d => d.visible).map(m => ({ m, p: m.position })), { b: B[2], p: new V3(B[2].x, 0, B[2].z) }];
+  const rcc = cands.reduce((a, c) => a.p.distanceTo(L0) < c.p.distanceTo(L0) ? a : c), rc = rcc.m;
+  const late = rcc.p.distanceTo(L0) > 5.0 * pr.tL;
   const edge = Math.min(4.5 - Math.abs(land.x), -land.z, 9 + land.z);
   const pAce = 0.03 + 0.12 * power + (edge < 0.8 ? 0.08 : 0) + (late ? 0.22 : 0);
-  rally.serveRecv = { m: rc, to: L0 };
+  rally.serveRecv = { m: rc, b: rcc.b, to: L0 };
   if (Math.random() < pAce) {
     launch(P, v, pr.tL, () => { SND.thud(); bounceOut(); if (mine) game.stats.aces++; pointTo('us', 'サービスエース！', pw); });
   } else {
@@ -1005,8 +1009,8 @@ function doServe() {
   rally.phase = 'serve'; rally.holdPos = false;
   const P = ball.pos.y > 1 ? ball.pos.clone() : new V3(server.position.x, 2.9, -9.7);
   SND.spike(P.clone());
-  // サーバーはサーブを打ったらコートへ入り、真ん中後ろの選手に戻る
-  later(0.45, () => { if (!server.visible) return; const d = diggers[1]; d.position.set(server.position.x, 0, Math.max(server.position.z, -9.2)); d.visible = true; server.visible = false; });
+  // サーバーはサーブを打ったらコートへ入り、後衛のアウトサイドに戻る
+  later(0.45, () => { if (!server.visible) return; const d = diggers[0]; d.position.set(server.position.x, 0, Math.max(server.position.z, -9.2)); d.visible = true; server.visible = false; });
   flashToss('リリース！', '#9dffcf'); // サーブが打たれた瞬間から動ける（レシーブ側はそれまでローテーションの順番を守る）
   const r = Math.random(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
   rally.receiver = k; const q = posOf(k), R = new V3(q.x, 0.9, q.z - 0.2);
@@ -1243,6 +1247,7 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
   const tf = vd.ft * (1 + (1 - q) * 0.1) * (jump ? 0.85 : 1); // ジャンプトスは速い
   launch(ball.pos.clone(), velTo(ball.pos, T, tf), tf, resolveAttack);
   rally.T = T; rally.base = base; rally.hitTime = now + tf;
+  rally.offBlock = B.filter(b => !b.middle && Math.abs(clamp(T.x, b.min, b.max) - T.x) > 0.9); // ブロックに届かない側は3mライン付近へ下がる
   later(Math.max(0.05, tf - 0.45), () => SND.squeak(H[id].pos.clone(), 0.09)); // アタッカーの踏み込み
   for (const k of ORDER) {
     const hh = H[k];
@@ -1345,7 +1350,7 @@ function resolveAttack() {
   if (Math.random() < blockOutChance(n, power, P.x)) {
     blockOutFly(P, -1, () => { game.stats.kills[id]++; game.stats.blockOuts++; pointTo('us', 'ブロックアウト！', `${H[id].name}が${bt}に当てて外へ出した`); });
   } else if (r < pKill) {
-    const L = new V3(rand(-4, 4), BALL_R, rand(-8.3, -2.2));
+    const L = gapSpot();
     toFloor(P, L, 0.42, () => { game.stats.kills[id]++; pointTo('us', 'キル！', detail); });
   } else if (r < pKill + pBlock) {
     const K = new V3(P.x + rand(-0.3, 0.3), 2.75, -0.12);
@@ -1355,7 +1360,8 @@ function resolveAttack() {
       startBlockCover(L, 0.7, `${bt}に捕まった（${H[id].name}）`);
     });
   } else {
-    const dg = pick(diggers), D = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
+    const Lr = new V3(rand(-4, 4), 0, rand(-8.3, -2.5)), dg = diggers.filter(d => d.visible).reduce((a, c) => a.position.distanceTo(Lr) < c.position.distanceTo(Lr) ? a : c);
+    const D = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
     later(0.15, beginDefense); // 拾われた瞬間から守備の陣形へ
     const dig = (from, t, why) => launch(from, velTo(from, D, t), t, () => {
       SND.bump();
@@ -1389,6 +1395,39 @@ function defenseSpots(ax) {
   }
   return spots;
 }
+// ================= 相手の陣形 =================
+// 場面ごとに、後衛2人（diggers）と相手セッターの立つ位置を返す。recv＝こちらのサーブを受ける並び
+const P2 = (x, z) => new V3(x, 0, z);
+function oppFormation() {
+  const ph = rally.phase;
+  // 1) こちらのサーブを受ける：3人で横に並ぶ（前衛アウトサイド・リベロ・後衛アウトサイド）。セッターはネット際の右に隠れ、オポジットとミドルはネット寄りで待つ
+  if (game.serving === 'us' && (ph === 'prep' || ph === 'myserve' || ph === 'served')) return { d: [P2(-2.6, -5.7), P2(0.1, -6.2)], set: P2(-1.6, -1.4), recv: true };
+  // 2) 相手の攻撃：打つ人を囲んでスパイクカバー（ブロックされたボールを拾う）
+  if (ph === 'defense' && rally.oppAtk) {
+    const hx = rally.oppAtk.x, s = Math.sign(hx) || 1;
+    return { d: [P2(clamp(hx + s * 0.4, -4.2, 4.2), -3.4), P2(clamp(hx * 0.4, -3, 3), -5.4)], set: P2(clamp(hx - s * 1.2, -4, 4), -2.4) };
+  }
+  // 3) こちらの攻撃（トスの後）：ペリメーター守備。打つ側のサイドラインにストレート、対角にクロス、ブロックの後ろの奥に1人
+  if ((ph === 'set' || ph === 'dead') && rally.T && !rally.oppAtk) {
+    const ax = rally.T.x;
+    if (ax < -1.2) return { d: [P2(3.0, -4.6), P2(0.9, -8.0)], set: P2(-3.8, -5.9) };   // こちらのレフト＝相手の右側から
+    if (ax > 1.2) return { d: [P2(3.8, -5.9), P2(-0.9, -8.0)], set: P2(-3.0, -4.6) };   // こちらのライト＝相手の左側から
+    return { d: [P2(3.0, -6.0), P2(clamp(ax * 0.3, -1, 1), -8.1)], set: P2(-3.0, -6.0) }; // 真ん中（クイック・パイプ）
+  }
+  // 4) 基本の守備（相手のサーブのとき、こちらのパスが上がってトスを待つ間）
+  return { d: [P2(2.7, -6.6), P2(0, -7.8)], set: P2(-2.7, -6.6) };
+}
+// 決まるスパイクは、守っている人から一番遠い場所（すき間）に落ちる
+function gapSpot() {
+  const who = [...diggers.filter(d => d.visible).map(d => d.position), oppSetter.position, ...B.filter(b => b.z < -1.5).map(b => new V3(b.x, 0, b.z))];
+  let best = null, bd = -1;
+  for (let i = 0; i < 10; i++) {
+    const c = new V3(rand(-4, 4), BALL_R, rand(-8.3, -2.2));
+    const d = Math.min(...who.map(w => Math.hypot(w.x - c.x, w.z - c.z)));
+    if (d > bd) { bd = d; best = c; }
+  }
+  return best;
+}
 function moveTo(p, t, step) {
   const dx = t.x - p.x, dz = t.z - p.z, L = Math.hypot(dx, dz);
   if (L > 0.01) { const s = Math.min(L, step); p.x += dx / L * s; p.z += dz / L * s; }
@@ -1400,7 +1439,7 @@ function beginDefense() {
   rally.phase = 'defense'; rally.def = defenseSpots(ax); rally.oppAtk = { x: ax, t: Infinity, b: atk }; rally.coverage = null;
   ORDER.forEach((k, i) => later(0.05 + i * 0.09, () => SND.squeak(H[k].pos.clone(), 0.07)));
   for (const k of ORDER) H[k].plan = null;
-  for (const b of B) { b.reactAt = Infinity; b.jumpT = -99; }
+  for (const b of B) { b.reactAt = Infinity; b.jumpT = -99; b.decoy = false; }
   later(0.5, () => { if (rally.phase === 'defense') flashMsg('ディフェンス！', setterFront() ? 'あなたは前衛。ネット際の青い円でブロックに跳ぼう' : '右後ろの青い円に戻ろう', '#8fd8ff'); });
 }
 // ================= オーバーパス =================
@@ -2036,12 +2075,12 @@ function updateOppSetter(dt) {
   if (os) {
     const afterSet = os.tSet != null ? now - os.tSet : -1;
     if (afterSet < 0 || afterSet < 0.6) moveTo(oppSetter.position, os.to, 6.0 * dt);
-    if (afterSet > 0.6) moveTo(oppSetter.position, OPP_SET_HOME, 2.5 * dt);
+    if (afterSet > 0.6) moveTo(oppSetter.position, game.oppF ? game.oppF.set : OPP_SET_HOME, 4.0 * dt); // トスの後はスパイクカバーへ
     const toBall = os.tBall - now;
     if (afterSet < 0) armX = toBall < 0.7 ? -2.7 : -0.6;              // 構え（額の上に両手）
     else if (afterSet < 0.25) { armX = -3.05; y = 0.12 * Math.sin(afterSet / 0.25 * Math.PI); } // 押し出し
     else armX = -0.3;
-  } else moveTo(oppSetter.position, OPP_SET_HOME, 2.5 * dt);
+  } else moveTo(oppSetter.position, game.oppF ? game.oppF.set : OPP_SET_HOME, 4.0 * dt);
   arms[0].rotation.x = arms[1].rotation.x = armX;
   oppSetter.position.y = y;
   oppSetRing.visible = !!os && (os.tSet == null || now - os.tSet < 0.5);
@@ -2109,8 +2148,13 @@ function update(dt) {
   const holding = game.serving === 'us' && game.rot === 1 && (rally.phase === 'prep' || rally.phase === 'myserve');
   if (rally.aiServer) { const hp = H[rally.aiServer].pos; ball.pos.set(hp.x - 0.3, 1.3, hp.z - 0.4); } // 味方サーバーが持つ
   if (holding) { const hf = facing(); ball.pos.set(me.pos.x + hf.x * 0.75 - hf.z * 0.3, 1.2 + (game.charging ? 0.2 : 0), me.pos.z + hf.z * 0.75 + hf.x * 0.3); } // 右手前に持つ
-  if (rally.serveRecv) moveTo(rally.serveRecv.m.position, rally.serveRecv.to, 5.0 * dt);
-  for (const d of diggers) if (!(rally.serveRecv && rally.serveRecv.m === d)) moveTo(d.position, d.userData.home, 3.5 * dt); // 拾ったあと・サーブのあとは守備位置へ戻る
+  game.oppF = oppFormation();
+  if (rally.serveRecv && rally.serveRecv.m) moveTo(rally.serveRecv.m.position, rally.serveRecv.to, 5.0 * dt);
+  diggers.forEach((d, i) => {
+    if (!(rally.serveRecv && rally.serveRecv.m === d)) moveTo(d.position, game.oppF.d[i], 4.5 * dt); // 場面ごとの陣形へ
+    const far = Math.hypot(d.position.x - game.oppF.d[i].x, d.position.z - game.oppF.d[i].z) > 1.2;
+    d.userData.arms[0].rotation.x = d.userData.arms[1].rotation.x = far ? 0 : -0.9; // 位置に着いたら腰を落としてレシーブの構え
+  });
   $('power').classList.toggle('hidden', rally.phase !== 'myserve');
   if (rally.phase === 'myserve') {
     // 8秒ルール：笛から8秒以内に打つ（FIVB 12.4.4）。フットフォルト：打つ瞬間にエンドラインを踏まない（12.4.3）
@@ -2214,7 +2258,10 @@ function update(dt) {
   const lureX = clamp(me.pos.x + f.x * 3.5, -3.2, 3.2);
   for (const b of B) {
     let goal, sp, zGoal = -0.45, zSp = 4, approaching = false, swinging = false;
-    if (rally.phase === 'joust' && rally.joust) { goal = b === rally.joust.b ? rally.joust.x : b.home; sp = 3; }
+    const bi = B.indexOf(b);
+    if (rally.serveRecv && rally.serveRecv.b === b) { goal = rally.serveRecv.to.x; zGoal = rally.serveRecv.to.z; sp = zSp = 5; } // こちらのサーブを受けに走る
+    else if (game.oppF && game.oppF.recv) { const R = [[-3.4, -2.0], [0.8, -1.1], [2.7, -5.5]][bi]; goal = R[0]; zGoal = R[1]; sp = zSp = 3; } // 受ける並び：アウトサイドは下がって受け、オポジットとミドルはネット寄りで待つ
+    else if (rally.phase === 'joust' && rally.joust) { goal = b === rally.joust.b ? rally.joust.x : b.home; sp = 3; }
     else if (rally.phase === 'defense' && rally.oppAtk) {
       goal = b === rally.oppAtk.b ? clamp(rally.oppAtk.x, -4.2, 4.2) : b.home; sp = 4;
       if (b === rally.oppAtk.b) {
@@ -2222,8 +2269,15 @@ function update(dt) {
         const tH = rally.oppAtk.t;
         if (!isFinite(tH) || now < tH - 0.95) zGoal = -3.2;
         else { zGoal = -0.75; zSp = Math.min(8, Math.abs(b.z - zGoal) / Math.max(0.05, tH - 0.33 - now)); approaching = now < tH - 0.33; }
+      } else {
+        // 囮：トスが来ない前衛も下がってから本気で助走する。ミドルはクイックの囮で先に跳ぶ
+        const tH = rally.oppAtk.t;
+        if (!isFinite(tH) || now < tH - 0.95) { zGoal = -2.8; zSp = 4; }
+        else { zGoal = -0.9; zSp = 6; approaching = now < tH - 0.33; }
+        if (b.middle && !b.decoy && isFinite(tH) && now > tH - 0.75) { b.decoy = true; b.jumpT = tH - 0.35; }
       }
     }
+    else if ((rally.phase === 'set' || rally.phase === 'dead') && rally.offBlock && rally.offBlock.includes(b) && !rally.oppAtk) { goal = b.home * 0.9; zGoal = -3.0; sp = 2.5; zSp = 3.5; } // オフブロッカー：3mライン付近へ下がり、フェイントや短いクロスに備える
     else if (now >= b.reactAt && rally.T) {
       // B8：スイングブロック。最初の一歩から加速して横へ（3歩のクロスステップ）
       goal = clamp(rally.T.x, b.min, b.max); sp = b.speed * clamp(0.35 + (now - b.reactAt) / 0.25, 0.35, 1.3); swinging = Math.abs(goal - b.x) > 0.3;
@@ -2239,7 +2293,9 @@ function update(dt) {
     const dz = zGoal - b.z; b.z += Math.sign(dz) * Math.min(Math.abs(dz), zSp * dt);
     const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? 0.75 * (1 - u * u) : 0;
     const arms = b.mesh.userData.arms;
-    arms[0].rotation.x = arms[1].rotation.x = b.y > 0 ? -3.0 : approaching ? 0.9 : swinging ? -0.9 : -2.3; // 助走は腕を後ろへ、スイングは腕を振る
+    const recvPose = (game.oppF && game.oppF.recv && bi === 2) || (rally.serveRecv && rally.serveRecv.b === b), waitPose = game.oppF && game.oppF.recv && bi !== 2;
+    const offPose = b.z < -1.6 && !approaching && rally.phase !== 'defense';
+    arms[0].rotation.x = arms[1].rotation.x = b.y > 0 ? -3.0 : approaching ? 0.9 : recvPose || offPose ? -0.9 : waitPose ? -0.2 : swinging ? -0.9 : -2.3; // 助走は腕を後ろへ、スイングは腕を振る。受ける人・下がった人はレシーブの構え
   }
   // 2枚・3枚ブロックで体が重ならないよう、ネット際で隣どうしが肩幅より近づいたら左右に押し分ける（並んで跳ぶ）
   for (let it = 0; it < 2; it++) for (let i = 0; i < B.length - 1; i++) {
