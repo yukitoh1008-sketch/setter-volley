@@ -1,0 +1,2199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="セッターバレー">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>セッターズ・アイ</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:"Meiryo UI","Hiragino Sans",sans-serif;color:#fff;user-select:none}
+  html{height:100%;height:100dvh}
+  body{height:100%;height:100dvh}
+  body>canvas{display:block;position:fixed;left:0;top:0}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  #score{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:6px 20px;border-radius:10px;font-size:24px;font-weight:bold;letter-spacing:1px;white-space:nowrap}
+  #score .us{color:#8fbaff} #score .opp{color:#ff9090} #score small{font-size:13px;color:#bbb;font-weight:normal}
+  #cross{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-10px 0 0 -10px;border:2px solid rgba(255,255,255,.85);border-radius:50%;transition:border-color .08s, transform .08s}
+  #cross.near{border-color:#ffd84a;transform:scale(1.3)}
+  #cross.just{border-color:#5dff8f;transform:scale(1.7)}
+  #msg{position:absolute;top:26%;width:100%;text-align:center;font-size:46px;font-weight:bold;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .25s}
+  #sub{position:absolute;top:calc(26% + 62px);width:100%;text-align:center;font-size:19px;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .25s}
+  #toss{position:absolute;top:60%;width:100%;text-align:center;font-size:26px;font-weight:bold;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}
+  #warn{position:absolute;top:70%;width:100%;text-align:center;font-size:18px;font-weight:bold;color:#ff8080;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .15s}
+  #power{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);width:400px;max-width:70vw;text-align:center;font-size:13px;background:rgba(0,0,0,.5);border-radius:10px;padding:8px 12px}
+  #power .bar{height:14px;background:#333;border-radius:7px;overflow:hidden;margin-top:4px}
+  #powerFill{height:100%;width:0;background:linear-gradient(90deg,#5dff8f,#f5c542,#ff5a5a)}
+  /* 右上のトス切り替えパネル（コートの全体図の代わり） */
+  #tossPanel{position:absolute;right:16px;top:12px;background:rgba(0,0,0,.5);border-radius:10px;padding:8px;font-size:12px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+  #tossPanel .ttl{font-size:11px;color:#bbb;margin:0 2px 6px}
+  #tpGrid{display:grid;grid-template-columns:repeat(3,78px);gap:5px}
+  .tp{background:rgba(255,255,255,.1);border-radius:8px;padding:6px 4px;text-align:center;cursor:pointer;line-height:1.25}
+  .tp b{display:block;font-size:13px}
+  .tp span{font-size:11px;color:#cfd6e6}
+  .tp.on{background:#f5c542;color:#222}
+  .tp.on span{color:#333}
+  .tp.off{opacity:.35}
+  #read{margin-top:6px;color:#ffb0b0;text-align:center}
+  #signBtn{margin-top:6px;background:rgba(120,160,255,.22);border:1px solid rgba(150,190,255,.45);border-radius:8px;padding:5px 6px;text-align:center;cursor:pointer;font-size:12px}
+  #signBtn b{color:#bfe0ff}
+  #signMenu{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  #signMenu.hidden{display:none}
+  #signMenu .sg{background:rgba(255,255,255,.1);border-radius:8px;padding:6px 4px;text-align:center;cursor:pointer;line-height:1.25}
+  #signMenu .sg b{display:block;font-size:12px}
+  #signMenu .sg span{font-size:10px;color:#cfd6e6}
+  #signMenu .sg.on{background:#8fbaff;color:#112}
+  #signMenu .sg.on span{color:#223}
+  /* フリックの案内（指を置いたボタンの周りに選べる種類を出す） */
+  #flickGuide{position:fixed;pointer-events:none;z-index:40}
+  #flickGuide .fo{position:absolute;transform:translate(-50%,-50%);background:rgba(20,26,40,.92);border:2px solid rgba(255,255,255,.3);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:bold;white-space:nowrap;color:#fff}
+  #flickGuide .fo small{display:block;font-size:10px;font-weight:normal;color:#bbb}
+  #flickGuide .fo.hot{background:#f5c542;color:#222;border-color:#f5c542}
+  #flickGuide .fo.hot small{color:#333}
+  #info{position:absolute;right:16px;bottom:16px;background:rgba(0,0,0,.5);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.7;min-width:190px}
+  #info b{color:#f5c542}
+  .overlay{position:fixed;inset:0;background:rgba(10,14,24,.84);display:flex;align-items:center;justify-content:center;pointer-events:auto}
+  .card{max-width:680px;max-height:92vh;overflow:auto;box-sizing:border-box;padding:28px 34px;background:rgba(25,32,50,.95);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);line-height:1.7}
+  .card h1{margin:0 0 4px;font-size:38px;letter-spacing:2px}
+  .card h1 span{color:#f5c542}
+  .card .lead{color:#cfd6e6;margin:0 0 14px}
+  .card h3{margin:14px 0 4px;font-size:16px;color:#f5c542}
+  .card table{border-collapse:collapse;font-size:15px}
+  .card td{padding:2px 14px 2px 0;vertical-align:top}
+  .card td:first-child{color:#9fb4dd;white-space:nowrap}
+  .card ul{margin:4px 0;padding-left:20px;font-size:15px}
+  .btns{margin-top:18px;display:flex;gap:12px;flex-wrap:wrap}
+  .modeRow{align-items:center;gap:8px}
+  .modeRow .lbl{font-size:13px;color:#9fb4dd;margin-right:4px}
+  button.mode{background:#2a344d;color:#cfd6e6;font-size:14px;padding:6px 14px;border:2px solid transparent;display:flex;flex-direction:column;align-items:flex-start;line-height:1.3}
+  button.mode small{font-size:11px;font-weight:normal;color:#9fb4dd}
+  button.mode.on{border-color:#f5c542;color:#fff}
+  #title .card .modeRow{order:-1;margin:0 0 4px}
+  button{font-family:inherit;font-size:17px;font-weight:bold;padding:10px 22px;border-radius:10px;border:none;cursor:pointer;background:#f5c542;color:#222}
+  button.sub{background:#3d4a6b;color:#fff}
+  .hidden{display:none!important}
+  /* ===== スマホ（タッチ操作） ===== */
+  .touch-only{display:none}
+  body.touch .touch-only{display:revert}
+  body.touch .pc-only{display:none!important}
+  body.touch{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+  #touch{position:fixed;inset:0;pointer-events:none}
+  #joyBase{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);display:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.45)}
+  #joyHint{position:absolute;left:calc(env(safe-area-inset-left) + 30px);bottom:24px;width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:12px;color:rgba(255,255,255,.55);text-align:center}
+  .tbtn{position:absolute;pointer-events:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#222;user-select:none;-webkit-user-select:none}
+  .tbtn.on{filter:brightness(1.3);transform:scale(.94)}
+  #btnToss{right:calc(env(safe-area-inset-right) + 24px);bottom:26px;width:96px;height:96px;background:rgba(245,197,66,.88);font-size:20px}
+  #btnJump{right:calc(env(safe-area-inset-right) + 132px);bottom:20px;width:70px;height:70px;background:rgba(143,186,255,.88);font-size:14px}
+  #btnTO{left:calc(env(safe-area-inset-left) + 154px);top:10px;width:40px;height:40px;background:rgba(0,0,0,.5);color:#f5c542;font-size:13px}
+  #btnPS{left:calc(env(safe-area-inset-left) + 202px);top:10px;width:40px;height:40px;background:rgba(0,0,0,.5);color:#8fbaff;font-size:13px}
+  #btnMute{left:calc(env(safe-area-inset-left) + 106px);top:10px;width:40px;height:40px;background:rgba(0,0,0,.5);color:#fff;font-size:18px}
+  #btnFull{left:calc(env(safe-area-inset-left) + 58px);top:10px;width:40px;height:40px;background:rgba(0,0,0,.5);color:#fff;font-size:20px}
+  #iosHint{background:rgba(245,197,66,.15);border:1px solid rgba(245,197,66,.5);border-radius:10px;padding:8px 12px;margin:0 0 8px;font-size:13px;order:-1}
+  #btnPause{left:calc(env(safe-area-inset-left) + 10px);top:10px;width:40px;height:40px;background:rgba(0,0,0,.5);color:#fff;font-size:16px}
+  body.touch #tossPanel{right:calc(env(safe-area-inset-right) + 8px);top:8px;padding:6px}
+  body.touch #tpGrid{grid-template-columns:repeat(3,70px);gap:4px}
+  body.touch .tp{padding:8px 2px}
+  body.touch #info{right:calc(env(safe-area-inset-right) + 10px);bottom:auto;top:auto;display:none}
+  body.touch #score{top:6px;font-size:16px;padding:4px 12px}
+  body.touch #score small{display:none}
+  body.touch #msg{font-size:30px;top:24%}
+  body.touch #sub{font-size:14px;top:calc(24% + 40px);padding:0 60px;box-sizing:border-box}
+  body.touch #toss{font-size:18px;top:62%}
+  body.touch #power{bottom:130px;width:240px}
+  body.touch .card{max-height:88vh;overflow:auto;padding:16px 20px;margin:0 10px;line-height:1.5;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+  body.touch .card h1{font-size:26px}
+  body.touch .card table,body.touch .card ul,body.touch .card .lead{font-size:13px}
+  #rotate{z-index:50;font-size:20px;text-align:center}
+  #title .card{display:flex;flex-direction:column}
+  #title .card h1{order:-3} #title .card .lead{order:-2} #title .card .btns{order:-1;margin:0 0 6px}
+
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud" class="hidden">
+  <div id="score"></div>
+  <div id="cross"></div>
+  <div id="msg"></div>
+  <div id="sub"></div>
+  <div id="toss"></div>
+  <div id="warn">⚠ 後衛はブロックできない（ボールに触ると反則）</div>
+  <div id="power" class="hidden"><div class="lbl" id="powerLbl">サーブのパワー</div><div class="bar"><div id="powerFill"></div></div></div>
+  <div id="info"></div>
+  <div id="tossPanel"><div class="ttl" id="tpTtl"></div><div id="tpGrid"></div><div id="signBtn"></div><div id="read"></div><div id="signMenu" class="hidden"></div></div>
+</div>
+
+<div id="flickGuide" class="hidden"></div>
+<div id="touch" class="hidden">
+  <div id="joyHint">ここを<br>なぞって移動</div>
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div id="btnToss" class="tbtn">トス</div>
+  <div id="btnJump" class="tbtn">ジャンプ</div>
+  <div id="btnPause" class="tbtn">Ⅱ</div>
+  <div id="btnFull" class="tbtn hidden">⛶</div>
+  <div id="btnMute" class="tbtn">🔊</div>
+  <div id="btnTO" class="tbtn">TO</div>
+  <div id="btnPS" class="tbtn">PS</div>
+</div>
+<div id="rotate" class="overlay hidden"><div>スマホを<b>横向き</b>にしてください<br><span style="font-size:14px;color:#bbb">（縦向きだと画面が狭すぎます）</span></div></div>
+<div id="title" class="overlay">
+  <div class="card">
+    <h1>SETTER'S <span>EYE</span></h1>
+    <p class="lead">セッターの目線でトスを上げる、一人称バレーボール。パスの下に入り、相手ブロックの薄いところへ配球して試合に勝つ。</p>
+    <div id="modeInfo" class="touch-only" style="font-size:11px;color:#8a93a8;margin:0 0 6px;order:-1"></div>
+    <div id="iosHint" class="hidden"><b>iPhoneで全画面にするには：</b>Safari下の共有ボタン（□↑）→「ホーム画面に追加」→ ホーム画面にできた<b>アイコンから開く</b>。Safariのままでは全画面になりません。</div>
+    <h3>操作</h3>
+    <table class="touch-only">
+      <tr><td>画面の左半分をなぞる</td><td>移動（指を置いた所にスティックが出る）。床の黄色い円に入ればOK</td></tr>
+      <tr><td>画面の右半分をなぞる</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている。落下点の円に入ると視線が自動でボールへ向く</td></tr>
+      <tr><td>右上のパネル</td><td>トス先と種類を選ぶ。ボタンに指を置いてはじく（フリック）。レフト・ライトは 上＝オープン／そのまま＝平行／下＝セミ（時間差）、パイプは 上＝オープン／そのまま＝平行／←＝バックレフト、クイックは ←＝B／そのまま＝A／→＝C／↘＝D／↑＝ブロード（移動攻撃）／↓＝一人時間差。下の「サイン」で作戦を選ぶと、4人の種類がまとめて決まる</td></tr>
+      <tr><td>トス（黄）</td><td>ボールが頭の上に来た瞬間にタップ。自分のサーブは長押し→離すと打つ</td></tr>
+      <tr><td>ジャンプ（青）</td><td>ジャンプトス・前衛のときのブロック</td></tr>
+      <tr><td>Ⅱ ／ 🔊</td><td>一時停止 ／ 効果音のオン・オフ</td></tr>
+      <tr><td>TO ／ PS</td><td>タイムアウト ／ ピンチサーバー</td></tr>
+    </table>
+    <table class="pc-only">
+      <tr><td>マウス</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている</td></tr>
+      <tr><td>W A S D</td><td>移動。床の黄色い円に入ればOK（中に入ると自動で真下へ寄る）</td></tr>
+      <tr><td>1〜5 ／ ホイール</td><td>トス先を選ぶ（1 レフト・2 クイック・3 ライト・4 パイプ・5 ツー＝前衛のとき自分で落とす）</td></tr>
+      <tr><td>Q ／ E</td><td>トスの種類を切り替え（右上のパネルに表示。マウスが自由なとき（一時停止中など）はパネルをマウスでフリックしても選べる。レフト・ライト：オープン／平行／セミ（時間差）、パイプ：オープン／平行／バックレフト、クイック：A／B／C／D／ブロード／一人時間差）。Z でサイン（作戦）を切り替え。味方は選んだ種類に合わせて助走する</td></tr>
+      <tr><td>スペース ／ 左クリック</td><td>トス（ボールが頭の上に来た瞬間に押す）。自分のサーブのときは長押し→離すと打つ</td></tr>
+      <tr><td>Shift ／ 右クリック</td><td>ジャンプ。空中の頂点でトスすると「ジャンプトス」（トスが速くなり、ブロックが遅れる）。前衛のときは相手の攻撃でブロック</td></tr>
+      <tr><td>T</td><td>タイムアウト（1セット2回。ボールが止まっているとき）。相手ミドルの読みがリセットされる</td></tr>
+      <tr><td>P</td><td>ピンチサーバー（味方がサーブする前に、サーブの強い選手へ交代）</td></tr>
+      <tr><td>V</td><td>視線アシストのオン・オフ（落下点の円に入ったとき・ブロックのあとに、視線が自動でボールへ向く）</td></tr>
+      <tr><td>M</td><td>効果音のオン・オフ</td></tr>
+      <tr><td>G</td><td>ガイド表示の切り替え（落下点の輪・照準の色・サーブの落下予測）</td></tr>
+      <tr><td>Esc</td><td>一時停止</td></tr>
+    </table>
+    <h3>勝つコツ</h3>
+    <ul>
+      <li>相手のミドルブロッカーは <b>あなたの体の向き</b> と <b>これまでの配球のクセ</b> を読んで動く</li>
+      <li>レフトを向いたままライトへバックトス、のように <b>向きで騙す</b> とブロックが遅れる</li>
+      <li>体の真横へのトスは乱れやすい。正面か真後ろへ上げる。トスの瞬間は止まって、上げる方向へ体を向けると安定する</li>
+      <li>味方はトス前から全員助走する（囮）。クイックの選手はトスの直後に跳ぶので、早すぎても遅すぎても合わない。クイックを多く使うと、相手ミドルがクイックに先に跳ぶ（コミット）ようになり、外へのトスが通りやすくなる</li>
+      <li>相手のサーブが打たれるまでは自分の位置で待つ（打った瞬間に「リリース！」）。トスを上げたら、床の緑の輪（スパイクカバー）に入ると、ブロックされたボールを自分で拾える</li>
+      <li>Aクイックはネット際（Aパス）でしか合わない。ジャンプトスなら少し遠くからでも合う</li>
+      <li>ジャンプトスはボールが来る少し前に跳ぶ。上りや下りで触ると乱れる</li>
+      <li>ローテーションあり。相手サーブで得点するたびに S1→S6→S5→S4→S3→S2 と回る。S1 ならあなたがサーブ、それ以外は味方がサーブ</li>
+      <li>S2〜S4（前衛）では、相手の攻撃のときネット際で相手アタッカーの正面に立ち、打つ瞬間に跳ぶとブロック。ライトは後ろからのバックアタックになる</li>
+      <li>ラリー開始時の視線は相手ミドル。ミドルの位置を確かめてから、パスの方へ向き直ろう</li>
+      <li>ツーは向いている方向に落ちる。ジャンプして、相手ミドルがいない側へ。続けると読まれる</li>
+      <li>サイン（作戦）：サーブの前に「時間差」「ブロード」などを選ぶと、4人の種類がまとめて決まる。★の付いた本命へ上げると、全員のリズムがそろって精度とタイミングに少し余裕が出る。パスが上がってから変えた本は効かない</li>
+      <li>一人時間差：ミドルがAクイックのタイミングで跳ぶふりをして、一拍おいて本当に跳ぶ。相手ミドルがフェイクに跳べばノーブロック。読まれるとミドルに止められやすく、続けて使うほど読まれる</li>
+      <li>ブロード（移動攻撃）：クイックの選手がセッターの後ろを横切ってライト側で片足で踏み切り、横に流れながら打つ。相手ミドルが横へ引っ張られるので、レフトのセミ（時間差）が通りやすくなる</li>
+      <li>トスの種類：オープン（高い）は確実だがブロックがそろう。平行（中くらい）はブロックがそろう前に打てる。セミ（時間差）はクイックの囮の一拍あとに、その横で打つ。速いトスほどタイミングと正確さが要る</li>
+      <li>ボールが低いとき（頭の上を過ぎて腰の高さまで落ちてきたとき・低いパス）は、トスボタンでアンダートスになる。精度は落ち、クイックは合わない</li>
+      <li>サーブは笛から8秒以内。エンドラインを踏んで打つとフットフォルト。白帯にかすると、ネットインで相手コートに落ちることもある</li>
+      <li>サイドへのトスが外へ流れすぎると、スパイクがアンテナに当たってアウト</li>
+      <li>乱れたパスがネットを越えそうになったら、ネット際で跳んで押し合う。前衛なら、相手のオーバーパスをダイレクトで叩ける</li>
+      <li>得点した側が次にサーブ。あなたのサーブは強いほどエースを取りやすいが、ネットやアウトも増える</li>
+      <li>相手の攻撃になると味方は守備の陣形に動く。あなたは右後ろの青い円に戻ると拾える確率が上がる</li>
+    </ul>
+    <div class="btns modeRow"><span class="lbl">試合の長さ</span>
+      <button id="modeFull" class="mode">3セットマッチ<small>2セット先取・25点（第3セット15点）</small></button>
+      <button id="modeShort" class="mode">短い試合<small>1セット・15点</small></button>
+    </div>
+    <div class="btns">
+      <button id="btnEasy">かんたん（少しスロー＋ガイド）</button>
+      <button id="btnNormal" class="sub">ふつう</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="card" style="text-align:center"><h1 style="font-size:30px">一時停止中</h1><p class="lead">画面をクリック（スマホはタップ）で再開</p></div>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="card" id="overCard"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+const V3 = THREE.Vector3;
+const G = 9.8, NET_H = 2.35, BALL_R = 0.105, CONTACT_H = 2.25, REACH = 0.9;
+// 試合の長さ。どちらも2点差がつくまで続く（FIVB 6.1〜6.3）
+//  full ：3セットマッチ。2セット先取。第1・2セットは25点、第3セットは15点
+//  short：短い試合。1セットのみ、15点
+const MATCH_MODES = { full: { toWin: 2, points: [25, 25, 15], label: '3セットマッチ' }, short: { toWin: 1, points: [15], label: '短い試合' } };
+const matchRule = () => MATCH_MODES[game.matchMode] || MATCH_MODES.full;
+const setTarget = () => { const p = matchRule().points; return p[Math.min(game.setNo, p.length) - 1]; };
+const isFinalSet = () => game.sets.us === matchRule().toWin - 1 && game.sets.opp === matchRule().toWin - 1;
+const isSetWon = (a, b) => a >= setTarget() && a - b >= 2;
+const ASSIST_R = 1.6; // 落下点からこの距離以内ならトスできる（＋自動で落下点に寄る）
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ================= 描画の土台 =================
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+if (IS_TOUCH) document.body.classList.add('touch');
+const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH });
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.5 : 2)); // スマホは描画を軽くする
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2130);
+scene.fog = new THREE.Fog(0x1b2130, 28, 60);
+const camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 200);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+// 画面サイズに合わせる。iPhone は向きを変えた直後に古いサイズを返すことがあるので、少し遅れてもう一度合わせる
+function fitScreen() {
+  const w = document.documentElement.clientWidth || innerWidth, h = document.documentElement.clientHeight || innerHeight;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  if (typeof updateModeInfo === 'function') updateModeInfo();
+}
+addEventListener('resize', fitScreen);
+addEventListener('orientationchange', () => { setTimeout(fitScreen, 300); setTimeout(fitScreen, 800); });
+if (window.visualViewport) visualViewport.addEventListener('resize', fitScreen);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-5, 18, 7); sun.castShadow = true;
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
+scene.add(sun);
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ================= 体育館・コート =================
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), std(0x2d6a80));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const court = new THREE.Mesh(new THREE.PlaneGeometry(9, 18), std(0xd6853a));
+court.rotation.x = -Math.PI / 2; court.position.y = 0.002; court.receiveShadow = true; scene.add(court);
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function addLine(cx, cz, sx, sz) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), lineMat);
+  m.rotation.x = -Math.PI / 2; m.position.set(cx, 0.004, cz); scene.add(m);
+}
+addLine(-4.5, 0, 0.05, 18.05); addLine(4.5, 0, 0.05, 18.05);
+addLine(0, -9, 9.05, 0.05); addLine(0, 9, 9.05, 0.05);
+addLine(0, 0, 9, 0.05); addLine(0, 3, 9, 0.05); addLine(0, -3, 9, 0.05);
+
+// 壁と観客席（向きの目印）
+const wallMat = std(0x39415a), standMat = std(0x55395a);
+for (const [x, z, w, d] of [[0, -17, 30, 0.5], [0, 17, 30, 0.5], [-13, 0, 0.5, 34], [13, 0, 0.5, 34]]) {
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 8, d), wallMat); wall.position.set(x, 4, z); scene.add(wall);
+  const st = new THREE.Mesh(new THREE.BoxGeometry(w === 30 ? 26 : 1.5, 2.2, d === 34 ? 30 : 1.5), standMat);
+  st.position.set(x === 0 ? 0 : x - Math.sign(x) * 1.2, 1.1, z === 0 ? 0 : z - Math.sign(z) * 1.2); scene.add(st);
+}
+// 自陣側の壁にだけ明るい帯（どっちが後ろか分かるように）
+const band = new THREE.Mesh(new THREE.BoxGeometry(26, 0.6, 0.1), new THREE.MeshBasicMaterial({ color: 0x3a7bd5 }));
+band.position.set(0, 3.2, 16.7); scene.add(band);
+const band2 = band.clone(); band2.material = new THREE.MeshBasicMaterial({ color: 0xd04848 }); band2.position.z = -16.7; scene.add(band2);
+
+// ネット
+const netTex = canvasTex(64, 64, x => {
+  x.strokeStyle = 'rgba(15,15,15,0.95)'; x.lineWidth = 2;
+  for (let i = 0; i <= 64; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); }
+});
+netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(9.8 / 0.4, 1 / 0.4);
+const net = new THREE.Mesh(new THREE.PlaneGeometry(9.8, 1), new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+net.position.set(0, NET_H - 0.5, 0); scene.add(net);
+const tape = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+tape.position.set(0, NET_H - 0.035, 0); scene.add(tape);
+for (const s of [-1, 1]) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, NET_H + 0.1, 10), std(0x9aa0aa));
+  post.position.set(5.1 * s, (NET_H + 0.1) / 2, 0); post.castShadow = true; scene.add(post);
+  const antTex = canvasTex(8, 64, x => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#fff' : '#e02525'; x.fillRect(0, i * 8, 8, 8); } });
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.8, 6), new THREE.MeshBasicMaterial({ map: antTex }));
+  ant.position.set(4.5 * s, NET_H - 0.1, 0); scene.add(ant);
+}
+
+// ================= 人 =================
+function makeLabel(text, color = '#ffffff') {
+  const tex = canvasTex(256, 64, x => {
+    x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(16, 8, 224, 48);
+    x.font = 'bold 30px "Meiryo UI",sans-serif'; x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text, 128, 33);
+  });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sp.scale.set(1.1, 0.275, 1); sp.renderOrder = 10; return sp;
+}
+function makePerson(shirt, label, labelColor) {
+  const g = new THREE.Group();
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.9, 10), std(0x1f2430)); legs.position.y = 0.45;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.72, 12), std(shirt)); body.position.y = 1.26;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0xe9c29b)); head.position.y = 1.79;
+  for (const m of [legs, body, head]) { m.castShadow = true; g.add(m); }
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(0.31 * s, 1.56, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.68, 8), std(0xe9c29b));
+    arm.position.y = -0.34; arm.castShadow = true; piv.add(arm); g.add(piv); arms.push(piv);
+  }
+  if (label) { const sp = makeLabel(label, labelColor); sp.position.y = 2.35; g.add(sp); g.userData.label = sp; }
+  g.userData.arms = arms; scene.add(g); return g;
+}
+
+// ================= ゲーム状態 =================
+const me = { pos: new V3(1.2, 0, 1.6), vel: new V3(), yaw: 0, pitch: 0, handPush: 0, jumpT: -99, y: 0 };
+const JUMP_H = 0.5, JUMP_HALF = 0.32; // ジャンプの高さ(m)と、頂点までの時間(秒)
+const facing = () => new V3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+const handPoint = () => { const f = facing(); return new V3(me.pos.x + f.x * 0.12, 2.2 + me.y, me.pos.z + f.z * 0.12); };
+// 打点：ボールの通り道のうち、手の高さ（ジャンプ中は高くなる）を下りながら通る地点
+function pointAtHeight(h) {
+  const s = rally.passSeg;
+  if (!s) return new V3(rally.passTarget.x, h, rally.passTarget.z);
+  const disc = s.v0.y * s.v0.y - 2 * G * (h - s.p0.y);
+  if (disc < 0) return null; // その高さまで上がらない
+  return posAt(s, (s.v0.y + Math.sqrt(disc)) / G);
+}
+function contactPoint() { return pointAtHeight(CONTACT_H + me.y) || new V3(rally.passTarget.x, CONTACT_H + me.y, rally.passTarget.z); }
+// アンダートスの打点：腰の高さ（約1m）を下りながら通る地点
+const UNDER_H = 1.0, UNDER_REACH = 0.75;
+function underContactPoint() { return pointAtHeight(UNDER_H) || new V3(rally.passTarget.x, UNDER_H, rally.passTarget.z); }
+const overReachable = () => !!pointAtHeight(CONTACT_H + me.y); // パスが頭の上まで上がるか
+function doJump() {
+  if (game.state !== 'play' || game.paused || me.y > 0.01 || now - me.jumpT < JUMP_HALF * 2) return;
+  me.jumpT = now; SND.jump();
+}
+
+// 味方アタッカー（トス先）
+const H = {
+  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-4.6, 0, 3.6), atk: () => new V3(-3.5, 3.05, 0.6), ft: 1.25 },
+  quick: { name: 'クイック', key: '2', home: new V3(0, 0, 3.0),
+           prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)),
+           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.42 },
+  right: { name: 'ライト',   key: '3', home: new V3(4.0, 0, 4.4),
+           prep: () => setterFront() ? new V3(3.9, 0, 6.8) : new V3(4.6, 0, 3.6),
+           atk:  () => setterFront() ? new V3(3.3, 3.0, 3.6) : new V3(3.6, 3.05, 0.6), ft: 1.0 },
+  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 6.6), atk: () => new V3(-0.8, 3.0, 3.6), ft: 1.05 },
+};
+const ORDER = ['left', 'quick', 'right', 'pipe'];
+// ================= トスの種類 =================
+// 打つ人ごとに種類を選ぶ。pos＝打点、ft＝トスが飛ぶ時間、lead＝トスの何秒前から助走するか、
+// tol＝トスの瞬間のずれの許容（速いトスだけ）、offTol＝トスが打点からずれても打てる距離、tempo＝速さ
+const VARS = {
+  left: {
+    open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.3, 0.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => new V3(-3.6, 2.95, 0.55) },
+    // セミ＝AクイックとBクイックの間。Aクイックの囮の一拍あとに打つので、事実上の時間差
+    semi: { name: 'セミ（時間差）', tempo: '速め', ft: 0.62, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+  },
+  right: {
+    open: { name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.2, 3.6) : new V3(3.7, 3.3, 0.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.0, 3.6) : new V3(3.6, 3.05, 0.6) },
+    // セミ＝セッターの後ろ、CクイックとDクイックの間（前衛のときだけ）。Cクイックの囮の一拍あと
+    semi: { name: 'セミ（時間差）', tempo: '速め', ft: 0.62, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+  },
+  pipe: {
+    open: { name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.2, 3.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 1.05, lead: 0.2, offTol: 0.6, pos: () => new V3(-0.8, 3.0, 3.6) },
+    // バックレフト：後衛の左（3mラインの後ろ）から打つバックアタック。レフトの選手と重ならないよう少し内側
+    bleft: { name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.0, 3.6) },
+  },
+  quick: {
+    A: { name: 'Aクイック', tempo: '速い', ft: 0.42, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    B: { name: 'Bクイック', tempo: '速い', ft: 0.55, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    C: { name: 'Cクイック', tempo: '速い', ft: 0.42, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
+    // ブロード（移動攻撃）：セッターの前側から背中の後ろを横切ってライト側へ走り、片足で踏み切って空中で横に流れながら打つ。
+    // drift＝踏み切ってから打つまでに横へ流れる距離。相手ミドルを横へ引っ張る
+    broad: { name: 'ブロード', tempo: '速め', ft: 0.62, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, quick: true, drift: 1.0, pos: (b = me.pos) => new V3(clamp(b.x + 2.4, -2.8, 4.0), 3.0, clamp(b.z - 0.2, 0.5, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.5, 3.0), 0, clamp(b.z + 1.4, 1.8, 4.2)) },
+    // Dクイック：セッターの後ろ、約2m。Cより離れるので少し遅い
+    D: { name: 'Dクイック', tempo: '速い', ft: 0.5, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.0, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
+    // 一人時間差：Aクイックと同じ助走で、Aのタイミング（fakeFt）に小さく跳ぶふりをして、一拍おいて本当に跳ぶ。
+    // 相手ミドルがフェイクに跳べばノーブロック。読まれると、Aより遅いぶんミドルにしっかり止められる
+    solo: { name: '一人時間差', tempo: '速め', ft: 0.8, fakeFt: 0.42, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+  },
+};
+const VAR_ORDER = { left: ['open', 'par', 'semi'], right: ['open', 'par', 'semi'], pipe: ['open', 'par', 'bleft'], quick: ['A', 'B', 'C', 'D', 'broad', 'solo'] };
+// ================= サイン（作戦） =================
+// サーブの前に作戦を決めると、4人の種類がまとめて決まる。サインの「本命」へ上げると、
+// 全員が同じリズムで入るので精度とタイミングに少し余裕が出る。パスが上がってから変えると、その本は効かない
+const SIGNS = [
+  { id: 'free',  name: '自由', desc: '一人ずつ種類を選ぶ' },
+  { id: 'jisa',  name: '時間差', desc: 'Aクイックの囮 → レフトのセミ', vars: { quick: 'A', left: 'semi', right: 'par', pipe: 'par' }, main: 'left' },
+  { id: 'rjisa', name: 'ライト時間差', desc: 'Cクイックの囮 → ライトのセミ', vars: { quick: 'C', left: 'par', right: 'semi', pipe: 'par' }, main: 'right' },
+  { id: 'broad', name: 'ブロード', desc: 'ブロード ＋ レフトのセミ', vars: { quick: 'broad', left: 'semi', right: 'open', pipe: 'par' }, main: 'quick' },
+  { id: 'solo',  name: '一人時間差', desc: 'ミドルのフェイク ＋ レフト平行', vars: { quick: 'solo', left: 'par', right: 'par', pipe: 'bleft' }, main: 'quick' },
+  { id: 'pipe',  name: 'パイプ', desc: 'Aクイックの囮の真後ろからパイプ', vars: { quick: 'A', left: 'par', right: 'par', pipe: 'par' }, main: 'pipe' },
+  { id: 'safe',  name: '安全（オープン）', desc: '全員が高いトス。乱れたパス向き', vars: { quick: 'A', left: 'open', right: 'open', pipe: 'open' }, main: 'left' },
+];
+const signOf = id => SIGNS.find(s => s.id === id) || SIGNS[0];
+// いま上げようとしている打つ人が、効いているサインの本命か
+const signMain = k => game.sign && game.sign !== 'free' && !rally.signLate && signOf(game.sign).main === k;
+function setSign(id, quiet = false) {
+  const s = signOf(id); game.sign = s.id;
+  if (rally.phase === 'pass' || rally.phase === 'set') rally.signLate = true; // パスが上がってからのサインは味方に伝わりきらない
+  if (s.vars) for (const k in s.vars) if (varsOf(k).includes(s.vars[k]) && varDef(k).id !== s.vars[k]) setVarTo(k, s.vars[k], true);
+  updateSel(); hide('signMenu');
+  if (!quiet) { SND.tick(); flashToss(`サイン：${s.name}<br><span style="font-size:17px">${s.desc}${rally.signLate ? '（パスの後なので、この本は効かない）' : ''}</span>`, '#bfe0ff'); }
+}
+// 使える種類（ライトのセミは前衛のときだけ）
+// 助走の行き先（踏み切る位置）。ブロードは打点より横流れの分だけ手前で踏み切る
+const takeoffOf = (vd, hit) => new V3(hit.x - (vd.drift || 0), 0, hit.z + 0.35);
+const varsOf = k => VAR_ORDER[k].filter(v => !(VARS[k][v].frontOnly && setterFront()));
+function varDef(k, v = null) {
+  let id = v || (game.vars && game.vars[k]) || VAR_ORDER[k][0];
+  if (!varsOf(k).includes(id)) id = 'par';
+  return Object.assign({ id }, VARS[k][id]);
+}
+// 既存の呼び出し（atk・prep・ft）が、選んでいる種類を自動で参照するようにする
+for (const k of ORDER) {
+  H[k].atk = (b = me.pos) => varDef(k).pos(b);
+  Object.defineProperty(H[k], 'ft', { get: () => varDef(k).ft });
+}
+H.quick.prep = (b = me.pos) => varDef('quick').prep(b);
+// 種類の切り替え。ラリー中（パスが来ている間）なら、その選手の助走もやり直す
+function setVar(k, dir) {
+  const list = varsOf(k); if (list.length < 2) return;
+  const cur = varDef(k).id, i = Math.max(0, list.indexOf(cur));
+  setVarTo(k, list[(i + dir + list.length) % list.length]);
+}
+function setVarTo(k, id, fromSign = false) {
+  if (!varsOf(k).includes(id)) return;
+  game.vars[k] = id;
+  // サインと違う種類を自分で選んだら、サインは崩れて「自由」になる
+  if (!fromSign && game.sign && game.sign !== 'free') { const s = signOf(game.sign); if (s.vars && s.vars[k] !== id) { game.sign = 'free'; flashToss('サインを崩した（自由）', '#ffe9a8'); } }
+  const hh = H[k];
+  if (rally.phase === 'pass' && rally.tSetEst && hh.plan && hh.plan.pre && now < hh.plan.t1) {
+    const vd = varDef(k), to = vd.pos(rally.passTarget);
+    setPlan(hh, takeoffOf(vd, to), rally.tSetEst + vd.ft, rally.tSetEst - vd.lead); hh.plan.pre = true; hh.plan.drift = vd.drift || 0;
+    if (vd.drift) hh.plan.via = new V3(rally.passTarget.x, 0, rally.passTarget.z + 1.2);
+    if (vd.fakeFt) hh.plan.fake = rally.tSetEst + vd.fakeFt;
+    if (k === 'quick') rally.commitX = to.x;
+  }
+  if (!fromSign) { updateSel(); SND.tick(); }
+}
+// ================= ローテーション =================
+// セッターがいるポジション番号（1=右後ろ 6=真ん中後ろ 5=左後ろ 4=左前 3=真ん中前 2=右前）
+// サイドアウト（相手サーブで得点）するたびに 1→6→5→4→3→2→1 と時計回りに回る
+const ROT_NEXT = { 1: 6, 6: 5, 5: 4, 4: 3, 3: 2, 2: 1 };
+const ROT_START = { 1: [3.2, 5.2], 6: [1.0, 5.6], 5: [-2.0, 5.4], 4: [-2.4, 1.2], 3: [0.3, 1.2], 2: [2.4, 1.2] };
+const setterFront = () => [2, 3, 4].includes(game.rot);
+function applyRotation() {
+  const f = setterFront();
+  H.right.name = f ? 'ライト(バック)' : 'ライト';
+  H.right.home.set(f ? 3.9 : 4.0, 0, f ? 7.0 : 4.4);
+  if (!f && game.sel === 'two') game.sel = 'left';
+  updateSel();
+}
+for (const k of ORDER) {
+  const h = H[k];
+  h.mesh = makePerson(0x2f6fd6, `${h.key} ${h.name}`);
+  h.pos = h.home.clone(); h.y = 0; h.plan = null;
+}
+const selRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 36), new THREE.MeshBasicMaterial({ color: 0xf5c542, transparent: true, opacity: 0.85 }));
+selRing.rotation.x = -Math.PI / 2; scene.add(selRing);
+
+const libero = makePerson(0x2bb673, 'リベロ', '#9dffcf');
+
+// 相手ブロッカー（z<0 側）
+const B = [
+  { home: -3.0, min: -4.3, max: 0.6, speed: 2.6, react: 0.32 },
+  { home: 0.0, min: -4.2, max: 4.2, speed: 3.4, react: 0.2, middle: true },
+  { home: 3.0, min: -0.6, max: 4.3, speed: 2.6, react: 0.32 },
+];
+for (const b of B) { b.mesh = makePerson(0xd04040, b.middle ? '相手ミドル' : null, '#ffb0b0'); b.x = b.home; b.y = 0; b.jumpT = -99; b.reactAt = Infinity; }
+const diggers = [[-2.6, -6.6], [0, -7.6], [2.6, -6.6]].map(([x, z]) => { const m = makePerson(0xd04040); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
+const server = makePerson(0xd04040); server.position.set(0, 0, -10);
+// 相手セッター：ふだんは後ろで待ち、相手がレシーブしたらネット前のトス位置へ走り込む
+const OPP_SET_HOME = new V3(-0.8, 0, -5.0);
+const oppSetter = makePerson(0xd04040, '相手セッター', '#ffb0b0'); oppSetter.position.copy(OPP_SET_HOME);
+// トスに入るときだけ足元に赤い輪（後ろの守備位置からでも見つけやすく）
+const oppSetRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.52, 32), new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.8, depthWrite: false }));
+oppSetRing.rotation.x = -Math.PI / 2; oppSetRing.visible = false; scene.add(oppSetRing);
+
+// ボール
+const ballTex = canvasTex(256, 128, x => {
+  const cols = ['#f4d03f', '#2a5bd7', '#ffffff'];
+  for (let i = 0; i < 6; i++) { x.fillStyle = cols[i % 3]; x.fillRect(0, i * 128 / 6, 256, 128 / 6 + 1); }
+});
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.5 }));
+ballMesh.castShadow = true; scene.add(ballMesh);
+const blob = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; scene.add(blob);
+const guideRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 36), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.6, depthWrite: false }));
+guideRing.rotation.x = -Math.PI / 2; guideRing.position.y = 0.01; scene.add(guideRing);
+// サーブの落下予測（ガイドON時）
+const serveMark = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
+serveMark.rotation.x = -Math.PI / 2; serveMark.visible = false; scene.add(serveMark);
+// 守備のときの自分の持ち場（青い円）
+const defRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.3, 48), new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.7, depthWrite: false }));
+defRing.rotation.x = -Math.PI / 2; defRing.visible = false; scene.add(defRing);
+// トスできる範囲（ガイドOFFでも常に表示）
+const zoneRing = new THREE.Mesh(new THREE.RingGeometry(ASSIST_R - 0.06, ASSIST_R, 48), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.55, depthWrite: false }));
+zoneRing.rotation.x = -Math.PI / 2; scene.add(zoneRing);
+const zoneFill = new THREE.Mesh(new THREE.CircleGeometry(ASSIST_R, 48), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.12, depthWrite: false }));
+zoneFill.rotation.x = -Math.PI / 2; scene.add(zoneFill);
+
+// 自分の手
+const hands = [-1, 1].map(s => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), std(0xe9c29b));
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.3, 8), std(0x2f6fd6));
+  fore.position.y = -0.17; m.add(fore);
+  m.userData.s = s; camera.add(m); return m;
+});
+
+const game = {
+  state: 'title', paused: false, score: { us: 0, opp: 0 }, sel: 'left', guide: true, timeScale: 1,
+  tend: 0, lockedOnce: false, vars: { left: 'par', right: 'par', pipe: 'par', quick: 'A' }, sign: 'free', soloRead: 0,
+  viewAssist: true, lookT: 0,
+  muted: (() => { try { return localStorage.getItem('sv_muted') === '1'; } catch (e) { return false; } })(),
+  stats: null,
+};
+const ball = { pos: new V3(0, -5, 0), seg: null };
+let now = 0, timers = [], rally = {};
+const later = (d, fn) => timers.push({ t: now + d, fn });
+function runTimers() {
+  const due = timers.filter(t => t.t <= now); timers = timers.filter(t => t.t > now);
+  for (const t of due) t.fn();
+}
+
+// ================= 音 =================
+// 効果音はすべてプログラムで作る（音源ファイルなし）。体育館の残響と、位置に応じた左右の聞こえ方を付ける
+let AC = null, MASTER = null, REVERB = null, CROWD = null;
+function ac() {
+  if (AC) return AC;
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iPhoneのマナーモードでも鳴らす
+  const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  MASTER = AC.createGain(); MASTER.gain.value = game.muted ? 0 : 0.9;
+  MASTER.connect(comp).connect(AC.destination);
+  // 体育館の響き：減衰するノイズを「部屋の響き」として使う
+  REVERB = AC.createConvolver();
+  const len = Math.floor(AC.sampleRate * 1.8), ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  REVERB.buffer = ir; const rg = AC.createGain(); rg.gain.value = 0.35; REVERB.connect(rg).connect(MASTER);
+  return AC;
+}
+function unlockAudio() { try { const a = ac(); if (a.state === 'suspended') a.resume(); const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(); } catch (e) {} }
+function pauseAudio(p) { try { if (AC) p ? AC.suspend() : AC.resume(); } catch (e) {} }
+function setMuted(m) { game.muted = m; try { localStorage.setItem('sv_muted', m ? '1' : '0'); } catch (e) {} if (MASTER) MASTER.gain.value = m ? 0 : 0.9; }
+// 出口：位置があれば左右と距離で音量を変え、残響へも少し送る
+function outNode(pos, wet = 0.25) {
+  const a = ac(), g = a.createGain();
+  let vol = 1, pan = 0;
+  if (pos) {
+    const dx = pos.x - me.pos.x, dz = pos.z - me.pos.z, d = Math.hypot(dx, dz);
+    vol = 1 / (1 + 0.07 * d);
+    if (d > 0.3) pan = clamp((dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d, -1, 1) * 0.8;
+  }
+  g.gain.value = vol;
+  let last = g;
+  if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = pan; g.connect(p); last = p; }
+  last.connect(MASTER);
+  if (wet > 0) { const w = a.createGain(); w.gain.value = wet; last.connect(w).connect(REVERB); }
+  return g;
+}
+let NOISE_BUF = null;
+function noiseBuf() { const a = ac(); if (!NOISE_BUF) { NOISE_BUF = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = NOISE_BUF.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NOISE_BUF; }
+// ノイズの一撃（打球音の「パン」「ボン」の芯）
+function burst({ dur = 0.08, vol = 0.5, type = 'bandpass', freq = 1000, q = 1, attack = 0.002, at = 0, pos = null, wet = 0.25 }) {
+  try {
+    const a = ac(), t = a.currentTime + at, src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = noiseBuf(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(outNode(pos, wet)); src.start(t, Math.random()); src.stop(t + dur + 0.05);
+  } catch (e) {}
+}
+// 音程のある短い音（ボールの「胴鳴り」、笛、チャイム）
+function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0, { at = 0, pos = null, wet = 0.2, attack = 0.003 } = {}) {
+  try {
+    const a = ac(), t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(outNode(pos, wet)); o.start(t); o.stop(t + dur + 0.05);
+  } catch (e) {}
+}
+function noise(dur, vol, freq, q = 1) { burst({ dur, vol, freq, q }); } // 旧い呼び出し用
+const bp = () => ball.pos.y > -1 ? ball.pos.clone() : null;
+// 観客のざわめき（試合中ずっと小さく流す）
+function crowdStart() {
+  try {
+    const a = ac(); if (CROWD) return;
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+    src.buffer = noiseBuf(); src.loop = true; f.type = 'bandpass'; f.frequency.value = 650; f.Q.value = 0.7;
+    g.gain.value = 0.035; lfo.frequency.value = 0.23; lg.gain.value = 0.012; lfo.connect(lg).connect(g.gain);
+    src.connect(f).connect(g).connect(outNode(null, 0.4)); src.start(); lfo.start();
+    CROWD = { src, lfo };
+  } catch (e) {}
+}
+function crowdStop() { try { if (CROWD) { CROWD.src.stop(); CROWD.lfo.stop(); CROWD = null; } } catch (e) {} }
+// 拍手：小さな破裂音をたくさん散らす
+function applause(dur, vol, panSide = 0) {
+  const n = Math.floor(dur * 90);
+  for (let i = 0; i < n; i++) {
+    const at = Math.pow(Math.random(), 0.7) * dur, fade = 1 - at / dur;
+    const pos = new V3(me.pos.x + panSide * 6 + rand(-8, 8), 0, me.pos.z - 8 + rand(-6, 6));
+    burst({ dur: 0.03, vol: vol * fade * rand(0.4, 1), type: 'bandpass', freq: rand(1200, 2600), q: 1.2, at, pos, wet: 0.5 });
+  }
+}
+let chargeOsc = null;
+const SND = {
+  // セッターのトス（指で弾く柔らかい「ポン」）
+  touch: (pos = bp()) => { burst({ dur: 0.035, vol: 0.35, freq: 1900, q: 1.4, pos }); tone(430, 0.07, 'sine', 0.3, 0.7, { pos }); },
+  // レシーブ（腕で受ける鈍い「ボン」）
+  bump: (pos = bp()) => { burst({ dur: 0.06, vol: 0.6, type: 'lowpass', freq: 900, pos }); tone(210, 0.1, 'sine', 0.5, 0.7, { pos }); },
+  // スパイク（乾いた「バシッ」と胴鳴り）
+  spike: (pos = bp()) => { burst({ dur: 0.025, vol: 1.0, type: 'highpass', freq: 1400, pos, wet: 0.45 }); burst({ dur: 0.09, vol: 0.7, freq: 650, q: 0.9, pos, wet: 0.45 }); tone(170, 0.13, 'sine', 0.6, 0.45, { pos, wet: 0.4 }); },
+  // 床に落ちる「ドンッ」（強さで音量を変える）
+  thud: (k = 1, pos = bp()) => { burst({ dur: 0.09, vol: 0.8 * k, type: 'lowpass', freq: 420, pos, wet: 0.55 }); tone(115, 0.16, 'sine', 0.7 * k, 0.55, { pos, wet: 0.5 }); },
+  // 審判の笛（細かく震える高い音）。n回吹く
+  whistle: (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      try {
+        const a = ac(), t = a.currentTime + i * 0.32, len = n > 1 ? 0.22 : 0.5;
+        const o = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), f = a.createBiquadFilter(), g = a.createGain();
+        o.type = 'triangle'; o.frequency.value = 2950; lfo.frequency.value = 32; lg.gain.value = 140; lfo.connect(lg).connect(o.frequency);
+        f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 3;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.02); g.gain.setValueAtTime(0.9, t + len - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(f).connect(g).connect(outNode(null, 0.4)); // 審判の笛はどこにいてもはっきり聞こえるように o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+      } catch (e) {}
+    }
+  },
+  // 自分たちの得点：歓声＋拍手
+  cheer: () => {
+    burst({ dur: 1.8, vol: 0.4, freq: 1000, q: 0.5, attack: 0.25, wet: 0.6 });
+    burst({ dur: 1.4, vol: 0.22, freq: 2200, q: 0.8, attack: 0.15, at: 0.1, wet: 0.6 });
+    applause(2.2, 0.6, 0);
+  },
+  // 相手の得点：「ああ…」というため息と、相手側の小さな拍手
+  groan: () => {
+    for (const [f0, dt] of [[210, 0], [250, 0.03], [180, 0.06]]) {
+      try {
+        const a = ac(), t = a.currentTime + dt, o = a.createOscillator(), fl = a.createBiquadFilter(), g = a.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.75, t + 1.0);
+        fl.type = 'lowpass'; fl.frequency.value = 900;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+        o.connect(fl).connect(g).connect(outNode(null, 0.6)); o.start(t); o.stop(t + 1.2);
+      } catch (e) {}
+    }
+    applause(1.2, 0.15, -1);
+  },
+  // 空振り（「フッ」と風を切る音）
+  whiff: () => burst({ dur: 0.12, vol: 0.25, type: 'highpass', freq: 2500, attack: 0.03, wet: 0.1 }),
+  // ブロック（手に当たる「バチン」が2回重なる）
+  block: (pos = bp()) => { burst({ dur: 0.04, vol: 0.9, freq: 1100, q: 1, pos, wet: 0.45 }); burst({ dur: 0.05, vol: 0.7, freq: 800, q: 1, at: 0.022, pos, wet: 0.45 }); tone(100, 0.12, 'sine', 0.5, 0.6, { pos }); },
+  // シューズが床で鳴る「キュッ」
+  squeak: (pos = null, vol = 0.12) => { const f0 = rand(2300, 2800); tone(f0, 0.07, 'triangle', vol, 1.25, { pos, wet: 0.35, attack: 0.008 }); },
+  // 踏み切りと着地
+  jump: () => { SND.squeak(null, 0.1); burst({ dur: 0.06, vol: 0.18, type: 'lowpass', freq: 600, wet: 0.2 }); },
+  land: () => { burst({ dur: 0.07, vol: 0.3, type: 'lowpass', freq: 300, wet: 0.3 }); tone(80, 0.09, 'sine', 0.25, 0.7, { wet: 0.2 }); },
+  // ネットにかかる「バサッ」
+  net: (pos = bp()) => { burst({ dur: 0.35, vol: 0.5, freq: 380, q: 0.8, pos, wet: 0.4 }); burst({ dur: 0.18, vol: 0.3, type: 'highpass', freq: 1800, at: 0.02, pos }); },
+  // サーブのトス（ボールを上げる軽い音）
+  toss: () => burst({ dur: 0.08, vol: 0.12, type: 'highpass', freq: 1500, attack: 0.02, wet: 0.1 }),
+  // トス先を切り替えたときの小さな「カチッ」
+  tick: () => tone(1300, 0.025, 'square', 0.04, 0, { wet: 0 }),
+  // 得点のチャイム
+  chime: (up = true) => { const ns = up ? [784, 1047] : [523, 392]; ns.forEach((f, i) => tone(f, 0.25, 'sine', 0.12, 0, { at: i * 0.12, wet: 0.3 })); },
+  // 試合終了のジングル
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.4, 'triangle', 0.14, 0, { at: i * 0.11, wet: 0.4 }); }),
+  lose: () => [392, 349, 311, 262].forEach((f, i) => { tone(f, 0.5, 'triangle', 0.12, 0, { at: i * 0.18, wet: 0.4 }); }),
+  // サーブのパワーをためている間の音（パワーに合わせて高くなる）
+  chargeStart: () => { try { const a = ac(), o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = 300; g.gain.value = 0.035; o.connect(g).connect(outNode(null, 0)); o.start(); chargeOsc = { o, g }; } catch (e) {} },
+  chargeSet: k => { if (chargeOsc) chargeOsc.o.frequency.value = 300 + 600 * k; },
+  chargeStop: () => { try { if (chargeOsc) { chargeOsc.o.stop(); chargeOsc = null; } } catch (e) {} },
+};
+
+// ================= ボールの物理 =================
+const posAt = (s, t) => new V3(s.p0.x + s.v0.x * t, s.p0.y + s.v0.y * t - 0.5 * G * t * t, s.p0.z + s.v0.z * t);
+const velTo = (P, T, t) => new V3((T.x - P.x) / t, (T.y - P.y + 0.5 * G * t * t) / t, (T.z - P.z) / t);
+const tFloor = (p, v) => (v.y + Math.sqrt(v.y * v.y + 2 * G * Math.max(0, p.y - BALL_R))) / G;
+function launch(p0, v0, dur, onEnd) { ball.seg = { p0: p0.clone(), v0: v0.clone(), t0: now, dur, onEnd }; ball.pos.copy(p0); }
+function updateBall() {
+  const s = ball.seg; if (!s) return;
+  const t = now - s.t0;
+  if (t >= s.dur) { ball.pos.copy(posAt(s, s.dur)); ball.seg = null; s.onEnd && s.onEnd(); }
+  else ball.pos.copy(posAt(s, t));
+}
+function bounceOut() {
+  const p = ball.pos.clone(); p.y = BALL_R; const v = new V3(rand(-1, 1), 2.4, rand(-1, 1));
+  launch(p, v, tFloor(p, v), () => SND.thud(0.3)); // 2回目の小さな跳ね返り
+}
+function toFloor(P, T, tf, onEnd) { launch(P, velTo(P, T, tf), tf, () => { SND.thud(); bounceOut(); onEnd && onEnd(); }); }
+
+// ================= ラリーの流れ =================
+function resetRally() {
+  applyRotation();
+  timers = []; ball.seg = null; ball.pos.set(0, -5, 0);
+  rally = { phase: 'prep', passTarget: null, cooldown: 0, sel: null };
+  me.pos.set(1.2, 0, 1.6); me.vel.set(0, 0, 0); me.jumpT = -99; me.y = 0;
+  for (const k of ORDER) { const h = H[k]; h.pos.copy(h.home); h.y = 0; h.plan = null; h.mesh.userData.lean = 0; }
+  libero.userData.lean = 0;
+  for (const b of B) { b.x = b.home; b.y = 0; b.z = -0.45; b.jumpT = -99; b.reactAt = Infinity; }
+  const lp = pick([[-2.4, 6.6], [0.2, 7.2], [2.6, 6.6]]);
+  libero.position.set(lp[0], 0, lp[1]);
+  server.position.set(rand(-3, 3), 0, -10); server.visible = true;
+  oppSetter.position.copy(OPP_SET_HOME);
+  for (const d of diggers) d.position.copy(d.userData.home);
+  game.charging = false; game.charge = 0;
+  const dx = libero.position.x - me.pos.x, dz = libero.position.z - me.pos.z;
+  me.yaw = Math.atan2(-dx, -dz); me.pitch = 0.02;
+  hideEl('toss');
+}
+function startRally() {
+  resetRally(); game.state = 'play';
+  const st = ROT_START[game.rot]; me.pos.set(st[0], 0, st[1]);
+  if (game.serving === 'us' && game.rot === 1) {
+    // 自分のサーブ：右後ろ（ポジション1）にいるときだけ。エンドラインの外から
+    me.pos.set(3.0, 0, 9.7); me.yaw = 0; me.pitch = 0.12; server.visible = false;
+    libero.position.set(-2.6, 0, 6.6); // サーブの視界を塞がないよう左後ろへ
+    later(0.8, () => {
+      SND.whistle(); rally.phase = 'myserve'; rally.serveT0 = now;
+      flashMsg('あなたのサーブ', IS_TOUCH ? '右半分をなぞって狙い、トスボタン長押し → 離すと打つ' : 'マウスで狙い、スペース（左クリック）長押し → 離すと打つ', '#8fbaff');
+    });
+  } else if (game.serving === 'us') {
+    // 味方（パイプの選手）がサーブ。あなたは自分のポジションで待つ
+    server.visible = false; rally.aiServer = 'pipe';
+    H.pipe.pos.set(2.6, 0, 9.7); libero.position.set(-2.6, 0, 6.6);
+    me.yaw = 0; me.pitch = 0.05;
+    later(0.8, () => { SND.whistle(); flashMsg('味方のサーブ', setterFront() ? `あなたは前衛。相手の攻撃ではブロックに跳ぼう（${IS_TOUCH ? 'ジャンプボタン' : 'Shift'}）` : '相手の攻撃に備えよう', '#8fbaff'); });
+    later(2.0, aiServe);
+  } else {
+    // 相手のサーブ：3人（レフト・リベロ・パイプ）で並んで受ける。サーブが打たれるまでは自分の位置で待つ
+    rally.holdPos = true;
+    rally.recvSpots = { left: new V3(-2.9, 0, 6.0), pipe: new V3(2.2, 0, 6.4) };
+    H.left.pos.copy(rally.recvSpots.left); H.pipe.pos.copy(rally.recvSpots.pipe); libero.position.set(-0.2, 0, 6.6);
+    later(0.8, SND.whistle);
+    later(0.9, () => { if (rally.phase === 'prep') flashToss('サーブが打たれるまで、自分の位置で待つ（ローテーションの順番を守る）', '#ffe9a8'); });
+    later(1.0, oppServeToss);
+  }
+  lookAtMiddle();
+  updateInfo();
+}
+
+// ================= 自分のサーブ =================
+function serveStart() { const f = facing(); return new V3(me.pos.x + f.x * 0.4, 2.75, me.pos.z + f.z * 0.4); }
+function serveVel(power) {
+  const dir = new V3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
+  dir.y += 0.08; // 照準より少し上へ飛ぶ（ネット上端を狙えば越える）
+  return dir.normalize().multiplyScalar(11 + 5 * power); // 初速 11〜16 m/s
+}
+function predictServe(P, v) {
+  const tL = tFloor(P, v), land = posAt({ p0: P, v0: v }, tL);
+  let netT = null, tape = false, antenna = false;
+  if (v.z < 0 && P.z > 0) {
+    const t = -P.z / v.z;
+    if (t < tL) {
+      const yN = P.y + v.y * t - 0.5 * G * t * t, xN = P.x + v.x * t;
+      if (Math.abs(xN) > 4.5 - BALL_R) { antenna = true; netT = t; }          // アンテナに当たる・外を通る（FIVB 8.4.3）
+      else if (yN < NET_H + BALL_R) { netT = t; tape = yN >= NET_H - 0.06; }  // 白帯にかすると、ネットインの可能性
+    }
+  }
+  const inC = Math.abs(land.x) <= 4.5 + BALL_R && land.z <= 0 && land.z >= -9 - BALL_R;
+  return { tL, land, netT, inC, tape, antenna };
+}
+const FOOT_LINE = 9.12; // 体の中心がこれより前だと、足がエンドラインにかかっている
+function eightSecFault() {
+  rally.phase = 'dead'; game.charging = false; SND.chargeStop(); game.stats.serveFaults++;
+  launch(ball.pos.clone(), new V3(0, 0, 0), tFloor(ball.pos, new V3(0, 0, 0)), () => SND.thud(0.5));
+  pointTo('opp', '8秒ルール', '笛から8秒以内にサーブを打とう');
+}
+function startCharge() {
+  if (rally.phase !== 'myserve' || game.charging || game.paused) return;
+  game.charging = true; game.chargeT0 = now; SND.toss(); SND.chargeStart();
+}
+function doMyServe() {
+  if (rally.phase !== 'myserve' || !game.charging) return;
+  const power = game.charge; game.charging = false; SND.chargeStop();
+  const P = serveStart(), v = serveVel(power), pr = predictServe(P, v);
+  rally.phase = 'served'; SND.spike(); me.handPush = 1;
+  if (me.pos.z < FOOT_LINE) { // フットフォルト
+    launch(P, v, Math.min(pr.tL, 3), null);
+    later(0.45, () => { ball.seg = null; game.stats.serveFaults++; pointTo('opp', 'フットフォルト', 'サーブの瞬間にエンドラインを踏んでいた。一歩下がってから打とう'); });
+    return;
+  }
+  serveOutcome(P, v, power, pr, true);
+}
+function aiServe() {
+  if (game.state !== 'play') return;
+  rally.phase = 'served'; SND.spike(H.pipe.pos.clone());
+  const h = H.pipe, P = new V3(h.pos.x, 2.75, h.pos.z - 0.4);
+  if (Math.random() < (rally.pinch ? 0.12 : 0.07)) { // たまにミス（ピンチサーバーは強く打つぶん少し多い）
+    const v = velTo(P, new V3(rand(-3, 3), BALL_R, rand(-11, -10)), 1.2);
+    launch(P, v, 1.2, () => { SND.thud(); bounceOut(); rally.aiServer = null; pointTo('opp', 'サーブミス', '味方のサーブがアウト'); });
+    return;
+  }
+  let v, pr;
+  for (let i = 0; i < 30; i++) {
+    v = velTo(P, new V3(rand(-3.8, 3.8), BALL_R, rand(-8.3, -2.5)), rally.pinch ? rand(1.0, 1.25) : rand(1.3, 1.75));
+    pr = predictServe(P, v); if (pr.netT == null && pr.inC) break;
+  }
+  serveOutcome(P, v, rally.pinch ? rand(0.75, 0.95) : rand(0.3, 0.7), pr, false);
+}
+function serveOutcome(P, v, power, pr, mine) {
+  rally.aiServer = null;
+  const pw = mine ? `パワー${Math.round(power * 100)}%` : rally.pinch ? 'ピンチサーバーのサーブ' : '味方のサーブ';
+  if (pr.antenna) {
+    antennaHit(P, -1, () => { if (mine) game.stats.serveFaults++; pointTo('opp', 'アンテナ', mine ? 'サーブがアンテナの外を通った。もう少し内側を狙おう' : '味方のサーブがアンテナに当たった'); }, v, pr.netT);
+    return;
+  }
+  if (pr.netT != null && pr.tape && Math.random() < 0.55) {
+    // ネットイン：白帯に当たっても越えれば有効（FIVB 12.6）。ネット際にポトリと落ちるので取りにくい
+    launch(P, v, pr.netT, () => {
+      SND.net(); flashToss('ネットイン！', '#ffd84a'); if (mine) game.stats.netIns++;
+      const Q = ball.pos.clone(), L = new V3(clamp(Q.x + rand(-0.5, 0.5), -4.3, 4.3), BALL_R, -rand(0.5, 2.2));
+      if (Math.random() < 0.45) toFloor(Q, L, 0.6, () => { if (mine) game.stats.aces++; pointTo('us', 'ネットインでエース！', pw); });
+      else {
+        const D = new V3(L.x, 0.6, L.z);
+        launch(Q, velTo(Q, D, 0.55), 0.55, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.4, -1.6), 1.3, 0.35, 'ネットインを拾われた', false); });
+      }
+    });
+    return;
+  }
+  if (pr.netT != null) {
+    launch(P, v, pr.netT, () => {
+      SND.net(); const Q = ball.pos.clone();
+      toFloor(Q, new V3(Q.x, BALL_R, 0.5), 0.45, () => { if (mine) game.stats.serveFaults++; pointTo('opp', 'ネット', mine ? 'サーブがネットにかかった。もう少し上を狙おう' : '味方のサーブがネットにかかった'); });
+    });
+    return;
+  }
+  if (!pr.inC) {
+    launch(P, v, pr.tL, () => { SND.thud(); bounceOut(); if (mine) game.stats.serveFaults++; pointTo('opp', 'アウト', `サーブがコートの外に出た（${pw}）`); });
+    return;
+  }
+  // 一番近い相手が落下点へ走る。間に合わない・ライン際・強いサーブほどエースになりやすい
+  const land = pr.land, L0 = new V3(land.x, 0, land.z);
+  const rc = diggers.reduce((a, b) => a.position.distanceTo(L0) < b.position.distanceTo(L0) ? a : b);
+  const late = rc.position.distanceTo(L0) > 5.0 * pr.tL;
+  const edge = Math.min(4.5 - Math.abs(land.x), -land.z, 9 + land.z);
+  const pAce = 0.03 + 0.12 * power + (edge < 0.8 ? 0.08 : 0) + (late ? 0.22 : 0);
+  rally.serveRecv = { m: rc, to: L0 };
+  if (Math.random() < pAce) {
+    launch(P, v, pr.tL, () => { SND.thud(); bounceOut(); if (mine) game.stats.aces++; pointTo('us', 'サービスエース！', pw); });
+  } else {
+    const disc = v.y * v.y - 2 * G * (0.8 - P.y), tR = (v.y + Math.sqrt(disc)) / G;
+    launch(P, v, tR, () => {
+      SND.bump(); rally.serveRecv = null;
+      const Q = ball.pos.clone(), S2 = new V3(rand(-1, 1), 2.6, -1.4);
+      beginDefense();
+      oppPassToSetter(Q, S2, 1.4, clamp(0.55 - 0.25 * power, 0.2, 0.6), 'レシーブされた。相手の攻撃！');
+    });
+  }
+}
+// 相手のジャンプサーブ：トスを上げ、3歩助走して跳び、最高点で打つ
+function oppServeToss() {
+  if (game.state !== 'play') return;
+  const x = server.position.x; rally.oppServe = { x, tToss: now, tHit: now + 1.25 };
+  server.position.set(x, 0, -12.2);
+  const P = new V3(x + 0.2, 1.6, -12.0), Hp = new V3(x, 3.05, -10.0);
+  SND.toss(); launch(P, velTo(P, Hp, 1.25), 1.25, doServe);
+}
+function doServe() {
+  rally.phase = 'serve'; rally.holdPos = false;
+  const P = ball.pos.y > 1 ? ball.pos.clone() : new V3(server.position.x, 2.9, -9.7);
+  SND.spike(P.clone());
+  flashToss('リリース！', '#9dffcf'); // サーブが打たれた瞬間から動ける（レシーブ側はそれまでローテーションの順番を守る）
+  const r = Math.random(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
+  rally.receiver = k; const q = posOf(k), R = new V3(q.x, 0.9, q.z - 0.2);
+  launch(P, velTo(P, R, 1.15), 1.15, () => doPass());
+}
+function updateServer() {
+  const os = rally.oppServe, arms = server.userData.arms;
+  if (!os) { server.position.y = 0; arms[0].rotation.x = arms[1].rotation.x = 0; return; }
+  const t = now - os.tToss, tH = os.tHit - os.tToss;
+  const a = clamp((t - (tH - 0.75)) / 0.45, 0, 1); server.position.z = -12.2 + a * 1.9; // 3歩助走
+  const u = (now - os.tHit) / 0.33; server.position.y = Math.abs(u) < 1 ? 0.6 * (1 - u * u) : 0;
+  if (t < 0.25) { arms[0].rotation.x = -2.8; arms[1].rotation.x = 0; }            // トスを上げる
+  else if (server.position.y > 0) { arms[0].rotation.x = -2.6; arms[1].rotation.x = now < os.tHit ? -3.0 : -0.4; } // 打つ
+  else if (a > 0.6) arms[0].rotation.x = arms[1].rotation.x = 0.9;               // 最後の2歩で腕を後ろへ
+  else { const sw = 0.4 * Math.sin(t * 14); arms[0].rotation.x = sw; arms[1].rotation.x = -sw; }
+}
+function doPass(w = [0.5, 0.35, 0.15], ace = 0.06) {
+  SND.bump();
+  if (Math.random() < ace) {
+    rally.phase = 'dead';
+    const T = new V3(libero.position.x + pick([-1, 1]) * rand(4, 6), BALL_R, libero.position.z + rand(1, 3));
+    toFloor(ball.pos.clone(), T, 1.0, () => pointTo('opp', 'サービスエース', 'レシーブが弾かれた'));
+    rally.grade = '—'; updateInfo(); return;
+  }
+  const r = Math.random(), grade = r < w[0] ? 'A' : r < w[0] + w[1] ? 'B' : 'C';
+  if (grade === 'C' && Math.random() < 0.18) { ourOverpass(); return; } // 乱れたパスがネットを越えそうになる
+  const errR = { A: 0.35, B: 1.4, C: 2.6 }[grade], ang = rand(0, Math.PI * 2), rr = errR * rand(0.4, 1);
+  const T = new V3(clamp(1.0 + Math.cos(ang) * rr, -3.8, 4.0), CONTACT_H, clamp(1.0 + Math.sin(ang) * rr * 0.9, 0.8, 5.0));
+  if (grade === 'C') T.z = Math.max(T.z, 2.6);
+  let tf = { A: 1.75, B: 1.55, C: 1.35 }[grade] / 1;
+  // 乱れたパスの一部は低く速い（頭の上まで上がらない）→ アンダーで上げるしかない
+  const low = grade === 'C' && Math.random() < 0.4;
+  if (low) { T.y = rand(1.0, 1.2); tf = 0.85; } // 速く低い弾道（頂点が頭より低い）
+  const P = ball.pos.clone(), v = velTo(P, T, tf);
+  launch(P, v, tFloor(P, v), () => { SND.thud(); bounceOut(); pointTo('opp', 'ボールが落ちた', '落下点に入って、頭の上でトスしよう'); });
+  rally.passTarget = T; rally.passSeg = ball.seg; rally.phase = 'pass'; rally.grade = grade; rally.track = false; rally.lowPass = low;
+  rally.coverage = null; schedulePreApproach();
+  if (low) later(0.2, () => { if (rally.phase === 'pass') flashToss('低いパス！ アンダーで上げよう', '#ffd84a'); });
+  updateInfo();
+}
+
+function trySet() {
+  if (game.state !== 'play' || game.paused || now < rally.cooldown) return;
+  if (rally.phase === 'direct') { tryDirect(); return; }
+  if (rally.phase !== 'pass') return;
+  me.handPush = 1;
+  // 判定は「落下点の近くにいるか（位置）」と「ボールが打点に来ているか（タイミング）」の2つ
+  const T = rally.passTarget;
+  const hDist = Math.hypot(me.pos.x - T.x, me.pos.z - T.z);
+  const d = ball.pos.distanceTo(contactPoint()); // ジャンプ中は打点が高くなる
+  if (hDist > ASSIST_R) {
+    rally.cooldown = now + 0.35; SND.whiff();
+    flashToss('落下点（黄色い円）に入ろう', '#ffe9a8'); return;
+  }
+  if (d > REACH || !overReachable()) {
+    // オーバーで触れない（ボールが低い）なら、腰の高さでアンダートス
+    const dU = ball.pos.distanceTo(underContactPoint());
+    if (dU <= UNDER_REACH && me.y < 0.01) { tryUnderSet(dU, hDist); return; }
+    rally.cooldown = now + 0.35; SND.whiff();
+    const high = overReachable() ? ball.pos.y > CONTACT_H + me.y : ball.pos.y > UNDER_H + 0.3;
+    flashToss(high ? (overReachable() ? '早い！もう少し引きつけて' : '低いパス。腰の高さまで引きつけてアンダーで') : ball.pos.y > UNDER_H ? 'オーバーには遅い。腰の高さまで待ってアンダーで' : '遅い！', '#ffe9a8'); return;
+  }
+  let q = Math.pow(1 - d / REACH, 0.6) - 0.06 * hDist;
+  // ジャンプトス：頂点付近（高さ70%以上）で触れば成立。上りや下りで触ると乱れる
+  let jump = false, jumpNote = '';
+  if (me.y > 0.01) {
+    if (me.y >= JUMP_H * 0.7) jump = true;
+    else { q -= 0.25; jumpNote = 'ジャンプの頂点で触ろう'; }
+  }
+  if (game.sel === 'two') {
+    if (!setterFront()) { rally.cooldown = now + 0.35; SND.whiff(); flashToss('ツーは前衛（S2〜S4）のときだけ', '#ffe9a8'); return; }
+    if (me.pos.z > 1.8) { rally.cooldown = now + 0.35; SND.whiff(); flashToss('ネットから遠くてツーができない', '#ffe9a8'); return; }
+    performTwo(clamp(q, 0, 1), jump); return;
+  }
+  const id = game.sel, h = H[id];
+  const tgt = h.atk(), f = facing();
+  const dir = new V3(tgt.x - me.pos.x, 0, tgt.z - me.pos.z).normalize();
+  const ang = Math.acos(clamp(f.dot(dir), -1, 1));
+  const side = Math.abs(Math.sin(ang));
+  let note = '';
+  const pen = 0.3 * clamp((side - 0.75) / 0.25, 0, 1);
+  if (pen > 0.05) note = '体の横へのトスで乱れた';
+  q -= pen;
+  if (ang > Math.PI * 0.75) q -= 0.05; // バックトスは少しだけ難しい
+  // A3：トスの瞬間は止まっているのが基本。動きながらだと乱れる。上げる方向へ正対していれば少し安定
+  const spd = Math.hypot(me.vel.x, me.vel.z);
+  if (spd > 1.2) { const pm = 0.25 * clamp((spd - 1.2) / 2.5, 0, 1); q -= pm; if (pm > 0.05 && !note) note = '止まってから上げよう（動きながらのトスは乱れる）'; }
+  if (ang < 0.45 || ang > Math.PI - 0.45) q += 0.05;
+  q = clamp(q, 0, 1);
+  let quickFail = false;
+  const quickZ = jump ? 2.9 : 2.3; // ジャンプトスなら少し遠くからでもクイックが合う
+  if (id === 'quick' && (me.pos.z > quickZ || q < 0.45)) {
+    quickFail = true; note = me.pos.z > quickZ ? 'ネットから遠くてクイックが合わない' : 'トスが乱れてクイックが合わない';
+  }
+  const vd = varDef(id), signOk = signMain(id);
+  if (signOk) q = Math.min(1, q + 0.04); // サインどおり：全員のリズムがそろっている
+  if (vd.fast && id !== 'quick' && q < 0.4) { quickFail = true; note = `トスが乱れて${vd.name}が合わない`; }
+  if (vd.fast && !quickFail) {
+    // 速いトスの選手はトス前から跳びに来ている。トスが早すぎても遅すぎても合わない
+    const qp = H[id].plan;
+    if (id === 'quick' && rally.quickReady === false) { quickFail = true; note = '切り返しが間に合わず、クイックに入れていない'; }
+    else if (qp && qp.pre && Math.abs(qp.tp - vd.ft - now) > vd.tol + (signOk ? 0.08 : 0)) { quickFail = true; note = qp.tp - vd.ft > now ? `${H[id].name}の選手より早く上げてしまった` : `${H[id].name}の選手が先に跳んでしまった（トスが遅い）`; }
+  }
+  if (jumpNote) note = jumpNote;
+  if (signOk && !note && !quickFail) note = 'サインどおり！';
+  if (q < 0.08) {
+    rally.phase = 'dead'; SND.touch();
+    const P = ball.pos.clone(), T = new V3(P.x + rand(-1, 1), BALL_R, P.z + rand(-0.5, 1));
+    launch(P, velTo(P, T, 0.8), 0.8, () => { SND.thud(); bounceOut(); pointTo('opp', 'ドリブル（反則）', 'ボールの真下に入ってから触ろう'); });
+    return;
+  }
+  performSet(id, q, quickFail, note, jump);
+}
+
+// アンダートス：腕を組んで下から上げる。オーバーより精度が落ち、クイックは合わない。ツー・ジャンプトスはできない
+function tryUnderSet(dU, hDist) {
+  let id = game.sel, note = 'アンダートス（オーバーより精度が落ちる）';
+  if (id === 'two') { id = 'left'; note = 'アンダーではツーができないので、レフトへ上げた'; }
+  let q = 0.8 * Math.pow(1 - dU / UNDER_REACH, 0.6) - 0.05 * hDist;
+  const f = facing(), tgt = H[id].atk(), dir = new V3(tgt.x - me.pos.x, 0, tgt.z - me.pos.z).normalize();
+  const side = Math.abs(Math.sin(Math.acos(clamp(f.dot(dir), -1, 1))));
+  q -= 0.25 * clamp((side - 0.7) / 0.3, 0, 1); // アンダーは体の向きの方向にしか上げにくい
+  q = clamp(q, 0, 0.8);
+  const quickFail = !!varDef(id).fast;
+  if (quickFail) note = `アンダーでは${varDef(id).name}が合わない`;
+  if (q < 0.06) {
+    rally.phase = 'dead'; SND.bump();
+    const P = ball.pos.clone(), T = new V3(P.x + rand(-1.5, 1.5), BALL_R, P.z + rand(-1, 1.5));
+    launch(P, velTo(P, T, 0.9), 0.9, () => { SND.thud(); bounceOut(); pointTo('opp', 'アンダートスが乱れた', 'ボールの正面に入り、上げたい方向へ体を向けよう'); });
+    return;
+  }
+  me.underT = now; game.stats.underSets++;
+  performSet(id, q, quickFail, note, false, null, true);
+}
+
+// ================= ツーアタック =================
+// セッターが2本目をトスせずに相手コートへ落とす。相手は「トスが来る」と思っているので、
+// 相手ミドルが目の前にいなければ決まりやすい。ただし多用すると読まれる。
+function performTwo(q, jump) {
+  rally.phase = 'dead'; SND.touch(); me.handPush = 1;
+  const f = facing(), P = ball.pos.clone();
+  // 落とす場所：向いている方向の、ネットの向こう1.5〜3m。ネットを向いていなければ真正面に落とす
+  const dist = f.z < -0.3 ? (me.pos.z + rand(1.5, 3.0)) / -f.z : 0;
+  const L = f.z < -0.3 ? new V3(clamp(me.pos.x + f.x * dist, -4.2, 4.2), BALL_R, -rand(1.5, 3.0)) : new V3(clamp(me.pos.x + rand(-0.8, 0.8), -4.2, 4.2), BALL_R, -rand(1.2, 2.2));
+  const mid = B[1], midClose = Math.abs(mid.x - me.pos.x) < 0.9;
+  // ブロッカーを跳ばせない（トスの向きと同じ）。視線がネットから外れていると相手は読みにくい
+  const looking = f.z < -0.7;
+  let p = 0.5 + (jump ? 0.15 : -0.1) + (looking ? -0.08 : 0.06) - (midClose ? 0.35 : 0) - 0.12 * game.twoRead;
+  p = clamp(p * (0.6 + 0.4 * q), 0.05, 0.9);
+  game.twoRead = game.twoRead + 1; game.stats.twoTries++;
+  const r = Math.random(), pBlock = midClose ? 0.45 : 0.1;
+  if (midClose) mid.jumpT = now + 0.15;
+  flashToss(`ツーアタック！${jump ? '' : '<br><span style="font-size:17px">ジャンプしてから落とすと決まりやすい</span>'}`, '#ffd84a');
+  if (r < p) {
+    toFloor(P, L, 0.55, () => { game.stats.twoKills++; pointTo('us', 'ツー成功！', midClose ? 'ミドルの目の前で決めた' : '相手はトスだと思っていた'); });
+  } else if (r < p + (1 - p) * pBlock) {
+    const K = new V3(P.x, P.y + 0.3, -0.15);
+    launch(P, velTo(P, K, 0.12), 0.12, () => {
+      SND.block(); const Q = ball.pos.clone();
+      toFloor(Q, new V3(clamp(Q.x + rand(-1, 1), -4.2, 4.2), BALL_R, rand(0.5, 2)), 0.5, () => pointTo('opp', 'ツーを止められた', '相手ミドルが目の前にいた。ミドルを別の方向へ誘ってから'));
+    });
+  } else {
+    const dg = diggers.reduce((a, b) => a.position.distanceTo(L) < b.position.distanceTo(L) ? a : b);
+    const D = new V3(L.x, 0.8, L.z);
+    rally.serveRecv = { m: dg, to: new V3(L.x, 0, L.z - 0.4) };
+    launch(P, velTo(P, D, 0.6), 0.6, () => {
+      SND.bump(); rally.serveRecv = null; beginDefense();
+      const Q = ball.pos.clone();
+      oppPassToSetter(Q, new V3(rand(-1, 1), 2.6, -1.6), 1.3, 0.5, game.twoRead > 1.5 ? 'ツーを読まれて拾われた' : 'ツーを拾われた');
+    });
+  }
+  rally.lastQ = Math.round(q * 100); updateInfo();
+}
+// 助走の予定：tStart から走り始め、tp の0.33秒前に踏み切って、tp に打つ（最高点）
+function setPlan(h, to, tp, tStart = null) {
+  const t1 = tp - 0.33, t0 = Math.max(now, tStart != null ? tStart : t1 - 0.7);
+  h.plan = { from: h.pos.clone(), to: to.clone(), t0, t1: Math.max(t1, t0 + 0.05), tp };
+}
+// A1・A2：パスが上がった時点でトスの瞬間を予測し、全員がトス前から助走を始める（囮）。
+// 高いトスはトスとほぼ同時、クイックはトスの約0.75秒前から走ってトス直後に跳ぶ
+function schedulePreApproach() {
+  const s = rally.passSeg, hgt = rally.lowPass ? UNDER_H : CONTACT_H;
+  const disc = s.v0.y * s.v0.y - 2 * G * (hgt - s.p0.y); if (disc < 0) return;
+  const tSet = s.t0 + (s.v0.y + Math.sqrt(disc)) / G, T = rally.passTarget;
+  rally.tSetEst = tSet; rally.midCommit = false;
+  for (const k of ORDER) {
+    const hh = H[k], vd = varDef(k), to = vd.pos(T);
+    setPlan(hh, takeoffOf(vd, to), tSet + vd.ft, tSet - vd.lead); // 速いトスほど早く走り出す
+    hh.plan.drift = vd.drift || 0;
+    if (vd.drift) hh.plan.via = new V3(T.x, 0, T.z + 1.2); // ブロード：セッターの背中の後ろを横切る
+    if (vd.fakeFt) hh.plan.fake = tSet + vd.fakeFt; // 一人時間差：Aのタイミングで跳ぶふり
+    hh.plan.pre = true;
+  }
+  // B7：ブロックから切り返したクイックの選手が、ネットから離れきれていなければクイックに入れない
+  const qTo = H.quick.atk(T);
+  rally.quickReady = Math.hypot(H.quick.pos.x - qTo.x, H.quick.pos.z - (qTo.z + 0.35)) < 4.0;
+  rally.commitX = qTo.x;
+  // 相手ミドルのコミット：クイックを多く使うほど、クイックの選手に合わせて先に跳ぶ
+  later(Math.max(0.05, tSet - 0.5 - now), () => {
+    if (rally.phase !== 'pass' || !rally.quickReady) return;
+    // サインで全員が同じリズムで入ると、クイックの囮がより本物らしく見える
+    const signBoost = game.sign !== 'free' && !rally.signLate && signOf(game.sign).main !== 'quick' ? 0.1 : 0;
+    const qv = varDef('quick'), soloWary = qv.solo ? 0.15 * game.soloRead : 0; // 一人時間差を続けると、ミドルはクイックに先に跳ばなくなる
+    if (Math.random() < 0.2 + 0.5 * (game.quickShare ?? 0.25) + signBoost - soloWary) { rally.midCommit = true; rally.commitX = H.quick.plan ? H.quick.plan.to.x + (H.quick.plan.drift || 0) : rally.commitX; B[1].jumpT = tSet + (qv.fakeFt || qv.ft); }
+  });
+}
+// A5：スパイクカバー。アタッカーを囲むように、ネット際・3mライン・後ろの3か所へ味方が入る
+function setupCoverage(id, T) {
+  const hx = T.x, hz = T.z + 0.35, tw = -Math.sign(hx) || 1;
+  const spots = [new V3(clamp(hx + tw * 1.0, -4.3, 4.3), 0, hz + 0.9), new V3(clamp(hx + tw * 0.3, -4.3, 4.3), 0, hz + 2.4), new V3(clamp(hx * 0.7, -4.3, 4.3), 0, Math.min(hz + 4.2, 8.5))];
+  const who = [...ORDER.filter(k => k !== id), 'libero'], assign = {};
+  for (const sp of spots) {
+    let best = null, bd = 1e9;
+    for (const k of who) { if (assign[k]) continue; const q = posOf(k), d = Math.hypot(q.x - sp.x, q.z - sp.z); if (d < bd) { bd = d; best = k; } }
+    if (best) assign[best] = sp;
+  }
+  rally.coverage = { assign, me: new V3(clamp(hx + tw * 1.6, -4.3, 4.3), 0, Math.max(hz + 1.8, 2.6)) };
+}
+const posOf = k => k === 'libero' ? libero.position : k === 'me' ? me.pos : H[k].pos;
+
+function performSet(id, q, quickFail, note, jump = false, by = null, under = false) {
+  const h = H[id];
+  if (rally.midCommit && id !== 'quick' && !by) note = (note ? note + '／' : '') + '囮が効いた！ 相手ミドルがクイックに跳んだ';
+  if (!by) game.quickShare = (game.quickShare ?? 0.25) * 0.8 + (id === 'quick' ? 0.2 : 0);
+  rally.phase = 'set'; rally.sel = id; rally.setQ = q; rally.quickFail = quickFail;
+  under ? SND.bump() : SND.touch();
+  const vd = by ? varDef(id, 'open') : varDef(id); // リベロなど味方のトスは高いトス（オープン）
+  rally.setVar = vd;
+  const base = vd.pos(), a = rand(0, Math.PI * 2);
+  const errR = (1 - q) * 1.5 * rand(0.4, 1) + (quickFail ? 1.0 : 0);
+  // 後衛の攻撃（パイプ・ライト(バック)）は、トスが乱れても3mラインより後ろに落とす（アタックラインの反則を起こさない）
+  const backRow = id === 'pipe' || (id === 'right' && setterFront());
+  const T = new V3(base.x + Math.cos(a) * errR, base.y + rand(-0.15, 0.15) * (1 - q), clamp(base.z + Math.sin(a) * errR * 0.8, backRow ? 3.3 : 0.3, 6));
+  const tf = vd.ft * (1 + (1 - q) * 0.1) * (jump ? 0.85 : 1); // ジャンプトスは速い
+  launch(ball.pos.clone(), velTo(ball.pos, T, tf), tf, resolveAttack);
+  rally.T = T; rally.base = base; rally.hitTime = now + tf;
+  later(Math.max(0.05, tf - 0.45), () => SND.squeak(H[id].pos.clone(), 0.09)); // アタッカーの踏み込み
+  for (const k of ORDER) {
+    const hh = H[k];
+    if (k === id) {
+      // 選ばれた選手：助走中ならそのまま実際のトスの位置・時刻へ合わせる
+      if (hh.plan && hh.plan.pre && now >= hh.plan.t0) hh.plan = { from: hh.pos.clone(), to: takeoffOf(vd, T), t0: now, t1: Math.max(now + 0.05, now + tf - 0.33), tp: now + tf, via: hh.plan.via && now < hh.plan.t0 + (hh.plan.t1 - hh.plan.t0) * 0.5 ? hh.plan.via : null, fake: hh.plan.fake };
+      else { setPlan(hh, takeoffOf(vd, T), now + tf); if (vd.fakeFt) hh.plan.fake = now + vd.fakeFt; }
+      hh.plan.drift = vd.drift || 0;
+      if (!vd.fakeFt) hh.plan.fake = null;
+    } else if (!(hh.plan && hh.plan.pre)) { const a2 = hh.atk(); setPlan(hh, new V3(a2.x, 0, a2.z + 0.35), k === 'quick' ? now + 0.42 : now + tf + rand(-0.15, 0.1)); }
+  }
+  setupCoverage(id, T);
+  for (const b of B) b.reactAt = now + b.react + rand(0, 0.1) + (jump ? 0.15 : 0); // ジャンプトスは読まれにくい
+  if (rally.midCommit && id !== 'quick') B[1].reactAt = Math.max(B[1].reactAt, B[1].jumpT + 0.4); // クイックに跳んだミドルは、着地するまで動けない
+  // 一人時間差：相手ミドルがフェイクに跳ぶか。コミットしていれば必ず跳ぶ。読んで待つミドルもいる。続けて使うほど読まれる
+  rally.soloFooled = false;
+  if (!by) game.soloRead *= 0.8;
+  if (id === 'quick' && vd.solo && !by && !quickFail) {
+    const pf = rally.midCommit ? 1 : clamp(0.5 - 0.15 * game.soloRead, 0.1, 0.5);
+    rally.soloFooled = Math.random() < pf; game.soloRead += 1;
+    if (rally.soloFooled) { B[1].jumpT = Math.min(B[1].jumpT > now ? B[1].jumpT : 1e9, h.plan.fake || now + 0.42); B[1].reactAt = B[1].jumpT + 0.45; }
+    note = (note ? note + '／' : '') + (rally.soloFooled ? '一人時間差！ 相手ミドルがフェイクに跳んだ' : '一人時間差を読まれた（ミドルが待っていた）');
+  }
+  const midOut = b => b.middle && (rally.soloFooled || (rally.midCommit && id !== 'quick'));
+  later(Math.max(0.05, tf - 0.32), () => { for (const b of B) if (Math.abs(b.x - T.x) < 1.7 && !midOut(b)) b.jumpT = now + 0.37; });
+  game.twoRead *= 0.6;
+  if (!by) { const st = game.stats; st.sets[id]++; st.qSum += q; st.qN++; st.varSets[vd.name] = (st.varSets[vd.name] || 0) + 1; }
+  game.tend = game.tend * 0.6 + T.x * 0.4;
+  const pct = Math.round(q * 100);
+  const word = q > 0.85 ? 'ジャスト！' : q > 0.6 ? 'ナイストス' : q > 0.35 ? 'まずまず' : '乱れた…';
+  const col = q > 0.85 ? '#5dff8f' : q > 0.6 ? '#bfffd0' : q > 0.35 ? '#ffe9a8' : '#ffb0b0';
+  if (jump && !by) game.stats.jumpSets++;
+  if (by) flashToss(`${by}のトス → ${h.name}（${vd.name}）`, '#bfffd0'); else flashToss(`${jump ? "ジャンプトス・" : under ? "アンダー・" : ""}${word}　→ ${id === 'quick' || vd.own ? vd.name : h.name + '・' + vd.name}　精度 ${pct}%${note ? '<br><span style="font-size:17px">' + note + '</span>' : ''}`, col);
+  rally.lastQ = pct; updateInfo();
+}
+
+// アンテナに当たって外へ跳ねる。side = -1 なら相手コート側へ、+1 ならこちら側へ
+function antennaHit(P, side, cb, v = null, t = 0.12) {
+  const sx = Math.sign(P.x) || 1, A = new V3(sx * 4.5, NET_H + 0.5, 0);
+  rally.phase = 'dead';
+  launch(P, v || velTo(P, A, t), t, () => {
+    tone(1700, 0.18, 'square', 0.1, 0.9, { pos: ball.pos.clone() }); burst({ dur: 0.05, vol: 0.4, freq: 2500, q: 2, pos: ball.pos.clone() }); // 「カンッ」
+    flashToss('アンテナ！', '#ffb0b0');
+    const Q = ball.pos.clone(), L = new V3(sx * rand(5.5, 7), BALL_R, side * rand(1, 3));
+    launch(Q, velTo(Q, L, 0.8), 0.8, () => { SND.thud(0.6); bounceOut(); cb(); });
+  });
+}
+// ブロックアウト：スパイクがブロックの手に当たり、ブロック側のコートの外へ跳ねる（打った側の得点）
+// blockSide = -1 なら相手コート側（こちらのアタック）、+1 ならこちらのコート側（相手のアタック）
+function blockOutFly(P, blockSide, onEnd) {
+  rally.track = true; // ブロックアウト：外へ跳ねるボールを目で追う
+  const K = new V3(P.x + rand(-0.25, 0.25), 2.7, 0.12 * blockSide); // ネット上の手
+  launch(P, velTo(P, K, 0.08), 0.08, () => {
+    SND.block();
+    const wide = Math.abs(P.x) > 2 ? Math.random() < 0.7 : Math.random() < 0.3;
+    const sx = Math.sign(P.x) || pick([-1, 1]);
+    const L = wide ? new V3(sx * rand(5.3, 7.5), BALL_R, blockSide * rand(0.5, 6))      // サイドラインの外へ
+                   : new V3(clamp(P.x + rand(-2, 2), -6, 6), BALL_R, blockSide * rand(10, 12.5)); // エンドラインの奥へ
+    const Q = ball.pos.clone(), tf = rand(0.8, 1.05);
+    launch(Q, velTo(Q, L, tf), tf, () => { SND.thud(); bounceOut(); onEnd(); });
+  });
+}
+function blockOutChance(n, power, x) {
+  if (n <= 0) return 0;
+  return (0.018 + 0.013 * n) * (0.6 + 0.6 * power) * (Math.abs(x) > 2.8 ? 1.5 : 1);
+}
+function blockText(n) { return n === 0 ? 'ノーブロック' : n < 1.5 ? '1枚ブロック' : n < 2.5 ? '2枚ブロック' : '3枚ブロック'; }
+
+function resolveAttack() {
+  const id = rally.sel, q = rally.setQ, P = ball.pos.clone(), base = rally.base;
+  const off = Math.hypot(P.x - base.x, P.z - base.z);
+  const sv = rally.setVar || { offTol: 0.6, pow: 1 };
+  let hq = clamp(1 - Math.max(0, off - sv.offTol) / 0.9, 0, 1); // 高いトスほど、ずれても打ってもらえる
+  if (rally.quickFail) hq = Math.min(hq, 0.15);
+  let n = 0;
+  for (const b of B) { if (b.middle && rally.soloFooled) continue; const dx = Math.abs(b.x - P.x); n += dx < 0.7 ? 1 : dx < 1.2 ? 0.5 : 0; } // フェイクに跳んだミドルはもう跳べない
+  const backRight = id === 'right' && setterFront();
+  if (id === 'pipe') n *= 0.5;
+  if (backRight) n *= 0.6;
+  game.stats.attacks++;
+  rally.phase = 'dead';
+  if (hq < 0.2) {
+    SND.bump(); beginDefense();
+    const T = new V3(rand(-3, 3), 0.9, rand(-6.5, -4.5));
+    launch(P, velTo(P, T, 1.1), 1.1, () => { SND.bump(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.6, -1.5), 1.3, 0.7, 'トスが合わず、打ち切れなかった'); });
+    return;
+  }
+  // アンテナ：サイドへのトスが外へ流れすぎると、スパイクがアンテナに当たってアウト（FIVB 8.4.3）
+  if (Math.abs(P.x) > 4.3 && Math.random() < clamp((Math.abs(P.x) - 4.3) / 0.5, 0.3, 0.9)) {
+    SND.spike(); antennaHit(P, -1, () => pointTo('opp', 'アンテナ', `${H[id].name}へのトスが外へ流れて、スパイクがアンテナに当たった。サイドへのトスは少し内側へ`));
+    return;
+  }
+  SND.spike();
+  const power = (0.35 + 0.57 * q * hq) * (backRight ? 0.8 : 1) * (sv.pow || 1); // 後ろからのバックアタックは威力が落ちる。オープンは少し落ちる
+  const keep = [1, 0.6, 0.32, 0.15], ni = Math.min(3, n), lo = Math.floor(ni), fr = ni - lo;
+  const kk = keep[lo] * (1 - fr) + keep[Math.min(3, lo + 1)] * fr;
+  const pKill = power * kk, pBlock = clamp(n * 0.17 * (1.25 - q * 0.5), 0, 0.6);
+  const r = Math.random(), bt = blockText(Math.round(n * 2) / 2 >= 0.5 ? Math.ceil(n) : 0);
+  const detail = `${H[id].name}・${bt}・トス精度${Math.round(q * 100)}%`;
+  if (Math.random() < blockOutChance(n, power, P.x)) {
+    blockOutFly(P, -1, () => { game.stats.kills[id]++; game.stats.blockOuts++; pointTo('us', 'ブロックアウト！', `${H[id].name}が${bt}に当てて外へ出した`); });
+  } else if (r < pKill) {
+    const L = new V3(rand(-4, 4), BALL_R, rand(-8.3, -2.2));
+    toFloor(P, L, 0.42, () => { game.stats.kills[id]++; pointTo('us', 'キル！', detail); });
+  } else if (r < pKill + pBlock) {
+    const K = new V3(P.x + rand(-0.3, 0.3), 2.75, -0.12);
+    launch(P, velTo(P, K, 0.1), 0.1, () => {
+      SND.block();
+      const L = new V3(clamp(P.x + rand(-1.5, 1.5), -4.3, 4.3), BALL_R, rand(0.6, 2.8));
+      startBlockCover(L, 0.7, `${bt}に捕まった（${H[id].name}）`);
+    });
+  } else {
+    const dg = pick(diggers), D = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
+    later(0.15, beginDefense); // 拾われた瞬間から守備の陣形へ
+    const dig = (from, t, why) => launch(from, velTo(from, D, t), t, () => {
+      SND.bump();
+      oppPassToSetter(D, new V3(D.x * 0.5, 2.6, -1.8), 1.3, 0.5, why);
+    });
+    if (n > 0 && Math.random() < 0.45) {
+      // 相手のワンタッチ：手に当たって勢いが落ち、後ろで拾われる
+      const K = new V3(P.x + rand(-0.2, 0.2), 2.75, -0.12);
+      launch(P, velTo(P, K, 0.08), 0.08, () => { SND.block(); flashToss('相手のワンタッチ', '#ffe9a8'); dig(ball.pos.clone(), 0.8, `ワンタッチで拾われた（${detail}）`); });
+    } else dig(P, 0.5, `拾われた（${detail}）`);
+  }
+}
+
+// ================= 守備（相手の攻撃） =================
+// 前衛3人のうち、打たれる側の2人（真ん中は必ず）がブロック。残りは下がって拾う。
+// 後衛はリベロ＝左後ろ、パイプの選手＝真ん中後ろ、あなた（セッター）＝右後ろ。
+function defenseSpots(ax) {
+  const sh = ax * 0.12; // 打たれる側へ少し寄る
+  const spots = {
+    quick:  { p: new V3(clamp(ax, -3.6, 3.6), 0, 0.5), block: true },
+    left:   ax < -0.8 ? { p: new V3(clamp(ax - 0.65, -4.2, 4.2), 0, 0.5), block: true } : { p: new V3(-3.3, 0, 3.4), block: false },
+    right:  ax > 0.8 ? { p: new V3(clamp(ax + 0.65, -4.2, 4.2), 0, 0.5), block: true } : { p: new V3(3.3, 0, 3.4), block: false },
+    pipe:   { p: new V3(sh, 0, 7.9), block: false },
+    libero: { p: new V3(-3.0 + sh, 0, 6.6), block: false },
+    me:     { p: new V3(3.0 + sh, 0, 6.6), block: false },
+  };
+  if (setterFront()) {
+    // セッターが前衛：あなたが右前でブロック、ライトは後ろへ下がって右後ろを守る
+    spots.me = { p: new V3(ax > 0.8 ? clamp(ax + 0.6, -4.2, 4.2) : 2.2, 0, 0.6), block: true };
+    spots.right = { p: new V3(3.0 + sh, 0, 6.6), block: false };
+  }
+  return spots;
+}
+function moveTo(p, t, step) {
+  const dx = t.x - p.x, dz = t.z - p.z, L = Math.hypot(dx, dz);
+  if (L > 0.01) { const s = Math.min(L, step); p.x += dx / L * s; p.z += dz / L * s; }
+}
+function beginDefense() {
+  if (rally.phase === 'defense') return;
+  const ax = rand(-3.5, 3.5);
+  const atk = B.reduce((a, b) => Math.abs(b.home - ax) < Math.abs(a.home - ax) ? b : a);
+  rally.phase = 'defense'; rally.def = defenseSpots(ax); rally.oppAtk = { x: ax, t: Infinity, b: atk }; rally.coverage = null;
+  ORDER.forEach((k, i) => later(0.05 + i * 0.09, () => SND.squeak(H[k].pos.clone(), 0.07)));
+  for (const k of ORDER) H[k].plan = null;
+  for (const b of B) { b.reactAt = Infinity; b.jumpT = -99; }
+  later(0.5, () => { if (rally.phase === 'defense') flashMsg('ディフェンス！', setterFront() ? 'あなたは前衛。ネット際の青い円でブロックに跳ぼう' : '右後ろの青い円に戻ろう', '#8fd8ff'); });
+}
+// ================= オーバーパス =================
+// 味方のパスがネット上へ：ネット際で跳んで相手と押し合う（ネット上の同時接触はプレー続行、FIVB 9.1.2）
+function ourOverpass() {
+  rally.phase = 'joust'; rally.passTarget = null; rally.track = true; rally.grade = 'C';
+  const x = clamp(me.pos.x + rand(-1.5, 1.5), -3.8, 3.8), tf = 1.3, P = ball.pos.clone();
+  const b = B.reduce((a, c) => Math.abs(a.x - x) < Math.abs(c.x - x) ? a : c);
+  rally.joust = { x, t: now + tf, b };
+  later(tf - 0.37, () => { b.jumpT = now + 0.37; });
+  flashToss('オーバーパス！ ネット際で跳んで押し合え', '#ffd84a');
+  launch(P, velTo(P, new V3(x, 2.55, 0), tf), tf, resolveJoust);
+  updateInfo();
+}
+function resolveJoust() {
+  const j = rally.joust, P = ball.pos.clone();
+  const contest = me.pos.z < 1.3 && Math.abs(me.pos.x - j.x) < 0.9 && me.y >= JUMP_H * 0.5;
+  rally.phase = 'dead';
+  if (contest) {
+    SND.block(); game.stats.jousts++;
+    if (Math.random() < 0.55 + (me.y >= JUMP_H * 0.8 ? 0.1 : 0)) { game.stats.joustWins++; toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4), BALL_R, -rand(0.8, 2.5)), 0.5, () => pointTo('us', '押し合いに勝った！', 'ネット上の押し合いを制した')); }
+    else toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4), BALL_R, rand(0.8, 2.5)), 0.5, () => pointTo('opp', '押し合いに負けた', 'ジャンプの頂点で押し込もう'));
+  } else if (Math.random() < 0.75) {
+    SND.spike(); toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, rand(1, 5)), 0.4, () => pointTo('opp', 'ダイレクトで叩かれた', 'オーバーパスは、ネット際で跳んで押し合おう'));
+  } else { SND.bump(); beginDefense(); oppPassToSetter(P, new V3(rand(-1, 1), 2.6, -1.5), 1.2, 0.5, '相手に拾われた', false); }
+}
+// 相手のパスがこちらへ越えてくる：前衛なら跳んでダイレクトで叩ける（後衛はネットより上で打てない、FIVB 13.3.3）
+function oppOverpass(from) {
+  rally.phase = 'direct'; rally.oppSet = null; rally.track = true;
+  const x = clamp(rand(-3, 3), -3.8, 3.8), D = new V3(x, 2.35, 0.7), tf = 1.25;
+  rally.direct = { x, t: now + tf };
+  flashToss('相手のオーバーパス！' + (setterFront() ? ' 跳んでトスボタンでダイレクト' : '（後衛なので打てない）'), '#ffd84a');
+  launch(from, velTo(from, D, tf), tf, directByMate);
+}
+function tryDirect() {
+  if (!setterFront()) { flashToss('後衛はネットより上のボールを打てない', '#ffe9a8'); rally.cooldown = now + 0.3; return; }
+  if (ball.pos.distanceTo(handPoint()) > 1.0 || ball.pos.y < NET_H) { SND.whiff(); rally.cooldown = now + 0.3; flashToss('届かない…', '#ffe9a8'); return; }
+  rally.phase = 'dead'; SND.spike(); me.handPush = 1; game.stats.directs++;
+  const P = ball.pos.clone();
+  if (Math.random() < (me.y > 0.2 ? 0.85 : 0.55)) toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, -rand(1, 5)), 0.35, () => { game.stats.directKills++; pointTo('us', 'ダイレクト！', '相手のオーバーパスを叩いた'); });
+  else {
+    const dg = pick(diggers), D2 = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
+    launch(P, velTo(P, D2, 0.5), 0.5, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.6, -1.6), 1.3, 0.5, 'ダイレクトを拾われた', false); });
+  }
+}
+function directByMate() {
+  if (rally.phase !== 'direct') return;
+  rally.phase = 'dead'; const P = ball.pos.clone();
+  if (Math.random() < 0.6) { SND.spike(P); toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, -rand(1, 5)), 0.35, () => pointTo('us', 'ダイレクト（味方）', `${H.quick.name}がオーバーパスを叩いた`)); }
+  else { SND.bump(); for (const k of ORDER) H[k].plan = null; doPass([0.2, 0.45, 0.35], 0); }
+}
+
+// ================= ブロックフォロー =================
+// ブロックで跳ね返されたボールに、近くの味方が走り込んで飛びつく。拾えればラリー続行
+function startBlockCover(L, tf, why) {
+  rally.track = true; // ブロックされたボールを目で追う（味方のフォローも見える）
+  const cands = [...ORDER.map(k => ({ k, p: H[k].pos })), { k: 'libero', p: libero.position }];
+  cands.sort((a, b) => Math.hypot(a.p.x - L.x, a.p.z - L.z) - Math.hypot(b.p.x - L.x, b.p.z - L.z));
+  const who = cands.filter((c, i) => i < 2 || Math.hypot(c.p.x - L.x, c.p.z - L.z) < 3.5).map(c => c.k);
+  if (Math.hypot(me.pos.x - L.x, me.pos.z - L.z) < 3.0) who.push('me'); // カバーに入っていれば、自分も拾いに行ける
+  rally.cover = { to: new V3(L.x, 0, L.z), tLand: now + tf, who };
+  who.forEach((k, i) => { const q = posOf(k); SND.squeak(q.clone(), 0.1); later(tf - 0.1, () => burst({ dur: 0.12, vol: 0.35, type: 'lowpass', freq: 350, pos: q.clone(), wet: 0.4 })); }); // 走り出しと飛びつき
+  later(0.25, () => { if (rally.cover) flashToss('フォロー！', '#9dffcf'); });
+  // ボールが床に届く少し前（腕の高さ）で、拾えたかどうかを決める
+  const S = ball.pos.clone(), v = velTo(S, L, tf), tC = tf - 0.08;
+  launch(S, v, tC, () => {
+    const c = rally.cover; if (!c) return;
+    // 一番近い人が、落下点にどれだけ近づけたかで決まる
+    // 自分がボールの近く（1m以内）にいれば自分が拾う。いなければ、走り込んだ味方のうち一番近い人
+    const meD = Math.hypot(me.pos.x - L.x, me.pos.z - L.z), meNear = c.who.includes('me') && meD < 1.0;
+    const near = meNear ? meD : Math.min(...c.who.filter(k => k !== 'me').map(k => { const q = posOf(k); return Math.hypot(q.x - L.x, q.z - L.z); }));
+    const pSave = meNear ? (meD < 0.6 ? 0.45 : 0.3) : near < 0.7 ? 0.3 : near < 1.4 ? 0.15 : 0.04;
+    if (Math.random() < pSave) {
+      SND.bump(); rally.cover = null;
+      const saver = meNear ? 'me' : c.who.find(k => k !== 'me' && Math.hypot(posOf(k).x - L.x, posOf(k).z - L.z) <= near + 0.01);
+      game.stats.covers++;
+      if (saver === 'me') { // 自分が拾ったら、2本目はリベロがトス
+        me.handPush = 1; game.stats.myCovers++;
+        flashMsg('あなたがフォロー！', '2本目はリベロがトス（3mラインの後ろから上げる）', '#9dffcf');
+        liberoSecondSet(); return;
+      }
+      flashMsg('ブロックフォロー！', `${saver === 'libero' ? 'リベロ' : H[saver].name}が拾った。もう一度トスを上げよう`, '#9dffcf');
+      for (const k of ORDER) H[k].plan = null;
+      for (const b of B) { b.reactAt = Infinity; b.jumpT = -99; }
+      doPass([0.05, 0.35, 0.6], 0); // 体勢が崩れているのでパスは乱れやすい
+    } else {
+      const Q = ball.pos.clone();
+      launch(Q, v, tFloor(Q, v), () => { SND.thud(); bounceOut(); pointTo('opp', 'ブロックされた', why + (near < 1.4 ? '。フォローも届かなかった' : '')); });
+    }
+  });
+}
+// 相手のレシーブを相手セッターの頭上へ。セッターはボールより先にその真下へ走り込む
+function backRowBlockFault(P) {
+  rally.phase = 'dead';
+  const K = new V3(me.pos.x, 2.7, 0.15);
+  launch(P, velTo(P, K, 0.08), 0.08, () => {
+    SND.block();
+    toFloor(ball.pos.clone(), new V3(clamp(P.x + rand(-1, 1), -4, 4), BALL_R, rand(0.8, 2.5)), 0.5, () => pointTo('opp', '後衛ブロック（反則）', '後衛（S1・S6・S5）のセッターはブロックに参加できない'));
+  });
+}
+// 自分がレシーブ（1本目）したとき：2本目はリベロが、3mラインの後ろからトスする（FIVB 13.3.6）
+function myDig(P) {
+  const D = new V3(me.pos.x, 1.0, me.pos.z - 0.3);
+  launch(P, velTo(P, D, 0.45), 0.45, () => {
+    SND.bump(); me.handPush = 1; game.stats.myDigs++;
+    flashMsg('あなたがレシーブ！', '2本目はリベロがトス（リベロは3mラインの後ろから上げる）', '#9dffcf');
+    liberoSecondSet();
+  });
+}
+function liberoSecondSet() {
+  {
+    rally.def = null; rally.oppAtk = null; rally.cover = null; rally.coverage = null; rally.phase = 'liberoSet'; rally.track = true;
+    const S = new V3(clamp(me.pos.x * 0.4, -2.5, 2.5), 0, rand(3.5, 4.5));
+    rally.liberoSet = { to: S };
+    const Q = ball.pos.clone(), tgt = new V3(S.x, 2.3, S.z), tf = 1.4;
+    launch(Q, velTo(Q, tgt, tf), tf, () => {
+      rally.liberoSet = null; rally.track = false;
+      const opts = ['left', 'right', 'pipe'];
+      // 前衛のレフト・ライトを中心に、ときどきパイプ。半分はブロックの薄い方へ、半分はばらす
+      const front = ['left', 'right'], thick = k => B.reduce((a, b) => a + Math.max(0, 2 - Math.abs(b.x - H[k].atk().x)), 0);
+      const id = Math.random() < 0.2 ? 'pipe' : Math.random() < 0.5 ? front.reduce((a, k) => thick(k) < thick(a) ? k : a) : pick(front);
+      performSet(id, rand(0.55, 0.85), false, '', false, 'リベロ');
+    });
+  }
+}
+function oppPassToSetter(from, S2, tf, pLose, why, allowOver = true) {
+  if (allowOver && Math.random() < 0.07) { oppOverpass(from); return; } // 相手のパスが乱れてネットを越えてくる
+  rally.oppSet = { to: new V3(S2.x, 0, S2.z - 0.12), tBall: now + tf, tSet: null };
+  launch(from, velTo(from, S2, tf), tf, () => oppCounter(pLose, why));
+}
+function oppCounter(pLose, why) {
+  if (rally.oppSet) rally.oppSet.tSet = now; // ここで相手セッターがトスを上げる
+  beginDefense();
+  flashToss(why, '#ffe9a8');
+  const tSet = 1.0, S = ball.pos.clone(), A = new V3(rally.oppAtk.x, 3.1, -0.7);
+  rally.oppAtk.t = now + tSet; rally.oppAtk.b.jumpT = now + tSet;
+  if (setterFront() && game.guide) later(tSet - JUMP_HALF - 0.05, () => { if (rally.phase === 'defense') flashToss('今だ！跳べ', '#8fd8ff'); });
+  SND.touch();
+  launch(S, velTo(S, A, tSet), tSet, () => resolveOppSpike(pLose, why));
+}
+function resolveOppSpike(pLose, why) {
+  SND.spike();
+  if (setterFront() && me.pos.z < 1.6) rally.track = true; // 自分がブロックに跳んだら、その後のボールを目で追う
+  const P = ball.pos.clone(), def = rally.def;
+  let n = 0;
+  for (const k of ['left', 'quick', 'right']) if (def[k].block && Math.abs(H[k].pos.x - P.x) < 0.8 && H[k].pos.z < 1.2) n++;
+  let inPos = Math.hypot(me.pos.x - def.me.p.x, me.pos.z - def.me.p.z) < 1.3;
+  let meBlock = false, missWhy = 'ディフェンス位置（青い円）に戻れていない';
+  if (setterFront()) {
+    // 自分のブロック：ネット際で、打つ位置の正面にいて、ジャンプの頂点付近なら成立
+    const atNet = me.pos.z < 1.3, front = Math.abs(me.pos.x - P.x) < 0.9, high = me.y >= JUMP_H * 0.5;
+    meBlock = atNet && front && high;
+    if (meBlock) n++;
+    inPos = meBlock || (atNet && !front);
+    missWhy = !atNet ? 'ネット際（青い円）に戻れていない' : !high ? (me.y > 0 ? 'ブロックのジャンプがずれた' : `ブロックに跳べていない（${IS_TOUCH ? 'ジャンプボタン' : 'Shift'}）`) : 'ブロックの位置がずれた';
+    if (meBlock) game.stats.myBlockTouches++;
+  }
+  // 後衛のセッターがブロックに触れたら反則（FIVB 14.6.2）
+  if (!setterFront() && me.pos.z < 1.3 && Math.abs(me.pos.x - P.x) < 0.9 && me.y >= JUMP_H * 0.5) { backRowBlockFault(P); return; }
+  // 相手もまれにアンテナに当てる
+  if (Math.abs(P.x) > 3 && Math.random() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
+  const pBlock = n * 0.11 + (meBlock ? 0.08 : 0);
+  const pL = clamp(pLose + (inPos ? -0.12 : 0.08) - n * 0.05, 0.1, 0.9);
+  const r = Math.random();
+  const pOneTouch = n > 0 ? 0.12 + 0.06 * n + (meBlock ? 0.05 : 0) : 0;
+  if (Math.random() < blockOutChance(n, 0.6, P.x)) {
+    blockOutFly(P, 1, () => pointTo('opp', 'ブロックアウト', meBlock ? 'あなたのブロックに当たって外へ出た。外側の手は内側へ向けよう' : `${n}枚ブロックに当たって外へ出た`));
+  } else if (Math.random() < pOneTouch) {
+    // ワンタッチ：ブロックの接触は打数に数えない（FIVB 14.4.1）。勢いが落ちて高く上がり、後衛が拾う
+    rally.track = true;
+    const K = new V3(P.x + rand(-0.2, 0.2), 2.75, 0.12);
+    launch(P, velTo(P, K, 0.08), 0.08, () => {
+      SND.block(); game.stats.oneTouch++; if (meBlock) game.stats.myOneTouch++;
+      flashToss(meBlock ? 'あなたのワンタッチ！ 勢いが落ちた' : 'ワンタッチ！ 勢いが落ちた', '#9dffcf');
+      const c = pick([{ p: libero.position, name: 'リベロ' }, { p: H.pipe.pos, name: H.pipe.name }]);
+      const Q = ball.pos.clone(), D = new V3(c.p.x, 0.9, c.p.z - 0.2);
+      launch(Q, velTo(Q, D, 1.0), 1.0, () => {
+        flashMsg('ワンタッチから切り返し！', `${c.name}が拾った。トスを上げよう`, '#9dffcf');
+        rally.def = null; rally.oppAtk = null;
+        doPass([0.45, 0.4, 0.15], 0); // 勢いが落ちたボールなのでパスは安定しやすい
+      });
+    });
+  } else if (r < pBlock) {
+    const L = new V3(clamp(P.x + rand(-1.2, 1.2), -4.2, 4.2), BALL_R, rand(-2.8, -0.8));
+    launch(P, velTo(P, new V3(P.x, 2.7, 0.12), 0.08), 0.08, () => {
+      SND.block(); if (meBlock) game.stats.myBlocks++;
+      toFloor(ball.pos.clone(), L, 0.5, () => pointTo('us', meBlock ? 'あなたのブロック！' : 'ブロック！', `${n}枚ブロックで相手のスパイクを止めた`));
+    });
+  } else if (r < pBlock + pL) {
+    const L = new V3(rand(-4, 4), BALL_R, rand(1.5, 8.3));
+    toFloor(P, L, 0.45, () => pointTo('opp', '切り返された', inPos ? why : missWhy));
+  } else {
+    // 後衛で守備位置にいれば、ときどき自分が拾う。2本目はリベロがトス
+    if (!setterFront() && inPos && Math.random() < 0.3) { myDig(P); return; }
+    // 拾うのは後衛か、ブロックに跳ばなかった前衛
+    const cands = [{ p: libero.position, name: 'リベロ' }, { p: H.pipe.pos, name: H.pipe.name }];
+    for (const k of ['left', 'right']) if (!def[k].block) cands.push({ p: H[k].pos, name: H[k].name });
+    const c = pick(cands), D = new V3(c.p.x, 0.9, c.p.z - 0.2);
+    launch(P, velTo(P, D, 0.45), 0.45, () => {
+      flashMsg('ナイスレシーブ！', `${c.name}が拾った。もう一度トスを上げよう`, '#9dffcf');
+      rally.def = null; rally.oppAtk = null;
+      doPass([0.25, 0.45, 0.3], 0);
+    });
+  }
+}
+
+function pointTo(side, main, sub) {
+  if (rally.phase === 'over') return;
+  rally.phase = 'over';
+  game.score[side]++;
+  game.streak = side === 'us' ? Math.max(0, game.streak || 0) + 1 : Math.min(0, game.streak || 0) - 1;
+  let rotMsg = '';
+  if (side === 'us' && game.serving === 'opp') { game.rot = ROT_NEXT[game.rot]; rotMsg = `<br>ローテーション → S${game.rot}（${setterFront() ? '前衛' : '後衛'}）`; }
+  game.serving = side; updateScore(); // 得点した側が次にサーブ
+  sub = (sub || '') + rotMsg + situationText();
+  flashMsg(main, sub, side === 'us' ? '#7fffb0' : '#ff9090');
+  SND.whistle(2); SND.chime(side === 'us');
+  side === 'us' ? SND.cheer() : SND.groan();
+  const { us, opp } = game.score;
+  if (isSetWon(us, opp) || isSetWon(opp, us)) { rally.setEnding = true; later(2.4, endSet); }
+  else {
+    // 最終セットは8点でコートチェンジ（演出のみ）
+    if (isFinalSet() && Math.max(us, opp) === 8 && us + opp <= 15 && !game.swapped) { game.swapped = true; later(2.5, () => flashMsg('コートチェンジ', '最終セット 8点', '#f5c542')); later(4.6, startRally); }
+    else if (side === 'us' && game.streak >= 3 && game.timeouts.opp > 0) {
+      // 相手のタイムアウト：3連続失点で流れを切りに来る
+      game.timeouts.opp--; const st = game.streak; game.streak = 0;
+      later(2.6, () => { SND.whistle(1); flashMsg('相手のタイムアウト', `${st}連続得点で、相手が流れを切りに来た`, '#ff9090'); });
+      later(5.8, startRally);
+    }
+    else later(2.6, startRally);
+  }
+}
+
+// 「セットポイント」「マッチポイント」「デュース」の表示
+function situationText() {
+  const { us, opp } = game.score, t = setTarget();
+  if (isSetWon(us, opp) || isSetWon(opp, us)) return ''; // セットが決まった1点には出さない
+  const sp = (a, b) => a >= t - 1 && a - b >= 1;
+  const matchSide = s => game.sets[s] === matchRule().toWin - 1;
+  if (us >= t - 1 && us === opp) return '<br><b>デュース</b>（2点差がつくまで続く）';
+  if (sp(us, opp)) return `<br><b style="color:#7fffb0">${matchSide('us') ? 'マッチポイント' : 'セットポイント'}</b>`;
+  if (sp(opp, us)) return `<br><b style="color:#ff9090">相手の${matchSide('opp') ? 'マッチポイント' : 'セットポイント'}</b>`;
+  return '';
+}
+// タイムアウト（FIVB 15.4：1セット2回）。ボールが止まっているときだけ取れる
+function callTimeout() {
+  if (game.state !== 'play' || game.paused) return;
+  if (!['prep', 'over'].includes(rally.phase) || rally.setEnding) { flashToss('タイムアウトはボールが止まっているときだけ', '#ffe9a8'); return; }
+  if (game.timeouts.us <= 0) { flashToss('このセットのタイムアウトは使い切った', '#ffe9a8'); return; }
+  timers = []; game.timeouts.us--; game.tend = 0; game.twoRead = 0; game.streak = 0; game.stats.timeouts++;
+  rally.phase = 'over'; SND.whistle(1);
+  flashMsg('タイムアウト', `残り${game.timeouts.us}回。相手ミドルの配球の読みがリセットされた`, '#f5c542');
+  updateInfo(); later(3.5, startRally);
+}
+// ピンチサーバー（メンバーチェンジ。FIVB 15.6：1セット6回まで。入って戻るので2回分）
+function callPinchServer() {
+  if (game.state !== 'play' || game.paused) return;
+  if (!(rally.phase === 'prep' && rally.aiServer)) { flashToss('ピンチサーバーは味方がサーブする前だけ', '#ffe9a8'); return; }
+  if (rally.pinch) return;
+  if (game.subs.us + 2 > 6) { flashToss('メンバーチェンジの回数が残っていない（1セット6回まで）', '#ffe9a8'); return; }
+  game.subs.us += 2; rally.pinch = true; game.stats.pinch++;
+  flashMsg('ピンチサーバー投入', `サーブの強い選手に交代（メンバーチェンジ 残り${6 - game.subs.us}回）`, '#8fbaff');
+  updateInfo();
+}
+function endSet() {
+  const { us, opp } = game.score, side = us > opp ? 'us' : 'opp';
+  game.sets[side]++; game.setScores.push({ us, opp });
+  if (game.sets[side] >= matchRule().toWin) { gameOver(); return; }
+  game.setNo++;
+  flashMsg(`第${game.setNo - 1}セット ${side === 'us' ? '取った！' : '落とした…'}`, `${us} - ${opp}　セット ${game.sets.us} - ${game.sets.opp}<br>コートチェンジして第${game.setNo}セットへ（${setTarget()}点）`, side === 'us' ? '#7fffb0' : '#ff9090');
+  side === 'us' ? SND.win() : SND.lose();
+  // 次のセット：点数とローテーションをリセット。最初のサーブは交互、第3セットはくじ引き
+  game.score = { us: 0, opp: 0 }; game.rot = 1; game.swapped = false;
+  game.timeouts = { us: 2, opp: 2 }; game.subs = { us: 0, opp: 0 }; game.streak = 0;
+  game.serving = isFinalSet() ? pick(['us', 'opp']) : (game.setNo % 2 === 0 ? 'us' : 'opp');
+  updateScore();
+  later(4.2, startRally);
+}
+function gameOver() {
+  game.state = 'over'; crowdStop(); SND.chargeStop();
+  const win = game.sets.us > game.sets.opp;
+  win ? SND.win() : SND.lose();
+  if (document.pointerLockElement) document.exitPointerLock();
+  const s = game.stats;
+  const total = ORDER.reduce((a, k) => a + s.sets[k], 0) || 1;
+  const rows = ORDER.map(k => `<tr><td>${H[k].name}</td><td>${s.sets[k]}本（${Math.round(s.sets[k] / total * 100)}%）</td><td>決定 ${s.kills[k]}</td></tr>`).join('');
+  const maxShare = Math.max(...ORDER.map(k => s.sets[k])) / total;
+  const avgQ = s.qN ? Math.round(s.qSum / s.qN * 100) : 0;
+  const tip = maxShare > 0.5 ? '配球が1か所に偏っている。相手ミドルはクセを覚えるので、散らすとブロックが割れる。'
+    : avgQ < 60 ? 'トス精度が低め。落下点に早めに入り、ボールが頭の真上に来た瞬間に押すと精度が上がる。'
+    : '配球も精度も良好。次は「ふつう」や、向きで騙すバックトスを増やしてみよう。';
+  document.getElementById('overCard').innerHTML = `
+    <h1 style="color:${win ? '#7fffb0' : '#ff9090'}">${win ? 'WIN' : 'LOSE'}　${game.matchMode === 'short' ? `${game.setScores[0].us} - ${game.setScores[0].opp}` : `セット ${game.sets.us} - ${game.sets.opp}`}</h1>
+    <p style="margin:0;color:#cfd6e6">${game.setScores.map((x, i) => `第${i + 1}セット ${x.us}-${x.opp}`).join('　')}</p>
+    <h3>トス配分</h3><table>${rows}</table>
+    <h3>成績</h3><table>
+      <tr><td>平均トス精度</td><td>${avgQ}%</td></tr>
+      <tr><td>ジャンプトス</td><td>${s.jumpSets}本</td></tr>
+      <tr><td>ツーアタック</td><td>${s.twoTries}本（決定 ${s.twoKills}）</td></tr>
+      <tr><td>ブロックフォロー成功</td><td>${s.covers}回</td></tr>
+      <tr><td>ブロックアウトで得点</td><td>${s.blockOuts}回</td></tr>
+      <tr><td>あなたのレシーブ ／ フォロー</td><td>${s.myDigs}回 ／ ${s.myCovers}回</td></tr>
+      <tr><td>アンダートス</td><td>${s.underSets}本</td></tr>
+      <tr><td>トスの種類</td><td>${Object.entries(s.varSets).map(([k, n]) => `${k} ${n}`).join('／') || '—'}</td></tr>
+      <tr><td>ダイレクト ／ 押し合い</td><td>${s.directKills}/${s.directs} 決定 ／ ${s.joustWins}/${s.jousts} 勝ち</td></tr>
+      <tr><td>味方ブロックのワンタッチ</td><td>${s.oneTouch}回（あなた ${s.myOneTouch}回）</td></tr>
+      <tr><td>サービスエース ／ サーブミス</td><td>${s.aces} ／ ${s.serveFaults}</td></tr>
+      <tr><td>あなたのブロック</td><td>決定 ${s.myBlocks}（ブロックに触った ${s.myBlockTouches}）</td></tr>
+      <tr><td>アタック決定率</td><td>${s.attacks ? Math.round(ORDER.reduce((a, k) => a + s.kills[k], 0) / s.attacks * 100) : 0}%</td></tr>
+    </table>
+    <h3>ひとこと</h3><p style="margin:0">${tip}</p>
+    <div class="btns"><button id="again">もう一度</button><button id="toTitle" class="sub">タイトルへ</button></div>`;
+  show('over'); hide('hud'); hide('touch'); resetTouches();
+  document.getElementById('again').onclick = () => newGame(game.timeScale, game.guide);
+  document.getElementById('toTitle').onclick = () => { hide('over'); show('title'); game.state = 'title'; };
+}
+
+function newGame(timeScale, guide) {
+  game.timeScale = timeScale; game.guide = guide; game.score = { us: 0, opp: 0 }; game.tend = 0; game.serving = 'opp'; game.rot = 1; game.twoRead = 0; game.soloRead = 0;
+  game.setNo = 1; game.sets = { us: 0, opp: 0 }; game.setScores = [];
+  game.timeouts = { us: 2, opp: 2 }; game.subs = { us: 0, opp: 0 }; game.streak = 0;
+  game.stats = { sets: { left: 0, quick: 0, right: 0, pipe: 0 }, kills: { left: 0, quick: 0, right: 0, pipe: 0 }, qSum: 0, qN: 0, attacks: 0, jumpSets: 0, aces: 0, serveFaults: 0, myBlocks: 0, myBlockTouches: 0, twoTries: 0, twoKills: 0, varSets: {}, covers: 0, blockOuts: 0, oneTouch: 0, myOneTouch: 0, myDigs: 0, myCovers: 0, underSets: 0, directs: 0, directKills: 0, jousts: 0, joustWins: 0, netIns: 0, timeouts: 0, pinch: 0 };
+  hide('title'); hide('over'); show('hud'); $('hud').style.opacity = '';
+  if (IS_TOUCH) { resetTouches(); show('touch'); goFullscreen(); }
+  updateScore(); updateSel(); startRally();
+  unlockAudio(); crowdStart();
+  if (!IS_TOUCH) lockMouse();
+  ac();
+}
+
+// ================= HUD =================
+const $ = id => document.getElementById(id);
+const show = id => $(id).classList.remove('hidden');
+const hide = id => $(id).classList.add('hidden');
+const hideEl = id => { $(id).style.opacity = 0; };
+let msgTimer = 0, tossTimer = 0;
+function flashMsg(main, sub, color) {
+  $('msg').innerHTML = main; $('msg').style.color = color; $('msg').style.opacity = 1;
+  $('sub').innerHTML = sub || ''; $('sub').style.opacity = 1;
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => { hideEl('msg'); hideEl('sub'); }, 2200);
+}
+function flashToss(html, color) {
+  $('toss').innerHTML = html; $('toss').style.color = color; $('toss').style.opacity = 1;
+  clearTimeout(tossTimer); tossTimer = setTimeout(() => hideEl('toss'), 1600);
+}
+function updateScore() {
+  const sv = s => game.serving === s ? '<span style="color:#f5c542">● </span>' : '';
+  $('score').innerHTML = `<span class="us">${sv('us')}あなたのチーム ${game.score.us}</span> - <span class="opp">${game.score.opp} 相手${game.serving === 'opp' ? '<span style="color:#f5c542"> ●</span>' : ''}</span> <small>${game.matchMode === 'short' ? `短い試合（${setTarget()}点）` : `第${game.setNo}セット（${setTarget()}点）　セット ${game.sets.us}-${game.sets.opp}`}</small>`;
+}
+function updateSel() {
+  $('tpTtl').textContent = IS_TOUCH ? 'トス（指を置いてはじく）' : 'トス（1〜5・Q／E）';
+  const cell = k => {
+    const two = k === 'two', ok = !two || setterFront();
+    const sub = two ? (ok ? '自分で落とす' : '前衛のみ') : k === 'quick' ? varDef(k).name : `${varDef(k).name}・${varDef(k).tempo}`;
+    const main = !two && signMain(k) ? ' ★' : ''; // サインの本命
+    const name = two ? 'ツー' : H[k].name;
+    return `<div class="tp ${game.sel === k ? 'on' : ''} ${ok ? '' : 'off'}" data-k="${k}"><b>${IS_TOUCH ? '' : (two ? '5' : H[k].key) + ' '}${name}${main}</b><span>${sub}</span></div>`;
+  };
+  $('tpGrid').innerHTML = ['left', 'quick', 'right', 'pipe', 'two'].map(cell).join('');
+  const sg = signOf(game.sign);
+  $('signBtn').innerHTML = `サイン：<b>${sg.name}</b>${IS_TOUCH ? ' ▼' : '（Z）'}`;
+  $('signMenu').innerHTML = SIGNS.map(x => `<div class="sg ${x.id === sg.id ? 'on' : ''}" data-s="${x.id}"><b>${x.name}</b><span>${x.desc}</span></div>`).join('');
+}
+function updateInfo() {
+  $('info').innerHTML = `ローテ：<b>S${game.rot}（${setterFront() ? '前衛' : '後衛'}）</b><br>パス：<b>${rally.grade ? rally.grade + 'パス' : '—'}</b><br>直前のトス精度：<b>${rally.lastQ != null ? rally.lastQ + '%' : '—'}</b><br>ガイド：${game.guide ? 'ON' : 'OFF'}（G）<br>タイムアウト：残り${game.timeouts ? game.timeouts.us : 2}（T）<br>メンバーチェンジ：残り${6 - (game.subs ? game.subs.us : 0)}（P＝ピンチサーバー）<br>視線アシスト：${game.viewAssist ? 'ON' : 'OFF'}（V）<br>音：${game.muted ? 'OFF' : 'ON'}（M）`;
+}
+
+// 相手ミドルの位置（コートの全体図の代わりに、パネルの下に一行だけ出す）
+function drawMini() {
+  const mx = B[1].x;
+  $('read').textContent = rally.midCommit ? '相手ミドル：クイックにコミット！' : '相手ミドル：' + (mx < -1.2 ? 'レフト寄り' : mx > 1.2 ? 'ライト寄り' : 'センター');
+}
+
+// ================= 入力 =================
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+function lockMouse() { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); if (rally.phase === 'myserve') startCharge(); else trySet(); }
+  const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  if (n >= 0) { game.sel = ORDER[n]; updateSel(); SND.tick(); }
+  if (e.code === 'Digit5' && setterFront()) { game.sel = 'two'; updateSel(); SND.tick(); }
+  if (e.code === 'KeyG') { game.guide = !game.guide; updateInfo(); }
+  if ((e.code === 'KeyQ' || e.code === 'KeyE') && game.state === 'play' && game.sel !== 'two') setVar(game.sel, e.code === 'KeyE' ? 1 : -1);
+  if (e.code === 'KeyZ' && game.state === 'play') { const i = SIGNS.findIndex(x => x.id === game.sign); setSign(SIGNS[(i + 1) % SIGNS.length].id); }
+  if (e.code === 'KeyT') callTimeout();
+  if (e.code === 'KeyP') callPinchServer();
+  if (e.code === 'KeyV') { game.viewAssist = !game.viewAssist; updateInfo(); }
+  if (e.code === 'KeyM') { setMuted(!game.muted); updateInfo(); updateMuteBtn(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') doJump();
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') doMyServe(); });
+addEventListener('mouseup', e => { if (e.button === 0) doMyServe(); });
+addEventListener('wheel', e => {
+  if (game.state !== 'play') return;
+  const opts = setterFront() ? [...ORDER, 'two'] : ORDER, i = Math.max(0, opts.indexOf(game.sel));
+  game.sel = opts[(i + (e.deltaY > 0 ? 1 : opts.length - 1)) % opts.length]; updateSel(); SND.tick();
+}, { passive: true });
+addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== canvas || game.paused) return;
+  if (e.movementX || e.movementY) game.lookT = performance.now();
+  me.yaw -= e.movementX * 0.0022;
+  me.pitch = clamp(me.pitch - e.movementY * 0.0022, -1.2, 1.45);
+});
+canvas.addEventListener('mousedown', e => {
+  if (game.state !== 'play') return;
+  if (document.pointerLockElement === canvas) { if (e.button === 0) { if (rally.phase === 'myserve') startCharge(); else trySet(); } if (e.button === 2) doJump(); }
+  else lockMouse();
+});
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) { game.lockedOnce = true; game.paused = false; hide('pause'); pauseAudio(false); }
+  else if (game.state === 'play' && game.lockedOnce) { game.paused = true; show('pause'); pauseAudio(true); }
+});
+$('pause').addEventListener('click', () => { lockMouse(); game.paused = false; hide('pause'); });
+// ================= 全画面 =================
+// Android などは画面全体を使う命令がある。iPhone の Safari には無いので、ホーム画面から開いてもらう
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const FS_OK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFullscreen() {
+  if (!FS_OK || isFull() || IS_STANDALONE) return;
+  const el = document.documentElement;
+  try {
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+    const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+    if (p && p.then) p.then(lock).catch(() => {}); else lock();
+  } catch (e) {}
+}
+function updateMuteBtn() { const b = document.getElementById('btnMute'); if (b) b.textContent = game.muted ? '🔇' : '🔊'; }
+function updateFullBtn() { $('btnFull').classList.toggle('hidden', !FS_OK || IS_STANDALONE || isFull()); }
+document.addEventListener('fullscreenchange', updateFullBtn); document.addEventListener('webkitfullscreenchange', updateFullBtn);
+if (IS_TOUCH && IS_IOS && !IS_STANDALONE) show('iosHint');
+// いまの開き方（ホーム画面アプリか、ブラウザか）と画面サイズ。全画面にならないときの手がかり
+function updateModeInfo() {
+  const el = document.getElementById('modeInfo'); if (!el) return;
+  const mode = IS_STANDALONE ? 'ホーム画面アプリ（全画面）' : isFull() ? '全画面' : 'ブラウザ（' + (IS_IOS ? 'ホーム画面に追加して開くと全画面' : '試合開始で全画面') + '）';
+  el.textContent = `表示：${mode}　画面 ${innerWidth}×${innerHeight}（端末 ${screen.width}×${screen.height}）`;
+}
+updateModeInfo(); document.addEventListener('fullscreenchange', updateModeInfo);
+
+['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (AC && AC.state === 'suspended' && !game.paused) AC.resume(); }, { passive: true }));
+
+// ================= トスのフリック入力 =================
+// ボタンに指（マウス）を置き、はじいた方向で種類を選ぶ。そのまま離すと真ん中の種類。
+// レフト・ライト・パイプ：上＝オープン（高い）、そのまま＝平行、下＝セミ（時間差）
+// クイック：←＝B（セッターの前で離れた位置）、そのまま＝A、→＝C（セッターの後ろ）、↘＝D（後ろの離れた位置）、
+//           ↑＝ブロード（移動攻撃）、↓＝一人時間差。パイプ：←＝バックレフト
+function flickOptions(k) {
+  if (k === 'two') return { center: 'two' };
+  if (k === 'quick') return { center: 'A', left: 'B', right: 'C', downRight: 'D', up: 'broad', down: 'solo' };
+  if (k === 'pipe') return { center: 'par', up: 'open', left: 'bleft' };
+  const o = { center: 'par', up: 'open' };
+  if (varsOf(k).includes('semi')) o.down = 'semi';
+  return o;
+}
+const FLICK_OFS = { center: [0, 0], up: [0, -62], down: [0, 62], left: [-90, 0], right: [90, 0], downRight: [90, 62] };
+let flick = null;
+function flickLabel(k, id) {
+  if (id === 'two') return 'ツー<small>自分で落とす</small>';
+  const vd = VARS[k][id]; return `${vd.name}<small>${vd.tempo}</small>`;
+}
+function showFlickGuide() {
+  const g = $('flickGuide'), o = flickOptions(flick.k);
+  // パネルは画面の上端にあるので、案内は画面からはみ出さない位置に出す（はじく方向の判定は指の位置のまま）
+  const gx = clamp(flick.cx, 150, innerWidth - 150), gy = clamp(flick.cy, 92, innerHeight - 92);
+  g.innerHTML = Object.entries(o).map(([dir, id]) => `<div class="fo ${dir === flick.dir ? 'hot' : ''}" style="left:${gx + FLICK_OFS[dir][0]}px;top:${gy + FLICK_OFS[dir][1]}px">${flickLabel(flick.k, id)}</div>`).join('');
+  g.classList.remove('hidden'); g.style.left = '0'; g.style.top = '0';
+}
+function applyFlick(k, id) {
+  if (k === 'two') { if (setterFront()) { game.sel = 'two'; updateSel(); SND.tick(); } else flashToss('ツーは前衛（S2〜S4）のときだけ', '#ffe9a8'); return; }
+  game.sel = k;
+  if (varDef(k).id !== id) setVarTo(k, id); else { updateSel(); SND.tick(); }
+}
+$('tpGrid').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.tp[data-k]'); if (!el || (document.pointerLockElement && e.pointerType === 'mouse')) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = el.getBoundingClientRect();
+  flick = { k: el.dataset.k, x0: e.clientX, y0: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2, dir: 'center', id: e.pointerId };
+  try { el.setPointerCapture(e.pointerId); } catch (er) {}
+  ac(); showFlickGuide();
+});
+addEventListener('pointermove', e => {
+  if (!flick || e.pointerId !== flick.id) return;
+  const dx = e.clientX - flick.x0, dy = e.clientY - flick.y0, o = flickOptions(flick.k);
+  let dir = 'center';
+  if (Math.hypot(dx, dy) > 22) {
+    const cand = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    // 斜め（右下）は、その選択肢がある打つ人だけ。真横と真下の間の45度の範囲
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (o.downRight && ang > 25 && ang < 65) dir = 'downRight';
+    else if (o[cand]) dir = cand;
+  }
+  if (dir !== flick.dir) { flick.dir = dir; showFlickGuide(); }
+});
+const endFlick = e => {
+  if (!flick || e.pointerId !== flick.id) return;
+  const o = flickOptions(flick.k), k = flick.k, id = o[flick.dir] || o.center;
+  flick = null; $('flickGuide').classList.add('hidden');
+  if (e.type !== 'pointercancel') applyFlick(k, id);
+};
+addEventListener('pointerup', endFlick); addEventListener('pointercancel', endFlick);
+// サイン：ボタンで一覧を開き、選ぶ
+$('signBtn').addEventListener('pointerdown', e => { if (document.pointerLockElement && e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); ac(); $('signMenu').classList.toggle('hidden'); SND.tick(); });
+$('signMenu').addEventListener('pointerdown', e => { const el = e.target.closest('.sg[data-s]'); if (!el) return; e.preventDefault(); e.stopPropagation(); setSign(el.dataset.s); });
+
+// ================= スマホのタッチ操作 =================
+const joy = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
+const look = { id: null, x: 0, y: 0 };
+// 指の記憶を捨てる。離した合図（touchend）を取りこぼすと記憶が残り、視線や移動が効かなくなるため
+function releaseJoy() { Object.assign(joy, { on: false, id: null, x: 0, y: 0 }); const jb = document.getElementById('joyBase'); if (jb) jb.style.display = 'none'; }
+function resetTouches() { releaseJoy(); look.id = null; }
+// 今まだ画面に触れている指の一覧と照らし合わせ、いなくなった指の記憶を捨てる
+function syncTouches(e) {
+  const alive = new Set([...e.touches].map(t => t.identifier));
+  if (joy.id !== null && !alive.has(joy.id)) releaseJoy();
+  if (look.id !== null && !alive.has(look.id)) look.id = null;
+}
+function setPaused(p) {
+  if (game.state !== 'play') return;
+  game.paused = p; p ? show('pause') : hide('pause'); pauseAudio(p);
+  resetTouches();
+}
+if (IS_TOUCH) {
+  const onTouchUI = el => el.closest && el.closest('.tbtn, #tossPanel, .overlay');
+  document.addEventListener('touchstart', e => {
+    syncTouches(e);
+    if (game.state !== 'play' || game.paused) return;
+    for (const t of e.changedTouches) {
+      if (onTouchUI(t.target)) continue;
+      if (t.clientX < innerWidth * 0.42 && joy.id === null) {
+        Object.assign(joy, { on: true, id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 });
+        const jb = $('joyBase'); jb.style.display = 'block'; jb.style.left = t.clientX + 'px'; jb.style.top = t.clientY + 'px';
+        $('joyKnob').style.transform = '';
+      } else if (look.id === null) { Object.assign(look, { id: t.identifier, x: t.clientX, y: t.clientY }); }
+    }
+    if (!onTouchUI(e.target)) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    syncTouches(e);
+    for (const t of e.changedTouches) {
+      if (t.identifier === joy.id) {
+        let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy; const L = Math.hypot(dx, dy), R = 55;
+        if (L > R) { dx *= R / L; dy *= R / L; }
+        joy.x = dx / R; joy.y = dy / R; $('joyKnob').style.transform = `translate(${dx}px,${dy}px)`;
+      } else if (t.identifier === look.id && !game.paused) {
+        game.lookT = performance.now();
+        me.yaw -= (t.clientX - look.x) * 0.0055;
+        me.pitch = clamp(me.pitch - (t.clientY - look.y) * 0.0045, -1.2, 1.45);
+        look.x = t.clientX; look.y = t.clientY;
+      }
+    }
+    if (!(e.target.closest && e.target.closest('.card'))) e.preventDefault();
+  }, { passive: false });
+  const endTouch = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joy.id) releaseJoy();
+      if (t.identifier === look.id) look.id = null;
+    }
+    syncTouches(e);
+  };
+  document.addEventListener('touchend', endTouch); document.addEventListener('touchcancel', endTouch);
+  const press = (id, down, up) => {
+    const el = $(id);
+    el.addEventListener('touchstart', e => { e.preventDefault(); el.classList.add('on'); ac(); down(); }, { passive: false });
+    el.addEventListener('touchend', e => { e.preventDefault(); el.classList.remove('on'); up && up(); }, { passive: false });
+    el.addEventListener('touchcancel', () => { el.classList.remove('on'); up && up(); });
+  };
+  press('btnToss', () => { if (rally.phase === 'myserve') startCharge(); else trySet(); }, () => doMyServe());
+  press('btnJump', () => doJump());
+  press('btnPause', () => setPaused(!game.paused));
+  press('btnFull', () => goFullscreen());
+  press('btnTO', () => callTimeout());
+  press('btnPS', () => callPinchServer());
+  press('btnMute', () => { setMuted(!game.muted); updateMuteBtn(); updateInfo(); });
+  updateMuteBtn();
+  $('btnFull').addEventListener('click', goFullscreen);
+  updateFullBtn();
+  $('pause').addEventListener('touchend', e => { e.preventDefault(); setPaused(false); }, { passive: false });
+  // 縦向きなら横向きにするよう案内
+  const checkOrient = () => $('rotate').classList.toggle('hidden', innerWidth >= innerHeight);
+  addEventListener('resize', checkOrient); checkOrient();
+  // アプリ切り替えなどで画面が隠れたら一時停止
+  document.addEventListener('visibilitychange', () => { resetTouches(); if (document.hidden) setPaused(true); });
+  addEventListener('blur', resetTouches); addEventListener('pagehide', resetTouches);
+}
+$('btnEasy').onclick = () => newGame(0.8, true);
+$('btnNormal').onclick = () => newGame(1.0, false);
+// 試合の長さの選択（次に開いたときも覚えておく）
+function setMatchMode(m) {
+  game.matchMode = m; try { localStorage.setItem('sv_match', m); } catch (e) {}
+  $('modeFull').classList.toggle('on', m === 'full'); $('modeShort').classList.toggle('on', m === 'short');
+}
+$('modeFull').onclick = () => setMatchMode('full');
+$('modeShort').onclick = () => setMatchMode('short');
+setMatchMode((() => { try { return localStorage.getItem('sv_match') === 'short' ? 'short' : 'full'; } catch (e) { return 'full'; } })());
+
+// ================= 開始時の視線 =================
+// ラリー開始時は相手ミドルを向く。あとは自分で操作する
+function lookAtMiddle() {
+  const m = B[1], lx = m.x - me.pos.x, lz = -0.45 - me.pos.z;
+  me.yaw = Math.atan2(-lx, -lz);
+  me.pitch = clamp(Math.atan2(1.9 - 1.7, Math.hypot(lx, lz)), -0.5, 0.6);
+}
+
+// 視線アシスト：落下点の円に入ったら、トスするまで視線をボールへなめらかに合わせる。
+// 自分で視線を動かした直後（0.6秒）は止める。ボールがほぼ真上に来たら左右は変えず、見上げる角度だけ合わせる
+function viewAssist(dt) {
+  // ブロックのあと：ボールの行方を追う（自分で視線を動かした直後0.4秒は止める）
+  if (game.viewAssist && rally.track && ball.pos.y > 0 && performance.now() - game.lookT > 400) {
+    const b = ball.pos, dx = b.x - me.pos.x, dz = b.z - me.pos.z, horiz = Math.hypot(dx, dz);
+    const k = 1 - Math.exp(-6 * dt);
+    if (horiz > 0.5) { let dy = Math.atan2(-dx, -dz) - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); me.yaw += dy * k; }
+    me.pitch += (clamp(Math.atan2(b.y - (1.7 + me.y), Math.max(horiz, 0.05)), -0.7, 1.2) - me.pitch) * k;
+    return;
+  }
+  if (!game.viewAssist || rally.phase !== 'pass' || !rally.passTarget) return;
+  const T = rally.passTarget;
+  if (Math.hypot(me.pos.x - T.x, me.pos.z - T.z) > ASSIST_R) return;
+  if (performance.now() - game.lookT < 600) return;
+  const b = ball.pos, dx = b.x - me.pos.x, dz = b.z - me.pos.z, horiz = Math.hypot(dx, dz);
+  const k = 1 - Math.exp(-7 * dt);
+  if (horiz > 1.2) { let dy = Math.atan2(-dx, -dz) - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); me.yaw += dy * k; }
+  const tp = clamp(Math.atan2(b.y - (1.7 + me.y), Math.max(horiz, 0.05)), -0.9, 1.2);
+  me.pitch += (tp - me.pitch) * k;
+}
+
+// 相手セッター：トス位置へ走り、ボールが来る前に両手を上げて構え、押し出すようにトス。終わったら戻る
+function updateOppSetter(dt) {
+  const os = rally.oppSet, arms = oppSetter.userData.arms;
+  let y = 0, armX = 0;
+  if (os) {
+    const afterSet = os.tSet != null ? now - os.tSet : -1;
+    if (afterSet < 0 || afterSet < 0.6) moveTo(oppSetter.position, os.to, 6.0 * dt);
+    if (afterSet > 0.6) moveTo(oppSetter.position, OPP_SET_HOME, 2.5 * dt);
+    const toBall = os.tBall - now;
+    if (afterSet < 0) armX = toBall < 0.7 ? -2.7 : -0.6;              // 構え（額の上に両手）
+    else if (afterSet < 0.25) { armX = -3.05; y = 0.12 * Math.sin(afterSet / 0.25 * Math.PI); } // 押し出し
+    else armX = -0.3;
+  } else moveTo(oppSetter.position, OPP_SET_HOME, 2.5 * dt);
+  arms[0].rotation.x = arms[1].rotation.x = armX;
+  oppSetter.position.y = y;
+  oppSetRing.visible = !!os && (os.tSet == null || now - os.tSet < 0.5);
+  if (oppSetRing.visible) oppSetRing.position.set(oppSetter.position.x, 0.012, oppSetter.position.z);
+  // ネット越しに見やすいよう、名札は遠くても出す（近すぎるときだけ隠す）
+  oppSetter.userData.label.visible = Math.hypot(oppSetter.position.x - me.pos.x, oppSetter.position.z - me.pos.z) > 2.4;
+}
+
+// 飛びつき：ボールが落ちる直前に、落下点の方へ体を倒す。終わったらゆっくり起き上がる
+function diveLean(mesh, pos, k) {
+  const c = rally.cover, ud = mesh.userData;
+  mesh.rotation.order = 'YXZ';
+  let target = 0;
+  if (c && c.who.includes(k)) {
+    const dx = c.to.x - pos.x, dz = c.to.z - pos.z;
+    if (Math.hypot(dx, dz) > 0.05) ud.diveYaw = Math.atan2(-dx, -dz);
+    target = now > c.tLand - 0.35 ? 1.25 : 0.25; // 走り込み中は前傾、直前で飛びつく
+  } else if (rally.phase === 'over' && ud.lean > 0.5) target = ud.lean; // 失点したら倒れたまま
+  ud.lean = (ud.lean || 0) + (target - (ud.lean || 0)) * Math.min(1, (target > (ud.lean || 0) ? 12 : 4) * (1 / 60));
+  mesh.rotation.y = ud.lean > 0.01 ? (ud.diveYaw || 0) : 0;
+  mesh.rotation.x = -(ud.lean || 0);
+}
+
+// ================= 毎フレームの更新 =================
+function update(dt) {
+  // 移動
+  const f = facing(), right = new V3(-f.z, 0, f.x), mv = new V3();
+  if (keys.KeyW) mv.add(f); if (keys.KeyS) mv.sub(f); if (keys.KeyD) mv.add(right); if (keys.KeyA) mv.sub(right);
+  if (keys.ArrowLeft) me.yaw += 2.2 * dt; if (keys.ArrowRight) me.yaw -= 2.2 * dt;
+  if (keys.ArrowUp) me.pitch = clamp(me.pitch + 1.5 * dt, -1.2, 1.45); if (keys.ArrowDown) me.pitch = clamp(me.pitch - 1.5 * dt, -1.2, 1.45);
+  if (mv.lengthSq() > 0) mv.normalize().multiplyScalar(4.8);
+  if (joy.on) { // スマホのスティック：倒した量に応じた速さ
+    const jl = Math.min(1, Math.hypot(joy.x, joy.y));
+    if (jl > 0.12) mv.copy(f).multiplyScalar(-joy.y).addScaledVector(right, joy.x).normalize().multiplyScalar(4.8 * jl);
+  }
+  if (rally.holdPos) mv.set(0, 0, 0); // サーブが打たれるまでは動かない
+  // ジャンプ中は向きを変えられないが、踏み切った勢いのまま進む
+  const ju = (now - me.jumpT - JUMP_HALF) / JUMP_HALF;
+  const wasAir = me.y > 0;
+  me.y = Math.abs(ju) < 1 ? JUMP_H * (1 - ju * ju) : 0;
+  if (wasAir && me.y === 0) SND.land();
+  // 走っていて急に向きを変えた・止まった・走り出したときにシューズが「キュッ」と鳴る
+  if (me.y === 0) {
+    const sp0 = me.vel.length(), want = mv.length();
+    const turn = sp0 > 2.5 && want > 0.5 && me.vel.dot(mv) / (sp0 * want) < 0.2;
+    const burstStart = sp0 < 0.8 && want > 3.5;
+    if ((turn || burstStart) && now - (me.squeakT || 0) > 0.35) { me.squeakT = now; SND.squeak(null, 0.1); }
+    me.vel.lerp(mv, 1 - Math.exp(-12 * dt));
+  }
+  me.pos.addScaledVector(me.vel, dt);
+  // 落下点の近くに入ったら、自動で真下へ寄せる
+  if (rally.phase === 'pass' && rally.passTarget) {
+    const T = rally.passTarget, ax = T.x - me.pos.x, az = T.z - me.pos.z, aL = Math.hypot(ax, az);
+    if (aL < ASSIST_R && aL > 0.02) { const s = Math.min(aL, 3.0 * dt); me.pos.x += ax / aL * s; me.pos.z += az / aL * s; }
+  }
+  me.pos.x = clamp(me.pos.x, -4.4, 4.4);
+  const serveWait = game.serving === 'us' && game.rot === 1 && (rally.phase === 'prep' || rally.phase === 'myserve');
+  me.pos.z = serveWait ? clamp(me.pos.z, 8.5, 10.5) : clamp(me.pos.z, 0.35, 10.5); // サーブ前はエンドラインの外
+
+  runTimers();
+  updateBall();
+
+  // 自分のサーブ：パワーは0→100%→0%を行き来する。ボールは打つまで手元に持つ
+  if (game.charging) { const ph = ((now - game.chargeT0) / 0.8) % 2; game.charge = ph < 1 ? ph : 2 - ph; SND.chargeSet(game.charge); }
+  const holding = game.serving === 'us' && game.rot === 1 && (rally.phase === 'prep' || rally.phase === 'myserve');
+  if (rally.aiServer) { const hp = H[rally.aiServer].pos; ball.pos.set(hp.x - 0.3, 1.3, hp.z - 0.4); } // 味方サーバーが持つ
+  if (holding) { const hf = facing(); ball.pos.set(me.pos.x + hf.x * 0.75 - hf.z * 0.3, 1.2 + (game.charging ? 0.2 : 0), me.pos.z + hf.z * 0.75 + hf.x * 0.3); } // 右手前に持つ
+  if (rally.serveRecv) moveTo(rally.serveRecv.m.position, rally.serveRecv.to, 5.0 * dt);
+  $('power').classList.toggle('hidden', rally.phase !== 'myserve');
+  if (rally.phase === 'myserve') {
+    // 8秒ルール：笛から8秒以内に打つ（FIVB 12.4.4）。フットフォルト：打つ瞬間にエンドラインを踏まない（12.4.3）
+    const remain = 8 - (now - (rally.serveT0 ?? now)), foot = me.pos.z < FOOT_LINE;
+    $('powerLbl').innerHTML = `サーブのパワー　<b style="color:${remain < 3 ? '#ff6b6b' : '#f5c542'}">残り ${Math.max(0, Math.ceil(remain))}秒</b>` +
+      (foot ? '<br><b style="color:#ff6b6b">⚠ エンドラインを踏んでいる（このまま打つとフットフォルト）</b>' : '');
+    if (remain <= 0) eightSecFault();
+  }
+  if (rally.phase === 'myserve') $('powerFill').style.width = Math.round(game.charge * 100) + '%';
+  serveMark.visible = game.guide && rally.phase === 'myserve';
+  if (serveMark.visible) {
+    const pr = predictServe(serveStart(), serveVel(game.charging ? game.charge : 0.5));
+    const bad = pr.netT != null || !pr.inC;
+    if (pr.netT != null) serveMark.position.set(clamp(pr.land.x, -4.5, 4.5), 0.013, -0.3);
+    else serveMark.position.set(pr.land.x, 0.013, pr.land.z);
+    serveMark.material.color.set(pr.tape && !pr.antenna ? 0xffa040 : bad ? 0xff5050 : 0xffffff); // オレンジ＝白帯にかかる（ネットインか、ネット）
+  }
+
+  // 味方アタッカー
+  for (const k of ORDER) {
+    const h = H[k], arms = h.mesh.userData.arms;
+    const airborne = h.plan && now < h.plan.tp + 0.33; // スパイクの空中にいる間はフォローに入れない
+    const cov = rally.coverage && rally.coverage.assign[k] && (rally.phase === 'set' || rally.phase === 'dead') && (!h.plan || now > h.plan.tp + 0.3);
+    const prepTarget = () => rally.aiServer === k ? h.pos : (rally.recvSpots && rally.recvSpots[k] && (rally.phase === 'prep' || rally.phase === 'serve')) ? rally.recvSpots[k] : rally.phase === 'prep' ? h.home : h.prep();
+    // B7：切り返しは後ろ向きに下がらず、振り返って走る（離れているほど速く）
+    const walk = tgt => { const d = new V3(tgt.x - h.pos.x, 0, tgt.z - h.pos.z), L = d.length(); if (L > 0.02) h.pos.addScaledVector(d, Math.min(1, (L > 1.0 ? 5.0 : 3.0) * dt / L)); };
+    if (rally.cover && rally.cover.who.includes(k) && !airborne) {
+      moveTo(h.pos, rally.cover.to, 6.0 * dt); h.y = 0; h.plan = null;
+      arms[0].rotation.x = arms[1].rotation.x = 1.4; // 腕を前へ伸ばす
+    } else if (rally.phase === 'defense' && rally.def) {
+      const sp = rally.def[k];
+      moveTo(h.pos, sp.p, 4.8 * dt);
+      const u = (now - rally.oppAtk.t - 0.05) / 0.33;
+      h.y = sp.block && Math.abs(u) < 1 ? 0.7 * (1 - u * u) : 0;
+      // ブロッカーは両手をネットの上へ、拾う人は腕を前に出して構える
+      arms[0].rotation.x = arms[1].rotation.x = sp.block ? (h.y > 0 ? 3.0 : 2.5) : 0.9;
+    } else if (cov) {
+      // A5：アタッカーを囲むカバー位置へ（囮は着地してから）
+      moveTo(h.pos, rally.coverage.assign[k], 4.5 * dt); h.y = 0;
+      arms[0].rotation.x = arms[1].rotation.x = 0.9;
+    } else if (h.plan) {
+      const p = h.plan;
+      if (now < p.t0) { walk(prepTarget()); p.from.copy(h.pos); h.y = 0; arms[0].rotation.x = arms[1].rotation.x = -0.3; }
+      else {
+        const tEnd = p.fake ? Math.max(p.t0 + 0.05, Math.min(p.t1, p.fake - 0.22)) : p.t1; // 一人時間差は、フェイクの前に踏み切り位置へ着く
+        const a = tEnd > p.t0 ? clamp((now - p.t0) / (tEnd - p.t0), 0, 1) : 1;
+        if (p.via && a < 1) { // 経由地を通る道筋（前半で経由地へ、後半で踏み切り位置へ）
+          if (a < 0.5) h.pos.lerpVectors(p.from, p.via, a / 0.5); else h.pos.lerpVectors(p.via, p.to, (a - 0.5) / 0.5);
+        } else h.pos.lerpVectors(p.from, p.to, a);
+        if (p.drift && now > p.t1) h.pos.x = p.to.x + p.drift * clamp((now - p.t1) / Math.max(0.05, p.tp - p.t1), 0, 1); // ブロード：片足で踏み切って横へ流れる
+        const u = (now - p.tp) / 0.33, jy = Math.abs(u) < 1 ? 0.8 * (1 - u * u) : 0;
+        const uf = p.fake ? (now - p.fake) / 0.2 : 9;
+        if (jy > 0) { h.y = jy; arms[0].rotation.x = 2.6; arms[1].rotation.x = now < p.tp ? 3.0 : 0.6; } // 跳んで、打つ腕を振り下ろす
+        else if (Math.abs(uf) < 1) { h.y = 0.28 * (1 - uf * uf); arms[0].rotation.x = arms[1].rotation.x = 2.4; } // 一人時間差：小さく跳ぶふり（両腕を上げる）
+        else if (a < 1 && now < p.tp) {
+          // B6：4歩助走。1歩ごとに弾み、最後の2歩で両腕を後ろへ大きく振る
+          h.y = 0.05 * Math.abs(Math.sin(a * Math.PI * 4));
+          if (a < 0.6) { const sw = 0.5 * Math.sin(a * Math.PI * 8); arms[0].rotation.x = sw; arms[1].rotation.x = -sw; }
+          else arms[0].rotation.x = arms[1].rotation.x = -1.0;
+        } else { h.y = 0; arms[0].rotation.x = arms[1].rotation.x = 0; }
+      }
+    } else {
+      walk(prepTarget()); h.y = 0;
+      arms[0].rotation.x = arms[1].rotation.x = rally.receiver === k && rally.phase === 'serve' ? 0.9 : -0.3; // レシーブの構え
+    }
+    // 自分（セッター）と体が重ならないよう、見た目の位置だけ押し出す
+    let ox = h.pos.x - me.pos.x, oz = h.pos.z - me.pos.z; if (Math.hypot(ox, oz) < 0.05) ox = me.pos.x > 0 ? -0.05 : 0.05; // 真上に重なったら横へ
+    const od = Math.hypot(ox, oz);
+    const push = od < 0.8 ? (0.8 - od) / Math.max(od, 0.01) : 0;
+    h.pos.z = Math.max(h.pos.z, 0.45); // ネットタッチ・センターラインの反則を起こさないよう、ネットから45cmより近づかない
+    h.mesh.position.set(h.pos.x + ox * push, h.y, Math.max(0.45, h.pos.z + oz * push));
+    diveLean(h.mesh, h.pos, k);
+  }
+  const inDef = rally.phase === 'defense' && !!rally.def;
+  const lArms = libero.userData.arms;
+  const lCover = rally.cover && rally.cover.who.includes('libero');
+  if (rally.liberoSet) moveTo(libero.position, rally.liberoSet.to, 6.0 * dt);
+  else if (lCover) moveTo(libero.position, rally.cover.to, 6.0 * dt);
+  else if (inDef) moveTo(libero.position, rally.def.libero.p, 4.8 * dt);
+  else if (rally.coverage && rally.coverage.assign.libero && (rally.phase === 'set' || rally.phase === 'dead')) moveTo(libero.position, rally.coverage.assign.libero, 4.5 * dt);
+  const lReady = (rally.receiver === 'libero' && rally.phase === 'serve') || (rally.coverage && rally.coverage.assign.libero && rally.phase === 'set');
+  lArms[0].rotation.x = lArms[1].rotation.x = lCover ? 1.4 : inDef || lReady ? 0.9 : 0;
+  diveLean(libero, libero.position, 'libero');
+  const covShow = !inDef && !!rally.coverage && (rally.phase === 'set' || rally.phase === 'dead');
+  defRing.visible = inDef || covShow;
+  if (inDef) {
+    const p = rally.def.me.p, ok = Math.hypot(me.pos.x - p.x, me.pos.z - p.z) < 1.3;
+    defRing.position.set(p.x, 0.012, p.z); defRing.material.color.set(ok ? 0x5dff8f : 0x5ab8ff);
+  } else if (covShow) {
+    const p = rally.coverage.me, ok = Math.hypot(me.pos.x - p.x, me.pos.z - p.z) < 1.3;
+    defRing.position.set(p.x, 0.012, p.z); defRing.material.color.set(ok ? 0x5dff8f : 0x40e0c0); // スパイクカバーの位置
+  }
+  // 近すぎる名札は画面を覆うので隠す
+  for (const g of [...ORDER.map(k => H[k].mesh), ...B.map(b => b.mesh), libero]) {
+    const lb = g.userData.label; if (lb) lb.visible = Math.hypot(g.position.x - me.pos.x, g.position.z - me.pos.z) > 2.4;
+  }
+  selRing.visible = game.sel !== 'two';
+  if (selRing.visible) { const sh = H[game.sel]; selRing.position.set(sh.pos.x, 0.012, sh.pos.z); }
+
+  // 相手ブロッカー：トス前は「体の向き」と「配球のクセ」を読む
+  const lureX = clamp(me.pos.x + f.x * 3.5, -3.2, 3.2);
+  for (const b of B) {
+    let goal, sp, zGoal = -0.45, zSp = 4, approaching = false, swinging = false;
+    if (rally.phase === 'joust' && rally.joust) { goal = b === rally.joust.b ? rally.joust.x : b.home; sp = 3; }
+    else if (rally.phase === 'defense' && rally.oppAtk) {
+      goal = b === rally.oppAtk.b ? clamp(rally.oppAtk.x, -4.2, 4.2) : b.home; sp = 4;
+      if (b === rally.oppAtk.b) {
+        // B9：相手アタッカーはネットから離れて待ち、トスに合わせて助走して跳ぶ
+        const tH = rally.oppAtk.t;
+        if (!isFinite(tH) || now < tH - 0.95) zGoal = -3.2;
+        else { zGoal = -0.75; zSp = Math.min(8, Math.abs(b.z - zGoal) / Math.max(0.05, tH - 0.33 - now)); approaching = now < tH - 0.33; }
+      }
+    }
+    else if (now >= b.reactAt && rally.T) {
+      // B8：スイングブロック。最初の一歩から加速して横へ（3歩のクロスステップ）
+      goal = clamp(rally.T.x, b.min, b.max); sp = b.speed * clamp(0.35 + (now - b.reactAt) / 0.25, 0.35, 1.3); swinging = Math.abs(goal - b.x) > 0.3;
+    }
+    else if (b.middle && rally.midCommit) { goal = clamp(rally.commitX, -4, 4); sp = 4.5; } // A1：クイックの選手に合わせて先に跳ぶ（コミット）
+    else if (b.middle && varDef('quick').id === 'broad' && H.quick.plan && H.quick.plan.pre && now > H.quick.plan.t0 && rally.phase === 'pass') {
+      goal = clamp(0.5 * H.quick.pos.x + 0.5 * (0.55 * lureX + 0.45 * game.tend), -3.5, 3.5); sp = 2.2; // ブロードの選手の横移動につられて引っ張られる
+    }
+    else if (b.middle) { goal = clamp(0.55 * lureX + 0.45 * game.tend, -3, 3); sp = 1.4; }
+    else { goal = clamp(b.home + game.tend * 0.2, b.min, b.max); sp = 1.0; }
+    const d = goal - b.x; b.x += Math.sign(d) * Math.min(Math.abs(d), sp * dt);
+    if (b.z == null) b.z = -0.45;
+    const dz = zGoal - b.z; b.z += Math.sign(dz) * Math.min(Math.abs(dz), zSp * dt);
+    const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? 0.75 * (1 - u * u) : 0;
+    const arms = b.mesh.userData.arms;
+    arms[0].rotation.x = arms[1].rotation.x = b.y > 0 ? -3.0 : approaching ? 0.9 : swinging ? -0.9 : -2.3; // 助走は腕を後ろへ、スイングは腕を振る
+    b.mesh.position.set(b.x, b.y, b.z);
+  }
+
+
+  updateOppSetter(dt);
+  updateServer();
+  viewAssist(dt);
+  // 後衛でネット際にいる間は、ずっと警告を出す（ほかの表示に上書きされないよう専用の場所に）
+  $('warn').style.opacity = rally.phase === 'defense' && !setterFront() && me.pos.z < 1.6 ? 1 : 0;
+
+  // カメラと手
+  camera.position.set(me.pos.x, 1.7 + me.y + Math.sin(now * 9) * 0.012 * Math.min(1, me.vel.length() / 4), me.pos.z);
+  camera.rotation.set(me.pitch, me.yaw, 0);
+  const dBall = ball.pos.distanceTo(handPoint());
+  const blockReady = rally.phase === 'defense' && setterFront() && me.pos.z < 1.6 && !(rally.oppAtk && now > rally.oppAtk.t + 0.3); // 打たれたあとは腕を下ろす
+  const ready = (rally.phase === 'pass' && dBall < 2.2) || blockReady;
+  me.handPush = Math.max(0, me.handPush - dt * 5);
+  for (const hd of hands) {
+    const s = hd.userData.s;
+    let tx = ready ? 0.13 * s : 0.2 * s, ty = ready ? 0.05 + me.handPush * 0.14 : -0.36, tz = ready ? -0.48 - me.handPush * 0.08 : -0.5;
+    if (blockReady) { tx = 0.3 * s; ty = 0.3; tz = -0.55; } // ブロック：腕を左右に広げて上げ、正面は見えるように
+    const underPose = (now - (me.underT || -9) < 0.35) || (rally.phase === 'pass' && (!overReachable() || ball.pos.y < CONTACT_H - 0.4) && ball.pos.distanceTo(underContactPoint()) < 1.6);
+    if (underPose) { tx = 0.06 * s; ty = -0.32 + (now - (me.underT || -9) < 0.2 ? 0.12 : 0); tz = -0.45; } // アンダー：両腕をそろえて腰の前へ
+    hd.position.lerp(new V3(tx, ty, tz), 1 - Math.exp(-14 * dt));
+  }
+
+  // ガイド
+  guideRing.visible = game.guide && rally.phase === 'pass' && !!rally.passTarget;
+  if (guideRing.visible) guideRing.position.set(rally.passTarget.x, 0.01, rally.passTarget.z);
+  const inPass = rally.phase === 'pass' && !!rally.passTarget;
+  zoneRing.visible = zoneFill.visible = inPass;
+  if (inPass) {
+    const T = rally.passTarget, inside = Math.hypot(me.pos.x - T.x, me.pos.z - T.z) < ASSIST_R;
+    zoneRing.position.set(T.x, 0.011, T.z); zoneFill.position.set(T.x, 0.009, T.z);
+    zoneFill.material.opacity = inside ? 0.25 : 0.12;
+    zoneRing.material.color.set(inside ? 0x5dff8f : 0xffe066);
+  }
+  const cr = $('cross');
+  const dT = !inPass ? 99 : overReachable() && ball.pos.y > CONTACT_H - 0.3 ? ball.pos.distanceTo(contactPoint()) : ball.pos.distanceTo(underContactPoint()) * REACH / UNDER_REACH;
+  const inZone = inPass && Math.hypot(me.pos.x - rally.passTarget.x, me.pos.z - rally.passTarget.z) < ASSIST_R;
+  cr.className = game.guide && inZone ? (dT < 0.35 ? 'just' : dT < REACH ? 'near' : '') : '';
+}
+
+function syncBallVisual(dt) {
+  ballMesh.position.copy(ball.pos);
+  ballMesh.rotation.x += dt * 8; ballMesh.rotation.z += dt * 5;
+  blob.visible = ball.pos.y > 0;
+  blob.position.set(ball.pos.x, 0.008, ball.pos.z);
+  const s = clamp(1.4 - ball.pos.y * 0.12, 0.5, 1.4); blob.scale.set(s, s, s);
+}
+
+let last = performance.now();
+function frame(t) {
+  requestAnimationFrame(frame);
+  const raw = Math.min(0.05, (t - last) / 1000); last = t;
+  if (game.state === 'play' && !game.paused) {
+    const dt = raw * game.timeScale; now += dt; update(dt); syncBallVisual(dt); drawMini();
+  } else if (game.state === 'title') {
+    camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0);
+  }
+  renderer.render(scene, camera);
+}
+updateSel(); resetRally(); requestAnimationFrame(frame);
+
+// 動作確認用
+window.__vb = { setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+  step(dt) { now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
+</script>
+</body>
+</html>
