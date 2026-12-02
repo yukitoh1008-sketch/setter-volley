@@ -146,6 +146,7 @@
   #title .card h1{order:-3} #title .card .lead{order:-2} #title .card .btns{order:-1;margin:0 0 6px}
 
 </style>
+<script src="assets/player_body_v1.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -249,6 +250,7 @@
       <button id="btnEasy">かんたん（少しスロー＋ガイド）</button>
       <button id="btnNormal" class="sub">ふつう</button>
     </div>
+    <p style="font-size:11px;color:#8a93a8;margin:8px 0 0">選手の体：Meshy で作成したものを加工（CC BY 4.0）</p>
   </div>
 </div>
 
@@ -315,7 +317,7 @@ if (!IS_TOUCH) Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', '
   c.addPass(new O.OutputPass());
   composer = c; fitScreen();
 }).catch(() => {}); // 読み込めなくても、ふつうに描く
-scene.add(new THREE.HemisphereLight(0xa9c2ff, 0x0c0f1e, 1.15));
+scene.add(new THREE.HemisphereLight(0xd6e2ff, 0x39405a, 1.75));
 const sun = new THREE.DirectionalLight(0xe2ebff, 2.0);
 sun.position.set(-5, 18, 7); sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
@@ -479,63 +481,189 @@ const SUITS = {
 const neonMat = c => matCache['neon' + c] || (matCache['neon' + c] = new THREE.MeshBasicMaterial({ color: c }));
 // 光るリング（関節に巻く）。体の向きに関係なく同じ形
 const ring_ = (r, tube, mat, y, sx = 1, sz = 1) => { const m = new THREE.Mesh(gget(`ring${r}_${tube}`, () => new THREE.TorusGeometry(r, tube, 6, 20)), mat); m.rotation.x = Math.PI / 2; m.position.y = y; m.scale.set(sx, 1, sz); return m; };
+// --- 人間らしい体の形：骨1本ぶんの形（骨格の線＋筋肉のふくらみ）を、1つの形にまとめて作る（部品の数を増やさずに細かくする）
+// 太さの変わる筒（関節から下へ）。prof＝[半径, 関節からの深さ]（上から下へ）。両端は丸く閉じる
+function latheGeo(prof, segs) {
+  const pts = prof.map(([r, d]) => new THREE.Vector2(r, -d));
+  const top = prof[0], bot = prof[prof.length - 1];
+  pts.unshift(new THREE.Vector2(0.001, -top[1] + top[0] * 0.6)); pts.push(new THREE.Vector2(0.001, -bot[1] - bot[0] * 0.6));
+  return new THREE.LatheGeometry(pts.reverse(), segs);
+}
+const LAT = (prof, segs = 16, sx = 1, sz = 1, y = 0) => [latheGeo(prof, segs), M4(0, y, 0, 0, 0, sx, 1, sz)];
+const SPH = (r, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => [new THREE.SphereGeometry(r, 16, 12), M4(x, y, z, rx, 0, sx, sy, sz)];
+const CAP = (r, len, x, y, z, rx = 0, rz = 0) => [new THREE.CapsuleGeometry(r, len, 3, 8), M4(x, y, z, rx, rz)];
+const boneGeo = (name, face, build) => gget(`bone_${name}_${face}`, () => mergeGeos(build(face)));
+// 手：手のひら＋4本の指＋親指（親指は体の前側を向く）。y0＝手首の位置
+const handParts = (f, y0) => {
+  const ps = [SPH(0.047, 0, y0 - 0.04, 0, 0.42, 1.08, 0.92)];
+  for (let i = 0; i < 4; i++) { const long = i === 1 || i === 2; ps.push(CAP(0.0105, 0.05 + (long ? 0.012 : 0), 0, y0 - 0.115 - (long ? 0.006 : 0), (-0.028 + i * 0.019) * f)); }
+  ps.push(CAP(0.012, 0.042, 0, y0 - 0.055, -0.047 * f, -0.7 * f));
+  return ps;
+};
+// 足：かかと＋土踏まず＋つま先（前＝体の向き）
+const footParts = (f, y0) => [SPH(0.046, 0, y0, 0.03 * f, 0.95, 0.75, 1.2), SPH(0.044, 0, y0 - 0.008, -0.07 * f, 1.05, 0.55, 1.55), SPH(0.03, 0, y0 + 0.012, -0.01 * f, 0.9, 0.9, 1.4)];
 function makePerson(shirt, label, labelColor, faceOpt = null, opts = {}) {
   const g = new THREE.Group();
   const face = faceOpt ?? (shirt === 0xd04040 ? -1 : 1); // 向き：味方は相手コート（-z）、相手はこちら（+z）を向く
   const pal = SUITS[opts.hero ? 'hero' : shirt] || SUITS[0x2f6fd6];
   const mat = opts.hero ? dollMat(pal.suit, pal.neon, { metal: 0.45, rough: 0.2, glow: 0.35, rimK: 1.6 }) : dollMat(pal.suit, pal.neon, { metal: 0.55, rough: 0.3, glow: 0.1 });
   const neon = neonMat(pal.neon);
+  const part = (geo, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; return m; };
   const body = new THREE.Group(); g.add(body); // フライングのときは、この土台ごと前へ倒して滑らせる
   const hips = new THREE.Group(); hips.position.y = HIP_H; body.add(hips);
-  // 骨盤（前後に少し平たい）
-  const pelvis = shaped('pelvis', [[0.15, -0.1], [0.175, -0.02], [0.185, 0.06], [0.16, 0.13]], mat, true, 16);
-  pelvis.scale.z = 0.7; hips.add(pelvis);
+  // 骨盤＋おしり（大殿筋）
+  hips.add(part(boneGeo('pelvis', face, f => [
+    LAT([[0.15, -0.1], [0.172, -0.03], [0.185, 0.05], [0.172, 0.12], [0.14, 0.16]], 18, 1, 0.72),
+    SPH(0.088, -0.075, -0.07, 0.058 * f, 1.0, 1.05, 0.85), SPH(0.088, 0.075, -0.07, 0.058 * f, 1.0, 1.05, 0.85),
+  ])));
   hips.add(ring_(0.168, 0.011, neon, 0.1, 1, 0.7)); // ベルト
   const legs = [];
   for (const s of [-1, 1]) {
     const th = new THREE.Group(); th.position.set(0.095 * s, -0.04, 0); hips.add(th);
-    th.add(shaped('thighD', [[0.088, 0.0], [0.094, 0.07], [0.086, 0.2], [0.072, 0.34], [0.058, 0.46]], mat)); // 太もも：付け根が太く、ひざへ細くなる
+    // 太もも：付け根が太く、前に大腿四頭筋、後ろにハムストリングのふくらみ。ひざは丸く
+    th.add(part(boneGeo('thigh', face, f => [
+      LAT([[0.09, 0.0], [0.095, 0.07], [0.086, 0.2], [0.07, 0.35], [0.058, 0.46]], 16),
+      SPH(0.074, 0, -0.2, -0.026 * f, 1.0, 2.3, 0.85), SPH(0.066, 0, -0.21, 0.03 * f, 0.95, 2.2, 0.85),
+      SPH(0.057, 0, -0.456, -0.006 * f),
+    ])));
     const kn = new THREE.Group(); kn.position.y = -0.46; th.add(kn);
-    kn.add(ball_('kneeD', 0.057, mat, 0, 0.004, -0.004 * face)); // ひざ
-    kn.add(shaped('shinD', [[0.054, 0.02], [0.062, 0.11], [0.058, 0.17], [0.044, 0.3], [0.032, 0.42]], mat)); // すね：ふくらはぎのふくらみ
-    kn.add(ball_('ankleD', 0.034, mat, 0, -0.425, 0));
+    // すね：後ろにふくらはぎ、細い足首、形のある足
+    kn.add(part(boneGeo('shin', face, f => [
+      LAT([[0.054, 0.02], [0.058, 0.1], [0.05, 0.2], [0.04, 0.32], [0.031, 0.42]], 14),
+      SPH(0.052, 0, -0.13, 0.026 * f, 0.95, 1.9, 1.0),
+      SPH(0.034, 0, -0.425, 0),
+      ...footParts(f, -0.455),
+    ])));
     kn.add(ring_(0.06, 0.009, neon, -0.07)); // ひざのリング
-    const foot = new THREE.Mesh(footGeo(), mat); foot.position.set(0, -0.455, -0.01 * face); if (face < 0) foot.scale.z = -1; foot.castShadow = true; kn.add(foot);
     legs.push({ th, kn });
   }
   const spine = new THREE.Group(); hips.add(spine);
-  // 胴：くびれ → 肋骨 → 胸板 → なで肩。前後に平たい
-  const torso = shaped('torsoD', [[0.07, 0.63], [0.15, 0.6], [0.215, 0.555], [0.225, 0.5], [0.212, 0.42], [0.2, 0.34], [0.178, 0.24], [0.157, 0.14], [0.152, 0.06], [0.16, 0.0]].map(([r, y]) => [r, -y]), mat, true, 18);
-  torso.scale.z = 0.6; spine.add(torso);
-  for (const s of [-1, 1]) spine.add(ball_('pec', 0.07, mat, 0.075 * s, 0.43, -0.075 * face, 1.1, 0.75, 0.55)); // 胸の筋肉のふくらみ
-  const core = new THREE.Mesh(gget('core', () => new THREE.CylinderGeometry(0.032, 0.032, 0.012, 6)), neon); core.rotation.x = Math.PI / 2; core.position.set(0, 0.41, -0.128 * face); spine.add(core); // 胸のコア（六角形）
-  spine.add(shaped('neckD', [[0.05, -0.72], [0.054, -0.64], [0.062, -0.58]], mat, false, 12));
+  // 胴：腰が締まり、背中と胸が広い逆三角形。胸の筋肉、首から肩へ盛り上がる僧帽筋、背中の広背筋、太い首
+  spine.add(part(boneGeo('torso', face, f => [
+    LAT([[0.07, -0.63], [0.15, -0.6], [0.215, -0.555], [0.228, -0.5], [0.214, -0.42], [0.198, -0.34], [0.172, -0.24], [0.152, -0.14], [0.15, -0.06], [0.16, 0.0]], 20, 1, 0.6),
+    SPH(0.074, -0.078, 0.43, -0.07 * f, 1.15, 0.75, 0.55), SPH(0.074, 0.078, 0.43, -0.07 * f, 1.15, 0.75, 0.55),
+    SPH(0.07, -0.1, 0.575, 0.012 * f, 1.6, 0.55, 0.95), SPH(0.07, 0.1, 0.575, 0.012 * f, 1.6, 0.55, 0.95),
+    SPH(0.08, -0.13, 0.37, 0.045 * f, 0.75, 1.75, 0.75), SPH(0.08, 0.13, 0.37, 0.045 * f, 0.75, 1.75, 0.75),
+    SPH(0.06, 0, 0.2, -0.07 * f, 1.5, 1.4, 0.5), // おなか
+    LAT([[0.056, -0.73], [0.058, -0.65], [0.07, -0.58]], 14),
+  ])));
+  const core = new THREE.Mesh(gget('core', () => new THREE.CylinderGeometry(0.032, 0.032, 0.012, 6)), neon); core.rotation.x = Math.PI / 2; core.position.set(0, 0.41, -0.13 * face); spine.add(core); // 胸のコア（六角形）
   const head = new THREE.Group(); head.position.y = 0.66; spine.add(head);
-  head.add(ball_('skullD', 0.108, mat, 0, 0.12, 0.005 * face, 0.88, 1.08, 1.0, true)); // 頭
-  head.add(ball_('jawD', 0.07, mat, 0, 0.05, -0.012 * face, 0.95, 0.85, 0.95)); // あご
-  head.add(ball_('noseD', 0.014, mat, 0, 0.1, -0.098 * face, 0.75, 1.5, 0.9)); // 鼻
+  // 頭：頭蓋＋あご＋鼻＋耳
+  head.add(part(boneGeo('head', face, f => [
+    SPH(0.106, 0, 0.125, 0.008 * f, 0.88, 1.06, 1.0),
+    SPH(0.07, 0, 0.055, -0.014 * f, 0.92, 0.85, 0.95),
+    SPH(0.014, 0, 0.1, -0.097 * f, 0.75, 1.5, 0.9),
+    SPH(0.024, -0.094, 0.11, 0.008 * f, 0.45, 1.0, 0.75), SPH(0.024, 0.094, 0.11, 0.008 * f, 0.45, 1.0, 0.75),
+  ])));
   const visor = new THREE.Mesh(gget('visor', () => new THREE.TorusGeometry(0.1, 0.017, 6, 20, Math.PI * 1.1)), neon); // バイザー（目の高さに前半分）
-  visor.rotation.set(-Math.PI / 2 * face, 0, -0.05 * Math.PI); visor.position.set(0, 0.13, 0.004 * face); visor.scale.set(0.92, 1.0, 1.0); head.add(visor);
-  for (const s of [-1, 1]) {
-    head.add(ball_('earD', 0.024, mat, 0.095 * s, 0.11, 0.005 * face, 0.45, 1.0, 0.75)); // 耳
-  }
+  visor.rotation.set(-Math.PI / 2 * face, 0, -0.05 * Math.PI); visor.position.set(0, 0.13, 0.006 * face); visor.scale.set(0.92, 1.0, 1.0); head.add(visor);
   const sh = [], el = [];
   for (const s of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(0.235 * s, 0.53, 0); spine.add(p);
-    p.add(ball_('deltD', 0.07, mat, -0.022 * s, -0.025, 0, 1.15, 1.05, 0.9, true)); // 肩（胴に半分埋めて、なだらかにつなぐ）
-    p.add(shaped('upperD', [[0.056, 0.03], [0.058, 0.09], [0.052, 0.17], [0.046, 0.25], [0.041, 0.31]], mat)); // 二の腕
+    // 二の腕：丸い肩（三角筋）、前に力こぶ、後ろに上腕三頭筋
+    p.add(part(boneGeo('upper' + s, face, f => [
+      SPH(0.072, -0.02 * s, -0.03, 0, 1.15, 1.1, 0.95),
+      LAT([[0.054, 0.04], [0.056, 0.1], [0.05, 0.18], [0.045, 0.26], [0.041, 0.31]], 14),
+      SPH(0.044, 0, -0.155, -0.02 * f, 1.0, 2.0, 0.95), SPH(0.045, 0, -0.14, 0.022 * f, 1.0, 2.1, 0.95),
+    ])));
     const e = new THREE.Group(); e.position.y = -0.31; p.add(e);
-    e.add(ball_('elbowD', 0.04, mat, 0, 0.004, 0));
-    e.add(shaped('foreD', [[0.043, 0.01], [0.048, 0.06], [0.041, 0.16], [0.031, 0.26]], mat, false)); // 前腕
+    // 前腕：ひじ、ふくらんだ筋肉、細い手首、指のある手
+    e.add(part(boneGeo('fore', face, f => [
+      SPH(0.04, 0, 0.004, 0),
+      LAT([[0.043, 0.01], [0.047, 0.06], [0.04, 0.16], [0.03, 0.25]], 14),
+      SPH(0.042, 0, -0.075, 0, 1.08, 1.7, 1.0),
+      ...handParts(f, -0.265),
+    ]), false));
     e.add(ring_(0.034, 0.007, neon, -0.235)); // 手首のリング
-    const hand = new THREE.Mesh(handGeo(), mat); hand.position.y = -0.265; if (face < 0) hand.scale.z = -1; e.add(hand); // 指のある手
     sh.push(p); el.push(e);
   }
   if (label) { const sp = makeLabel(label, labelColor); sp.position.y = 2.35; g.add(sp); g.userData.label = sp; }
   // ゲームの処理が角度を書き込む「腕の指示」。画面には出さない（実際の肩は animatePerson が動かす）
   g.userData.arms = [new THREE.Object3D(), new THREE.Object3D()];
   g.userData.rig = { body, hips, spine, head, legs, sh, el, face, phase: Math.random() * 6, crouch: 0, lean: 0, svx: 0, svz: 0, px: null, pz: null, py: 0, landT: -9 };
-  scene.add(g); PEOPLE.push(g); return g;
+  g.userData.kit = opts.hero ? 'hero' : shirt === 0xd04040 ? 'opp' : shirt === 0xe8c33a ? 'oppLib' : shirt === 0x2bb673 ? 'usLib' : 'us'; g.userData.look = opts.look ?? PEOPLE.length;
+  scene.add(g); PEOPLE.push(g); if (BODY) attachBody(g); return g;
+}
+// ================= Blender で作った体（1つの形を全員で使い回し、色だけ塗り分ける） =================
+// 体：Meshy で作成した体を加工（CC BY 4.0）。tools/blender_shido_body_v1.py → blender_shido_dress_v1.py で作り直せる
+// 動きは今までの関節（rig）で決め、毎フレーム骨23本へ写す。読み込めないときは、今までの部品の人形のまま表示する
+const KIT = {
+  us:     { jersey: 0x1d2f63, acc: 0xb9bec8, shorts: 0x1d2f63, pad: 0x1d2f63, sock: 0xb9bec8, shoe: 0xb9bec8, sole: 0x1d2f63 },
+  usLib:  { jersey: 0x1f9d62, acc: 0xb9bec8, shorts: 0x1d2f63, pad: 0x1d2f63, sock: 0xb9bec8, shoe: 0xb9bec8, sole: 0x1f9d62 },
+  opp:    { jersey: 0xb81f2b, acc: 0x17171a, shorts: 0x17171a, pad: 0x17171a, sock: 0x17171a, shoe: 0x1d1d20, sole: 0xb81f2b },
+  oppLib: { jersey: 0xe0b02a, acc: 0x17171a, shorts: 0x17171a, pad: 0x17171a, sock: 0x17171a, shoe: 0x1d1d20, sole: 0xe0b02a },
+  hero:   { jersey: 0x1d2f63, acc: 0xf5b81c, shorts: 0x1d2f63, pad: 0x1d2f63, sock: 0xb9bec8, shoe: 0xb9bec8, sole: 0xf5b81c, hero: true },
+};
+const BODY_SKINS = [0xd9a684, 0xc98f6a, 0xe3b594, 0xb97c56];
+let BODY = null;
+function bodyColors(kit, skin) { // 部位ごとの色（頂点の色として塗る）
+  const K = KIT[kit], c = h => new THREE.Color(h);
+  const reg = { skin, shoe: K.shoe, sole: K.sole, jersey: K.jersey, accent: K.hero ? K.acc : K.jersey, yoke: K.hero ? K.jersey : K.acc, both: K.acc, shorts: K.shorts, sock: K.sock, pad: K.pad, wrist: K.hero ? K.acc : skin };
+  const out = new Float32Array(BODY.region.length * 3), tab = BODY.names.map(n => c(reg[n] ?? 0xffffff));
+  BODY.region.forEach((r, i) => { out[i * 3] = tab[r].r; out[i * 3 + 1] = tab[r].g; out[i * 3 + 2] = tab[r].b; });
+  return new THREE.BufferAttribute(out, 3);
+}
+function attachBody(g) {
+  const r = g.userData.rig, geo = new THREE.BufferGeometry(), src = BODY.geo;
+  for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(k, src.attributes[k]); // 形は全員で共有
+  geo.setIndex(src.index); geo.setAttribute('color', bodyColors(g.userData.kit, BODY_SKINS[g.userData.look % BODY_SKINS.length]));
+  const root = BODY.root.clone(true), map = {}; root.traverse(b => { map[b.name] = b; });
+  const mesh = new THREE.SkinnedMesh(geo, BODY.mat); mesh.frustumCulled = false; mesh.castShadow = true;
+  const holder = new THREE.Group(); holder.rotation.y = r.face > 0 ? Math.PI : 0; holder.add(root, mesh);
+  mesh.bind(new THREE.Skeleton(BODY.boneNames.map(n => map[n]), BODY.inverses), new THREE.Matrix4());
+  g.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.visible = false; }); // 部品の人形は隠す
+  r.body.add(holder); r.model = { map };
+}
+const _q = Array.from({ length: 16 }, () => new THREE.Quaternion()), _ID = new THREE.Quaternion(), _dn = new V3(0, -1, 0), _v = new V3();
+function poseBody(g) {
+  const r = g.userData.rig, M = r.model; if (!M || !g.visible) return;
+  const flip = r.face > 0, rest = BODY.rest;
+  const cv = (o, i) => { const q = _q[i]; return flip ? q.set(-o.x, o.y, -o.z, o.w) : q.copy(o); }; // ゲームの向き → 体の向き
+  const set = (n, q) => { const R = rest[n]; M.map[n].quaternion.copy(R.inv).multiply(q).multiply(R.w).premultiply(R.l); };
+  const P = rest.pelvis; _v.set(0, r.hips.position.y - HIP_H + 0.006, 0).applyQuaternion(P.pinv); M.map.pelvis.position.copy(P.pos).add(_v);
+  const qS = cv(r.spine.quaternion, 0), third = _q[1].copy(_ID).slerp(qS, 1 / 3); set('spine_01', third); set('spine_02', third); set('spine_03', third);
+  const half = _q[2].copy(_ID).slerp(cv(r.head.quaternion, 3), 0.5); set('neck_01', half); set('head', half);
+  const ground = g.position.y < 0.02 && Math.abs(r.body.rotation.x) < 0.2;
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, k = (flip ? -s : s) > 0 ? 'l' : 'r', H = BODY.hang[k];
+    const qSh = cv(r.sh[i].quaternion, 4), up = _v.copy(_dn).applyQuaternion(qSh).y, lift = 0.42 * clamp((up + 0.1) / 1.0, 0, 1); // 腕を上げると肩（鎖骨）も上がる
+    const qc = _q[5].setFromAxisAngle(_zAxis, (k === 'l' ? 1 : -1) * lift); set('clavicle_' + k, qc);
+    set('upperarm_' + k, _q[6].copy(qc).invert().multiply(qSh).multiply(H.upper));
+    set('lowerarm_' + k, _q[7].copy(H.upper).invert().multiply(cv(r.el[i].quaternion, 8)).multiply(H.lower));
+    const qT = cv(r.legs[i].th.quaternion, 9), qK = cv(r.legs[i].kn.quaternion, 10);
+    set('thigh_' + k, _q[11].copy(qT).multiply(H.thigh));
+    set('calf_' + k, _q[12].copy(H.thigh).invert().multiply(qK).multiply(H.calf));
+    const leg = _q[13].copy(qT).multiply(qK), tgt = _q[14].copy(leg).slerp(_ID, ground ? 0.85 : 0.25); // 足の裏を床と平行に近づける
+    set('foot_' + k, _q[15].copy(leg).multiply(H.calf).invert().multiply(tgt));
+  }
+}
+const _zAxis = new V3(0, 0, 1);
+function poseBodies() { if (BODY) for (const g of PEOPLE) poseBody(g); }
+async function loadBody() {
+  if (!window.PLAYER_GLB) return;
+  const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
+  const bin = Uint8Array.from(atob(window.PLAYER_GLB), ch => ch.charCodeAt(0)).buffer;
+  const gltf = await new GLTFLoader().parseAsync(bin, ''); gltf.scene.updateMatrixWorld(true);
+  const ms = []; gltf.scene.traverse(o => { if (o.isSkinnedMesh) ms.push(o); });
+  const sk = ms[0].skeleton, names = [], region = [];
+  const parts = ms.map(m => {
+    let n = names.indexOf(m.material.name); if (n < 0) n = names.push(m.material.name) - 1;
+    const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, m.geometry.attributes[k]); g.setIndex(m.geometry.index);
+    for (let i = 0; i < g.attributes.position.count; i++) region.push(n); return g;
+  });
+  let root = sk.bones[0]; while (root.parent && root.parent.isBone) root = root.parent;
+  const rest = {}, pos = {};
+  for (const b of sk.bones) {
+    const w = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    rest[b.name] = { w, inv: w.clone().invert(), l: b.quaternion.clone(), pos: b.position.clone(), pinv: pq.invert() }; pos[b.name] = b.getWorldPosition(new V3());
+  }
+  const dir = (a, b) => new THREE.Quaternion().setFromUnitVectors(pos[b].clone().sub(pos[a]).normalize(), _dn), hang = {}; // 立った形（腕・脚を少し開いた形）→ まっすぐ下げた形
+  for (const k of ['l', 'r']) hang[k] = { upper: dir('upperarm_' + k, 'lowerarm_' + k), lower: dir('lowerarm_' + k, 'hand_' + k), thigh: dir('thigh_' + k, 'calf_' + k), calf: dir('calf_' + k, 'foot_' + k) };
+  // 骨の親に大きさや向きの調整が入っていても合うよう、親ごと写す
+  const top = new THREE.Group(); root.parent.matrixWorld.decompose(top.position, top.quaternion, top.scale); top.add(root.clone(true));
+  BODY = { geo: mergeGeometries(parts), names, region, root: top, boneNames: sk.bones.map(b => b.name), inverses: sk.boneInverses, rest, hang, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02, side: THREE.DoubleSide }) };
+  for (const g of PEOPLE) attachBody(g);
 }
 // 1人ぶんの関節を決める。dt は経過時間（秒）
 function animatePerson(g, dt) {
@@ -861,8 +989,8 @@ zoneFill.rotation.x = -Math.PI / 2; scene.add(zoneFill);
 
 // 自分の手
 const hands = [-1, 1].map(s => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), dollMat(0xe9eef8, 0xffcf4a, { metal: 0.45, rough: 0.2, glow: 0.35, rimK: 1.6 }));
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.3, 8), dollMat(0xe9eef8, 0xffcf4a, { metal: 0.45, rough: 0.2, glow: 0.35, rimK: 1.6 }));
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), std(0xd9a684, { roughness: 0.6 }));
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.3, 8), std(0xd9a684, { roughness: 0.6 }));
   const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 6, 18), new THREE.MeshBasicMaterial({ color: 0xffcf4a })); cuff.rotation.x = Math.PI / 2; cuff.position.y = -0.04; m.add(cuff); // 手首の金色のリング
   fore.position.y = -0.17; m.add(fore);
   m.userData.s = s; camera.add(m); return m;
@@ -2941,13 +3069,14 @@ function frame(t) {
   } else if (game.state === 'title') {
     camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0);
   }
-  updateHeroGlow();
+  updateHeroGlow(); poseBodies();
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
 updateSel(); resetRally(); requestAnimationFrame(frame);
+loadBody().catch(e => { console.warn('体を読み込めませんでした（部品の人形で表示します）', e); });
 
 // 動作確認用
-window.__vb = { startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+window.__vb = { get BODY() { return BODY; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
 </script>
 </body>
