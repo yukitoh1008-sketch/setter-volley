@@ -66,6 +66,17 @@
   #tutBox button.main{background:#f5c542;color:#222;border-color:#f5c542;font-weight:bold}
   body.touch #tutBox{left:calc(env(safe-area-inset-left) + 8px);top:52px;width:min(330px,40vw);font-size:12px;padding:8px 10px}
   body.touch #tutBox .tt{font-size:14px}
+  /* スマホのチュートリアル：押す場所の指さしと、なぞる指の動き */
+  .tutPtr{position:fixed;pointer-events:none;z-index:45;border:3px solid #ffd84a;border-radius:16px;box-shadow:0 0 16px 4px rgba(255,216,74,.7);animation:tutPulse 1s ease-in-out infinite}
+  .tutPtr .lb{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 6px);background:#ffd84a;color:#222;font-size:12px;font-weight:bold;padding:2px 8px;border-radius:8px;white-space:nowrap}
+  .tutPtr.below .lb{bottom:auto;top:calc(100% + 6px)}
+  .tutPtr.left .lb{left:auto;right:calc(100% + 8px);bottom:auto;top:50%;transform:translateY(-50%)}
+  @keyframes tutPulse{0%,100%{border-color:#ffd84a;box-shadow:0 0 16px 4px rgba(255,216,74,.75)}50%{border-color:rgba(255,216,74,.35);box-shadow:0 0 4px 1px rgba(255,216,74,.25)}}
+  .tutPtr .lb{box-shadow:0 2px 6px rgba(0,0,0,.5)}
+  .tutGest{position:fixed;pointer-events:none;z-index:44}
+  .tutGest .fg{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 14px rgba(255,255,255,.9);animation:tutSwipe 1.6s ease-in-out infinite}
+  .tutGest .gl{position:absolute;left:-80px;top:30px;width:160px;text-align:center;color:#fff;font-weight:bold;font-size:14px;text-shadow:0 0 4px #000,0 0 8px #000}
+  @keyframes tutSwipe{0%{transform:translate(0,0);opacity:0}15%{opacity:1}70%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
   #info{position:absolute;right:16px;bottom:16px;background:rgba(0,0,0,.5);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.7;min-width:190px}
   #info b{color:#f5c542}
   .overlay{position:fixed;inset:0;background:rgba(10,14,24,.84);display:flex;align-items:center;justify-content:center;pointer-events:auto}
@@ -155,6 +166,7 @@
   <div id="btnPS" class="tbtn">PS</div>
 </div>
 <div id="tutBox" class="hidden"></div>
+<div id="tutOver"></div>
 <div id="rotate" class="overlay hidden"><div>スマホを<b>横向き</b>にしてください<br><span style="font-size:14px;color:#bbb">（縦向きだと画面が狭すぎます）</span></div></div>
 <div id="title" class="overlay">
   <div class="card">
@@ -1970,6 +1982,41 @@ const TUT = [
     rot: 1, setup: () => { game.serving = 'us'; startRally(); },
     on: ev => ev === 'serve' && tutDone('ナイスサーブ！') },
 ];
+// スマホ版：課題ごとに「押す場所」（光る枠＋ひとこと）と「なぞる指の動き」を出す。状況で指す場所が変わる
+const TUT_TOUCH = [
+  { gest: { side: 'R', label: '右半分をなぞって見回す' } },
+  { gest: { side: 'L', label: '左半分をなぞって歩く' } },
+  { tp: () => [['#btnToss', '頭の上に来たらタップ']] },
+  { tp: () => game.sel === 'quick' ? [['#btnToss', 'ネット際でトス']] : [['.tp[data-k="quick"]', 'まずクイックをタップ']] },
+  { tp: () => game.sel === 'left' && varDef('left').id === 'open' ? [['#btnToss', 'トス']] : [['.tp[data-k="left"]', '指を置いて ↑ はじく']] },
+  { tp: () => [['#btnJump', '① 少し前にジャンプ'], ['#btnToss', '② 頂点でトス']] },
+  { tp: () => [['#read', 'ミドルの位置を見る'], ['#btnToss', 'いない側へトス']] },
+  { tp: () => rally.phase === 'defense' ? [['#btnJump', '打つ瞬間にジャンプ']] : [], gest: { side: 'L', label: 'ネット際へ移動' } },
+  { tp: () => rally.cover ? [['#btnDive', 'ボールの方へ動きながら']] : [], gest: { side: 'L', label: 'ボールの方へ動く' } },
+  { tp: () => [['#btnToss', '長押し → 離す']], gest: { side: 'R', label: 'なぞって狙う' } },
+];
+function tutOverlay() {
+  const box = $('tutOver'), t = game.tut;
+  const on = IS_TOUCH && t && !t.busy && t.i < TUT.length && !game.paused;
+  if (!on) { if (box._last) { box.innerHTML = ''; box._last = ''; } return; }
+  const tt = TUT_TOUCH[t.i] || {}, list = tt.tp ? tt.tp() : [];
+  let html = '';
+  for (const [sel, label] of list) {
+    const el = document.querySelector(sel); if (!el || el.offsetParent === null) continue;
+    const r0 = el.getBoundingClientRect(), pad = 5, r = { left: Math.round(r0.left), top: Math.round(r0.top), width: Math.round(r0.width), height: Math.round(r0.height) };
+    const inPanel = !!el.closest('#tossPanel');
+    const cls = inPanel || r.left > innerWidth - 90 ? 'left' : r.top < 60 ? 'below' : ''; // 右上のパネルのボタンは左横に（ほかのボタンに重ねない）
+    const lbStyle = inPanel ? ` style="right:calc(100% + ${Math.round(r.left - $('tossPanel').getBoundingClientRect().left) + 10}px)"` : ''; // パネルの外（左）まで出す
+    html += `<div class="tutPtr ${cls}" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"><span class="lb"${lbStyle}>${label}</span></div>`;
+  }
+  if (tt.gest) {
+    const R = tt.gest.side === 'R', x = innerWidth * (R ? 0.62 : 0.2), y = innerHeight * (R ? 0.5 : 0.62);
+    const dx = R ? -110 : 60, dy = R ? -20 : -70;
+    html += `<div class="tutGest" style="left:${x}px;top:${y}px"><div class="fg" style="--dx:${dx}px;--dy:${dy}px"></div><div class="gl">${tt.gest.label}</div></div>`;
+  }
+  // 位置を丸めて、変わったときだけ描き直す（毎フレーム描き直すと、点滅や指の動きが最初から始まってしまう）
+  if (html !== box._last) { box.innerHTML = html; box._last = html; }
+}
 function startTutorial() {
   newGame(0.8, true);
   game.tut = { i: 0, busy: false };
@@ -2021,7 +2068,7 @@ function tutRallyEnd(side, main, sub) {
   flashMsg(main, 'もう一度やってみよう', side === 'us' ? '#bfffd0' : '#ffb0b0');
   later(2.2, () => { if (game.tut && !game.tut.busy) tutSetup(); });
 }
-function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; }
+function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $('tutOver').innerHTML = ''; }
 
 // ================= 入力 =================
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -2518,6 +2565,7 @@ function update(dt) {
   updateServer();
   viewAssist(dt);
   if (game.tut) tutTick(dt);
+  tutOverlay();
   animatePeople(dt); // 全員の関節（脚の運び・しゃがみ・前傾・ひじ）
   // 後衛でネット際にいる間は、ずっと警告を出す（ほかの表示に上書きされないよう専用の場所に）
   $('warn').style.opacity = rally.phase === 'defense' && !setterFront() && me.pos.z < 1.6 ? 1 : 0;
