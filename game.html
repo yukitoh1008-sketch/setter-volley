@@ -328,21 +328,127 @@ function makeLabel(text, color = '#ffffff') {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
   sp.scale.set(1.1, 0.275, 1); sp.renderOrder = 10; return sp;
 }
+// 関節のある体：腰 → 太もも → ひざ → すね、腰 → 背骨 → 肩 → ひじ → 前腕。
+// ゲームの処理は今までどおり userData.arms[i].rotation.x（腕を上げる角度）だけを決める。
+// 実際の関節は、毎フレーム animatePerson が「移動の速さ・高さ・腕の角度」から自動で決める（走る・しゃがむ・前傾・ひじ）
+const HIP_H = 0.98, LEG_L = 0.90, SKIN = 0xe9c29b, PEOPLE = [];
+const geoCache = {}, matCache = {};
+const gget = (key, make) => geoCache[key] || (geoCache[key] = make());
+const mget = c => matCache[c] || (matCache[c] = std(c));
+// 関節から下へ垂れる手足（カプセル形）
+function limb(r, len, color, shadow = true) {
+  const m = new THREE.Mesh(gget(`c${r}_${len}`, () => new THREE.CapsuleGeometry(r, len - 2 * r, 3, 8)), mget(color));
+  m.position.y = -len / 2; m.castShadow = shadow; return m;
+}
 function makePerson(shirt, label, labelColor) {
   const g = new THREE.Group();
-  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.9, 10), std(0x1f2430)); legs.position.y = 0.45;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.72, 12), std(shirt)); body.position.y = 1.26;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0xe9c29b)); head.position.y = 1.79;
-  for (const m of [legs, body, head]) { m.castShadow = true; g.add(m); }
-  const arms = [];
+  const face = shirt === 0xd04040 ? -1 : 1; // 向き：味方は相手コート（-z）、相手はこちら（+z）を向く
+  const hips = new THREE.Group(); hips.position.y = HIP_H; g.add(hips);
+  const shorts = new THREE.Mesh(gget('shorts', () => new THREE.CylinderGeometry(0.2, 0.22, 0.26, 10)), mget(0x1f2430));
+  shorts.scale.z = 0.7; shorts.position.y = 0.0; shorts.castShadow = true; hips.add(shorts);
+  const legs = [];
   for (const s of [-1, 1]) {
-    const piv = new THREE.Group(); piv.position.set(0.31 * s, 1.56, 0);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.68, 8), std(0xe9c29b));
-    arm.position.y = -0.34; arm.castShadow = true; piv.add(arm); g.add(piv); arms.push(piv);
+    const th = new THREE.Group(); th.position.set(0.11 * s, -0.04, 0); hips.add(th);
+    th.add(limb(0.085, 0.46, SKIN));
+    const kn = new THREE.Group(); kn.position.y = -0.46; th.add(kn);
+    const pad = new THREE.Mesh(gget('pad', () => new THREE.CylinderGeometry(0.08, 0.08, 0.11, 10)), mget(0x22262e)); kn.add(pad); // ひざのサポーター
+    kn.add(limb(0.065, 0.44, SKIN));
+    const shoe = new THREE.Mesh(gget('shoe', () => new THREE.BoxGeometry(0.11, 0.08, 0.27)), mget(0xf2f2f2));
+    shoe.position.set(0, -0.44, -0.05 * face); shoe.castShadow = true; kn.add(shoe);
+    legs.push({ th, kn });
+  }
+  const spine = new THREE.Group(); hips.add(spine);
+  const torso = new THREE.Mesh(gget('torso', () => new THREE.CylinderGeometry(0.23, 0.18, 0.58, 12)), mget(shirt));
+  torso.scale.z = 0.6; torso.position.y = 0.3; torso.castShadow = true; spine.add(torso);
+  const head = new THREE.Group(); head.position.y = 0.66; spine.add(head);
+  const skull = new THREE.Mesh(gget('head', () => new THREE.SphereGeometry(0.115, 14, 10)), mget(SKIN)); skull.position.y = 0.1; skull.scale.y = 1.08; skull.castShadow = true; head.add(skull);
+  const hair = new THREE.Mesh(gget('hair', () => new THREE.SphereGeometry(0.123, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), mget(0x2a1f1a));
+  hair.position.set(0, 0.11, 0.012 * face); head.add(hair);
+  const sh = [], el = [];
+  for (const s of [-1, 1]) {
+    const p = new THREE.Group(); p.position.set(0.25 * s, 0.54, 0); spine.add(p);
+    const sleeve = new THREE.Mesh(gget('sleeve', () => new THREE.CylinderGeometry(0.075, 0.068, 0.15, 8)), mget(shirt)); sleeve.position.y = -0.06; p.add(sleeve);
+    p.add(limb(0.052, 0.31, SKIN));
+    const e = new THREE.Group(); e.position.y = -0.31; p.add(e);
+    e.add(limb(0.046, 0.29, SKIN, false));
+    const hand = new THREE.Mesh(gget('hand', () => new THREE.SphereGeometry(0.052, 8, 6)), mget(SKIN)); hand.position.y = -0.31; e.add(hand);
+    sh.push(p); el.push(e);
   }
   if (label) { const sp = makeLabel(label, labelColor); sp.position.y = 2.35; g.add(sp); g.userData.label = sp; }
-  g.userData.arms = arms; scene.add(g); return g;
+  // ゲームの処理が角度を書き込む「腕の指示」。画面には出さない（実際の肩は animatePerson が動かす）
+  g.userData.arms = [new THREE.Object3D(), new THREE.Object3D()];
+  g.userData.rig = { hips, spine, head, legs, sh, el, face, phase: Math.random() * 6, crouch: 0, lean: 0, svx: 0, svz: 0, px: null, pz: null, py: 0, landT: -9 };
+  scene.add(g); PEOPLE.push(g); return g;
 }
+// 1人ぶんの関節を決める。dt は経過時間（秒）
+function animatePerson(g, dt) {
+  const r = g.userData.rig, A = g.userData.arms, f = r.face;
+  if (!g.visible || dt <= 0) return;
+  const px = g.position.x, pz = g.position.z, y = g.position.y;
+  if (r.px == null) { r.px = px; r.pz = pz; }
+  let vx = (px - r.px) / dt, vz = (pz - r.pz) / dt; r.px = px; r.pz = pz;
+  if (Math.hypot(vx, vz) > 14) vx = vz = 0; // 瞬間移動（ラリーの開始など）は走りに数えない
+  const kv = Math.min(1, dt * 10); r.svx += (vx - r.svx) * kv; r.svz += (vz - r.svz) * kv;
+  const spd = Math.hypot(r.svx, r.svz), air = y > 0.02;
+  if (!air && r.py > 0.05) r.landT = now; // 着地した瞬間
+  r.py = y;
+  const sinceLand = now - r.landT;
+  // 腕の角度を「前へ上げるほどプラス」にそろえる（相手は向きが逆なので符号が反対）
+  const aL = A[0].rotation.x * f, aR = A[1].rotation.x * f, aAvg = (aL + aR) / 2;
+  const platform = aAvg > 0.6 && aAvg < 1.6, armsBack = aAvg < -0.6, handsUp = aAvg > 2.0;
+  const diving = (g.userData.lean || 0) > 0.6;
+  // しゃがみ（0〜1）と前傾（ラジアン）
+  let crouch = 0, lean = 0;
+  if (!air && !diving) {
+    if (spd > 0.4) { crouch = 0.15; lean = 0.06 + 0.045 * Math.min(spd, 6); }   // 走るときは少し沈んで前へ倒れる
+    if (platform) { crouch = Math.max(crouch, 0.55); lean = Math.max(lean, 0.38); } // レシーブの構え：腰を落として前傾
+    if (armsBack) { crouch = Math.max(crouch, 0.8); lean = Math.max(lean, 0.5); }  // 助走の最後：腕を後ろへ振って深く沈む
+    if (handsUp && !g.userData.setter) crouch = Math.max(crouch, 0.3);            // ブロックの構え：ひざを軽く曲げて待つ
+    if (sinceLand < 0.4) { const k = 1 - sinceLand / 0.4; crouch = Math.max(crouch, 0.85 * k); lean = Math.max(lean, 0.3 * k); } // 着地でひざを曲げて衝撃を吸収
+  }
+  const kc = Math.min(1, dt * 14); r.crouch += (crouch - r.crouch) * kc; r.lean += (lean - r.lean) * Math.min(1, dt * 9);
+  // 脚：腰を下げたぶん、太ももを前・すねを後ろへ曲げて、足の裏を床に残す
+  const drop = 0.24 * r.crouch, bend = Math.acos(clamp((LEG_L - drop) / LEG_L, 0, 1));
+  r.hips.position.y = HIP_H - drop;
+  if (!air) r.phase += spd * dt * Math.PI / 0.9; // 1歩 約0.9m
+  const run = air || diving ? 0 : clamp(spd / 4, 0, 1);
+  const lat = spd > 0.3 ? Math.abs(r.svx) / spd : 0; // 1＝真横への移動（サイドステップ）
+  const fwdRun = run * (1 - lat * 0.8), sideRun = run * lat;
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, ph = r.phase + (i ? Math.PI : 0), L = r.legs[i];
+    let th, kn;
+    if (air) { const blockJump = handsUp && !g.userData.setter && aAvg > 2.6 && f < 0; th = blockJump ? 0.15 : 0.5; kn = blockJump ? -0.35 : -1.05; } // 空中：ひざを畳む
+    else if (diving) { th = -0.15; kn = -0.2; }
+    else {
+      th = bend + fwdRun * 0.6 * Math.sin(ph);
+      kn = -2 * bend - fwdRun * 1.0 * Math.max(0, Math.cos(ph)); // 前へ振り出す脚はひざを大きく曲げる
+    }
+    L.th.rotation.x = th * f; L.kn.rotation.x = kn * f;
+    L.th.rotation.z = s * (0.06 + 0.06 * r.crouch + sideRun * 0.28 * Math.max(0, Math.sin(ph))); // 構えは足を肩幅に、サイドステップは開いて閉じる
+  }
+  // 背骨：前傾。頭は前を見るよう少し起こす
+  r.spine.rotation.x = -r.lean * f;
+  r.head.rotation.x = r.lean * 0.6 * f;
+  // 肩：ゲームが決めた腕の角度から、背骨の傾きのぶんを差し引く（体が倒れても腕の向きは指示どおり）
+  const armSwing = !air && spd > 1.2 && Math.abs(aL - aR) < 0.2 && Math.abs(aAvg) < 0.5;
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, a = i ? aR : aL, ph = r.phase + (i ? 0 : Math.PI); // 腕は反対側の脚と同じ向きに振る
+    let ax = a + (armSwing ? 0.7 * run * Math.sin(ph) : 0);
+    const setPose = g.userData.setter && handsUp;
+    if (setPose) ax = a < 2.95 ? 2.0 : 2.7; // トス：ひじを曲げて額の上に手を構え、押し出すときに伸ばす
+    r.sh[i].rotation.x = ax * f - r.spine.rotation.x;
+    // 腕を体の前で組む（レシーブ）／ブロックは少し開く
+    r.sh[i].rotation.z = platform ? -s * 0.28 : handsUp ? s * 0.12 : s * 0.08;
+    // ひじ
+    let e = 0.2;
+    if (armSwing) e = 1.4;                       // 走るときは90度近く曲げて振る
+    if (platform || armsBack) e = 0.05;          // レシーブは伸ばして面を作る、助走の振りも伸ばす
+    if (handsUp) e = setPose ? (a < 2.95 ? 1.4 : 0.35) : 0.2; // ブロックは伸ばす、トスは額の上で曲げる
+    if (air && i === 1 && aR > 2.85 && aL < 2.8) e = 1.9;        // スパイク：打つ腕を後ろへ引く（弓を引く形）
+    r.el[i].rotation.x = e * f;
+  }
+}
+function animatePeople(dt) { for (const g of PEOPLE) animatePerson(g, dt); }
 
 // ================= ゲーム状態 =================
 const me = { pos: new V3(1.2, 0, 1.6), vel: new V3(), yaw: 0, pitch: 0, handPush: 0, jumpT: -99, y: 0 };
@@ -498,17 +604,20 @@ selRing.rotation.x = -Math.PI / 2; scene.add(selRing);
 const libero = makePerson(0x2bb673, 'リベロ', '#9dffcf');
 
 // 相手ブロッカー（z<0 側）
+const BLOCK_GAP = 0.72; // ブロッカー同士の間隔（肩幅）
 const B = [
   { home: -3.0, min: -4.3, max: 0.6, speed: 2.6, react: 0.32 },
   { home: 0.0, min: -4.2, max: 4.2, speed: 3.4, react: 0.2, middle: true },
   { home: 3.0, min: -0.6, max: 4.3, speed: 2.6, react: 0.32 },
 ];
 for (const b of B) { b.mesh = makePerson(0xd04040, b.middle ? '相手ミドル' : null, '#ffb0b0'); b.x = b.home; b.y = 0; b.jumpT = -99; b.reactAt = Infinity; }
-const diggers = [[-2.6, -6.6], [0, -7.6], [2.6, -6.6]].map(([x, z]) => { const m = makePerson(0xd04040); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
+// 相手は6人：前衛3人（B）＋後衛3人（左後ろ・真ん中後ろの2人＋右後ろの相手セッター）。
+// 相手のサーブのときは、真ん中後ろ（diggers[1]）がサーバーになる（サーブを打ったらコートへ入って戻る）
+const diggers = [[-2.5, -6.6], [0.2, -7.6]].map(([x, z]) => { const m = makePerson(0xd04040); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
 const server = makePerson(0xd04040); server.position.set(0, 0, -10);
 // 相手セッター：ふだんは後ろで待ち、相手がレシーブしたらネット前のトス位置へ走り込む
-const OPP_SET_HOME = new V3(-0.8, 0, -5.0);
-const oppSetter = makePerson(0xd04040, '相手セッター', '#ffb0b0'); oppSetter.position.copy(OPP_SET_HOME);
+const OPP_SET_HOME = new V3(2.4, 0, -6.4); // 相手セッターの守備位置（右後ろ）。相手の攻撃ではここからネット際へ走り込んでトスする
+const oppSetter = makePerson(0xd04040, '相手セッター', '#ffb0b0'); oppSetter.position.copy(OPP_SET_HOME); oppSetter.userData.setter = true;
 // トスに入るときだけ足元に赤い輪（後ろの守備位置からでも見つけやすく）
 const oppSetRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.52, 32), new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.8, depthWrite: false }));
 oppSetRing.rotation.x = -Math.PI / 2; oppSetRing.visible = false; scene.add(oppSetRing);
@@ -735,9 +844,10 @@ function resetRally() {
   for (const b of B) { b.x = b.home; b.y = 0; b.z = -0.45; b.jumpT = -99; b.reactAt = Infinity; }
   const lp = pick([[-2.4, 6.6], [0.2, 7.2], [2.6, 6.6]]);
   libero.position.set(lp[0], 0, lp[1]);
-  server.position.set(rand(-3, 3), 0, -10); server.visible = true;
+  server.position.set(rand(-3, 3), 0, -10); server.visible = game.serving === 'opp';
   oppSetter.position.copy(OPP_SET_HOME);
-  for (const d of diggers) d.position.copy(d.userData.home);
+  for (const d of diggers) { d.position.copy(d.userData.home); d.visible = true; }
+  if (game.serving === 'opp') diggers[1].visible = false; // サーバーが真ん中後ろの選手を兼ねる（コートに7人立たない）
   game.charging = false; game.charge = 0;
   const dx = libero.position.x - me.pos.x, dz = libero.position.z - me.pos.z;
   me.yaw = Math.atan2(-dx, -dz); me.pitch = 0.02;
@@ -895,6 +1005,8 @@ function doServe() {
   rally.phase = 'serve'; rally.holdPos = false;
   const P = ball.pos.y > 1 ? ball.pos.clone() : new V3(server.position.x, 2.9, -9.7);
   SND.spike(P.clone());
+  // サーバーはサーブを打ったらコートへ入り、真ん中後ろの選手に戻る
+  later(0.45, () => { if (!server.visible) return; const d = diggers[1]; d.position.set(server.position.x, 0, Math.max(server.position.z, -9.2)); d.visible = true; server.visible = false; });
   flashToss('リリース！', '#9dffcf'); // サーブが打たれた瞬間から動ける（レシーブ側はそれまでローテーションの順番を守る）
   const r = Math.random(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
   rally.receiver = k; const q = posOf(k), R = new V3(q.x, 0.9, q.z - 0.2);
@@ -1998,6 +2110,7 @@ function update(dt) {
   if (rally.aiServer) { const hp = H[rally.aiServer].pos; ball.pos.set(hp.x - 0.3, 1.3, hp.z - 0.4); } // 味方サーバーが持つ
   if (holding) { const hf = facing(); ball.pos.set(me.pos.x + hf.x * 0.75 - hf.z * 0.3, 1.2 + (game.charging ? 0.2 : 0), me.pos.z + hf.z * 0.75 + hf.x * 0.3); } // 右手前に持つ
   if (rally.serveRecv) moveTo(rally.serveRecv.m.position, rally.serveRecv.to, 5.0 * dt);
+  for (const d of diggers) if (!(rally.serveRecv && rally.serveRecv.m === d)) moveTo(d.position, d.userData.home, 3.5 * dt); // 拾ったあと・サーブのあとは守備位置へ戻る
   $('power').classList.toggle('hidden', rally.phase !== 'myserve');
   if (rally.phase === 'myserve') {
     // 8秒ルール：笛から8秒以内に打つ（FIVB 12.4.4）。フットフォルト：打つ瞬間にエンドラインを踏まない（12.4.3）
@@ -2127,13 +2240,21 @@ function update(dt) {
     const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? 0.75 * (1 - u * u) : 0;
     const arms = b.mesh.userData.arms;
     arms[0].rotation.x = arms[1].rotation.x = b.y > 0 ? -3.0 : approaching ? 0.9 : swinging ? -0.9 : -2.3; // 助走は腕を後ろへ、スイングは腕を振る
-    b.mesh.position.set(b.x, b.y, b.z);
   }
+  // 2枚・3枚ブロックで体が重ならないよう、ネット際で隣どうしが肩幅より近づいたら左右に押し分ける（並んで跳ぶ）
+  for (let it = 0; it < 2; it++) for (let i = 0; i < B.length - 1; i++) {
+    const a = B[i], c = B[i + 1];
+    if (Math.abs(a.z + 0.45) > 0.5 || Math.abs(c.z + 0.45) > 0.5) continue; // 助走で下がっている相手アタッカーは除く
+    const gap = c.x - a.x;
+    if (gap < BLOCK_GAP) { const push = (BLOCK_GAP - gap) / 2; a.x = clamp(a.x - push, -4.4, 4.4); c.x = clamp(c.x + push, -4.4, 4.4); }
+  }
+  for (const b of B) b.mesh.position.set(b.x, b.y, b.z);
 
 
   updateOppSetter(dt);
   updateServer();
   viewAssist(dt);
+  animatePeople(dt); // 全員の関節（脚の運び・しゃがみ・前傾・ひじ）
   // 後衛でネット際にいる間は、ずっと警告を出す（ほかの表示に上書きされないよう専用の場所に）
   $('warn').style.opacity = rally.phase === 'defense' && !setterFront() && me.pos.z < 1.6 ? 1 : 0;
 
