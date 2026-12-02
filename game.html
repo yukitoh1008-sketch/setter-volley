@@ -2224,6 +2224,7 @@ function replayTick(rawDt) {
   const fr = r.fr; while (r.k < fr.length - 2 && fr[r.k + 1][0] <= r.t) r.k++;
   const a = fr[r.k], b = fr[r.k + 1], u = clamp((r.t - a[0]) / Math.max(1e-4, b[0] - a[0]), 0, 1);
   applySnap(a, b, u);
+  meBody.visible = true; // 自分（セッター）は、記録では「見えない」になっているので、リプレイ中は必ず映す
   $('rpSpd').textContent = slow ? 'スロー ×0.4' : '';
   // 中継カメラ：こちらのエンドラインの後ろ、高め。決め手（スロー）はズームして、その瞬間の場所を見る
   const F = r.info.focus, bx = ballMesh.position.x, by = ballMesh.position.y, bz = ballMesh.position.z;
