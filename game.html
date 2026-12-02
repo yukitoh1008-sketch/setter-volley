@@ -380,44 +380,108 @@ const HIP_H = 0.98, LEG_L = 0.90, SKIN = 0xe9c29b, PEOPLE = [];
 const geoCache = {}, matCache = {};
 const gget = (key, make) => geoCache[key] || (geoCache[key] = make());
 const mget = c => matCache[c] || (matCache[c] = std(c));
-// 関節から下へ垂れる手足（カプセル形）
+// 関節から下へ垂れる手足（カプセル形）※リプレイ用の目印などで使う
 function limb(r, len, color, shadow = true) {
   const m = new THREE.Mesh(gget(`c${r}_${len}`, () => new THREE.CapsuleGeometry(r, len - 2 * r, 3, 8)), mget(color));
   m.position.y = -len / 2; m.castShadow = shadow; return m;
 }
-function makePerson(shirt, label, labelColor, faceOpt = null) {
+// 関節から下へ垂れる、太さの変わる手足。prof＝[半径, 関節からの深さ] の並び（上から下へ）
+function shaped(key, prof, color, shadow = false, segs = 9) {
+  const geo = gget(key, () => new THREE.LatheGeometry(prof.map(([r, d]) => new THREE.Vector2(r, -d)).reverse(), segs));
+  const m = new THREE.Mesh(geo, mget(color)); m.castShadow = shadow; return m;
+}
+// 一人ひとりの違い：肌・髪の色・髪型（並び順で決まるので、開くたびに同じ顔ぶれ）
+const SKINS = [0xeac39d, 0xd9a77e, 0xc48a5e, 0xf1d3b3, 0xb87a4f];
+const HAIRS = [0x16110e, 0x2a1f1a, 0x3d2a1c, 0x0f0d0c, 0x5b3a22];
+let lookSeq = 0;
+// ユニフォームの柄（背番号・脇のライン）。胴は u=0.25 が -z 側、u=0.75 が +z 側になるように巻く
+function jerseyMat(shirt, trim, num, face) {
+  const key = `j${shirt}_${trim}_${num}_${face}`;
+  if (matCache[key]) return matCache[key];
+  const W = 512, Hh = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+  const x = cv.getContext('2d'), col = '#' + shirt.toString(16).padStart(6, '0'), tc = '#' + trim.toString(16).padStart(6, '0');
+  x.fillStyle = col; x.fillRect(0, 0, W, Hh);
+  // 脇のライン（体の左右＝u 0 と 0.5 のあたり）と、襟・すその縁取り
+  x.fillStyle = tc;
+  for (const u of [0, 0.5, 1]) x.fillRect(u * W - 14, 0, 28, Hh);
+  x.fillRect(0, 0, W, 10); x.fillRect(0, Hh - 8, W, 8);
+  const backU = face > 0 ? 0.75 : 0.25, frontU = face > 0 ? 0.25 : 0.75;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = tc;
+  x.font = 'bold 96px "Arial Black", Arial, sans-serif'; x.fillText(String(num), backU * W, Hh * 0.44); // 背中：大きく
+  x.font = 'bold 50px "Arial Black", Arial, sans-serif'; x.fillText(String(num), frontU * W, Hh * 0.33); // 胸：小さく
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return (matCache[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+}
+// 顔（目・まゆ・口）を描いた頭の柄。球は u=0.75 が -z 側、u=0.25 が +z 側
+function faceMat(skin, face, hair) {
+  const key = `f${skin}_${face}_${hair}`;
+  if (matCache[key]) return matCache[key];
+  const W = 256, Hh = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+  const x = cv.getContext('2d'), sc = '#' + skin.toString(16).padStart(6, '0'), hc = '#' + hair.toString(16).padStart(6, '0');
+  x.fillStyle = sc; x.fillRect(0, 0, W, Hh);
+  const cu = (face > 0 ? 0.75 : 0.25) * W, ey = Hh * 0.47;
+  x.fillStyle = '#1b1411';
+  for (const s of [-1, 1]) {
+    x.beginPath(); x.ellipse(cu + s * 13, ey, 3.2, 4.2, 0, 0, Math.PI * 2); x.fill(); // 目
+    x.fillStyle = hc; x.fillRect(cu + s * 13 - 7, ey - 12, 14, 3.2); x.fillStyle = '#1b1411'; // まゆ
+  }
+  x.fillStyle = 'rgba(0,0,0,0.13)'; x.fillRect(cu - 2.5, ey + 3, 5, 12); // 鼻の影
+  x.strokeStyle = '#7a3e34'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(cu - 8, ey + 23); x.quadraticCurveTo(cu, ey + 26, cu + 8, ey + 23); x.stroke(); // 口
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return (matCache[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 }));
+}
+// opts.num＝背番号、opts.look＝見た目の番号（同じ人を別の人形で表すとき〔サーバー〕にそろえる）、opts.shorts／trim＝色
+function makePerson(shirt, label, labelColor, faceOpt = null, opts = {}) {
   const g = new THREE.Group();
   const face = faceOpt ?? (shirt === 0xd04040 ? -1 : 1); // 向き：味方は相手コート（-z）、相手はこちら（+z）を向く
+  const look = opts.look ?? lookSeq++;
+  const skin = SKINS[(look * 7 + 3) % SKINS.length], hairC = HAIRS[(look * 5 + 1) % HAIRS.length], style = (look * 3 + 1) % 4;
+  const trim = opts.trim ?? (face < 0 ? 0xffffff : 0xf2f2f2), shortsC = opts.shorts ?? (face < 0 ? 0x1a1a1f : 0x162038);
+  const num = opts.num ?? (1 + (look * 7) % 18);
   const body = new THREE.Group(); g.add(body); // フライングのときは、この土台ごと前へ倒して滑らせる
   const hips = new THREE.Group(); hips.position.y = HIP_H; body.add(hips);
-  const shorts = new THREE.Mesh(gget('shorts', () => new THREE.CylinderGeometry(0.2, 0.22, 0.26, 10)), mget(0x1f2430));
-  shorts.scale.z = 0.7; shorts.position.y = 0.0; shorts.castShadow = true; hips.add(shorts);
+  // 短パン（腰まわり）
+  const shorts = shaped('shorts', [[0.19, -0.1], [0.2, 0.0], [0.215, 0.1], [0.22, 0.16]], shortsC, true, 12);
+  shorts.scale.z = 0.72; hips.add(shorts);
   const legs = [];
   for (const s of [-1, 1]) {
     const th = new THREE.Group(); th.position.set(0.11 * s, -0.04, 0); hips.add(th);
-    th.add(limb(0.085, 0.46, SKIN));
+    const leg = shaped('shortLeg', [[0.1, 0], [0.098, 0.17]], shortsC); th.add(leg); // 短パンの裾
+    th.add(shaped('thigh', [[0.088, 0.02], [0.09, 0.12], [0.08, 0.3], [0.064, 0.44], [0.06, 0.47]], skin, true)); // 太もも（付け根が太い）
     const kn = new THREE.Group(); kn.position.y = -0.46; th.add(kn);
-    const pad = new THREE.Mesh(gget('pad', () => new THREE.CylinderGeometry(0.08, 0.08, 0.11, 10)), mget(0x22262e)); kn.add(pad); // ひざのサポーター
-    kn.add(limb(0.065, 0.44, SKIN));
-    const shoe = new THREE.Mesh(gget('shoe', () => new THREE.BoxGeometry(0.11, 0.08, 0.27)), mget(0xf2f2f2));
-    shoe.position.set(0, -0.44, -0.05 * face); shoe.castShadow = true; kn.add(shoe);
+    const pad = new THREE.Mesh(gget('pad', () => new THREE.CylinderGeometry(0.074, 0.074, 0.12, 10)), mget(0x26292f)); kn.add(pad); // ひざのサポーター
+    kn.add(shaped('shin', [[0.058, 0.02], [0.066, 0.12], [0.056, 0.24], [0.044, 0.33]], skin, true)); // すね（ふくらはぎのふくらみ）
+    kn.add(shaped('sock', [[0.046, 0.31], [0.042, 0.43]], 0xf4f4f4)); // ソックス
+    const shoe = new THREE.Mesh(gget('shoe', () => new THREE.BoxGeometry(0.1, 0.065, 0.25)), mget(0xf0f0f0));
+    shoe.position.set(0, -0.44, -0.045 * face); shoe.castShadow = true; kn.add(shoe);
+    const sole = new THREE.Mesh(gget('sole', () => new THREE.BoxGeometry(0.108, 0.024, 0.265)), mget(face < 0 ? 0xc02020 : 0x1d4fb0));
+    sole.position.set(0, -0.468, -0.045 * face); kn.add(sole);
     legs.push({ th, kn });
   }
   const spine = new THREE.Group(); hips.add(spine);
-  const torso = new THREE.Mesh(gget('torso', () => new THREE.CylinderGeometry(0.23, 0.18, 0.58, 12)), mget(shirt));
-  torso.scale.z = 0.6; torso.position.y = 0.3; torso.castShadow = true; spine.add(torso);
+  // 胴：腰が細く、胸と肩が広い。背番号と脇のラインを描いたユニフォームを巻く
+  const torsoGeo = gget('torso2', () => new THREE.LatheGeometry([[0.18, 0], [0.165, 0.1], [0.158, 0.18], [0.178, 0.3], [0.212, 0.42], [0.222, 0.5], [0.2, 0.56], [0.13, 0.6], [0.075, 0.62]].map(([r, y]) => new THREE.Vector2(r, y)), 16, Math.PI / 2));
+  const torso = new THREE.Mesh(torsoGeo, jerseyMat(shirt, trim, num, face));
+  torso.scale.z = 0.62; torso.position.y = -0.02; torso.castShadow = true; spine.add(torso);
+  const neck = new THREE.Mesh(gget('neck', () => new THREE.CylinderGeometry(0.05, 0.058, 0.12, 10)), mget(skin)); neck.position.y = 0.64; spine.add(neck);
   const head = new THREE.Group(); head.position.y = 0.66; spine.add(head);
-  const skull = new THREE.Mesh(gget('head', () => new THREE.SphereGeometry(0.115, 14, 10)), mget(SKIN)); skull.position.y = 0.1; skull.scale.y = 1.08; skull.castShadow = true; head.add(skull);
-  const hair = new THREE.Mesh(gget('hair', () => new THREE.SphereGeometry(0.123, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), mget(0x2a1f1a));
-  hair.position.set(0, 0.11, 0.012 * face); head.add(hair);
+  const skull = new THREE.Mesh(gget('head2', () => new THREE.SphereGeometry(0.112, 18, 14)), faceMat(skin, face, hairC));
+  skull.position.y = 0.11; skull.scale.set(0.9, 1.1, 1.0); skull.castShadow = true; head.add(skull);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(gget('ear', () => new THREE.SphereGeometry(0.026, 8, 6)), mget(skin)); ear.position.set(0.1 * s, 0.1, 0.005 * face); ear.scale.set(0.5, 1, 0.8); head.add(ear); }
+  // 髪型：0 短髪、1 坊主に近い短髪、2 上を立てた髪、3 少し長め
+  const hairPhi = [0.5, 0.44, 0.48, 0.6][style];
+  const hair = new THREE.Mesh(gget('hair' + style, () => new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * hairPhi)), mget(hairC));
+  hair.position.set(0, 0.115 + (style === 1 ? -0.004 : 0), 0.014 * face); hair.scale.set(0.93, 1.1, 1.04); head.add(hair);
+  if (style === 2) { const top = new THREE.Mesh(gget('hairTop', () => new THREE.SphereGeometry(0.075, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5)), mget(hairC)); top.position.set(0, 0.2, 0.01 * face); top.scale.set(1, 0.8, 1.1); head.add(top); }
+  if (style === 3) { const back = new THREE.Mesh(gget('hairBack', () => new THREE.SphereGeometry(0.1, 10, 8)), mget(hairC)); back.position.set(0, 0.07, 0.045 * face); back.scale.set(1.05, 0.9, 0.7); head.add(back); }
   const sh = [], el = [];
   for (const s of [-1, 1]) {
-    const p = new THREE.Group(); p.position.set(0.25 * s, 0.54, 0); spine.add(p);
-    const sleeve = new THREE.Mesh(gget('sleeve', () => new THREE.CylinderGeometry(0.075, 0.068, 0.15, 8)), mget(shirt)); sleeve.position.y = -0.06; p.add(sleeve);
-    p.add(limb(0.052, 0.31, SKIN));
+    const p = new THREE.Group(); p.position.set(0.25 * s, 0.53, 0); spine.add(p);
+    const delt = new THREE.Mesh(gget('delt', () => new THREE.SphereGeometry(0.075, 10, 8)), mget(shirt)); delt.position.y = -0.01; delt.scale.set(1, 1.15, 0.95); p.add(delt); // 肩（袖）
+    p.add(shaped('upperArm', [[0.06, 0.04], [0.058, 0.1], [0.05, 0.24], [0.044, 0.32]], skin, true)); // 二の腕
     const e = new THREE.Group(); e.position.y = -0.31; p.add(e);
-    e.add(limb(0.046, 0.29, SKIN, false));
-    const hand = new THREE.Mesh(gget('hand', () => new THREE.SphereGeometry(0.052, 8, 6)), mget(SKIN)); hand.position.y = -0.31; e.add(hand);
+    e.add(shaped('foreArm', [[0.044, 0], [0.047, 0.07], [0.038, 0.2], [0.033, 0.27]], skin)); // 前腕
+    const hand = new THREE.Mesh(gget('palm', () => new THREE.SphereGeometry(0.05, 8, 6)), mget(skin)); hand.position.y = -0.31; hand.scale.set(0.72, 1.15, 0.42); e.add(hand); // 手のひら
     sh.push(p); el.push(e);
   }
   if (label) { const sp = makeLabel(label, labelColor); sp.position.y = 2.35; g.add(sp); g.userData.label = sp; }
@@ -694,13 +758,13 @@ function applyRotation() {
 }
 for (const k of ORDER) {
   const h = H[k];
-  h.mesh = makePerson(0x2f6fd6, `${h.key} ${h.name}`);
+  h.mesh = makePerson(0x2f6fd6, `${h.key} ${h.name}`, undefined, null, { num: { left: 4, quick: 2, right: 11, pipe: 7 }[k] });
   h.pos = h.home.clone(); h.y = 0; h.plan = null;
 }
 const selRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 36), new THREE.MeshBasicMaterial({ color: 0xf5c542, transparent: true, opacity: 0.85 }));
 selRing.rotation.x = -Math.PI / 2; scene.add(selRing);
 
-const libero = makePerson(0x2bb673, 'リベロ', '#9dffcf');
+const libero = makePerson(0x2bb673, 'リベロ', '#9dffcf', null, { num: 5, trim: 0x123a2a });
 
 // 相手ブロッカー（z<0 側）
 const BLOCK_GAP = 0.72; // ブロッカー同士の間隔（肩幅）
@@ -709,16 +773,18 @@ const B = [
   { home: 0.0, min: -4.2, max: 4.2, speed: 3.4, react: 0.2, middle: true },
   { home: 3.0, min: -0.6, max: 4.3, speed: 2.6, react: 0.32 },
 ];
-for (const b of B) { b.mesh = makePerson(0xd04040, b.middle ? '相手ミドル' : null, '#ffb0b0'); b.x = b.home; b.y = 0; b.jumpT = -99; b.reactAt = Infinity; }
+B.forEach((b, i) => { b.mesh = makePerson(0xd04040, b.middle ? '相手ミドル' : null, '#ffb0b0', null, { num: [9, 14, 8][i] }); });
+for (const b of B) { b.x = b.home; b.y = 0; b.jumpT = -99; b.reactAt = Infinity; }
 // 相手は6人：前衛3人（B：x<0 が相手から見て右＝オポジット、真ん中＝ミドル、x>0 が相手から見て左＝アウトサイド）
 // ＋後衛3人（diggers[0]＝後衛のアウトサイド〔相手から見て左後ろ〕、diggers[1]＝リベロ〔真ん中後ろ・黄色〕、相手セッター〔相手から見て右後ろ〕）。
 // ※相手はこちらを向いているので、相手の「右」はこちらから見て左（x<0）。
 // 相手のサーブのときは、後衛のアウトサイド（diggers[0]）がサーバーになる（リベロはサーブを打てない）
-const diggers = [[2.7, -6.6, 0xd04040], [0, -7.8, 0xe8c33a]].map(([x, z, c]) => { const m = makePerson(c, null, null, -1); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
-const server = makePerson(0xd04040); server.position.set(0, 0, -10);
+// 後衛のアウトサイド（6番）はサーバーも兼ねるので、サーバーの人形と見た目（look）をそろえる
+const diggers = [[2.7, -6.6, 0xd04040, { num: 6, look: 100 }], [0, -7.8, 0xe8c33a, { num: 3, look: 101, trim: 0x8a1a1a }]].map(([x, z, c, o]) => { const m = makePerson(c, null, null, -1, o); m.position.set(x, 0, z); m.userData.home = m.position.clone(); return m; });
+const server = makePerson(0xd04040, null, null, -1, { num: 6, look: 100 }); server.position.set(0, 0, -10);
 // 相手セッター：ふだんは後ろで待ち、相手がレシーブしたらネット前のトス位置へ走り込む
 const OPP_SET_HOME = new V3(-2.7, 0, -6.6); // 相手セッターの守備位置（相手から見て右後ろ）。相手の攻撃ではここからネット際へ走り込んでトスする
-const oppSetter = makePerson(0xd04040, '相手セッター', '#ffb0b0'); oppSetter.position.copy(OPP_SET_HOME); oppSetter.userData.setter = true;
+const oppSetter = makePerson(0xd04040, '相手セッター', '#ffb0b0', null, { num: 13 }); oppSetter.position.copy(OPP_SET_HOME); oppSetter.userData.setter = true;
 // トスに入るときだけ足元に赤い輪（後ろの守備位置からでも見つけやすく）
 const oppSetRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.52, 32), new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.8, depthWrite: false }));
 oppSetRing.rotation.x = -Math.PI / 2; oppSetRing.visible = false; scene.add(oppSetRing);
@@ -2106,13 +2172,15 @@ function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $(
 // 動画を撮るのではなく、全員の位置・関節の角度とボールの位置を毎秒30回記録しておき、
 // いいプレーで得点したら、その記録で人形を動かして、中継カメラから描き直す（決め手はズームしてスロー）
 // --- 自分（セッター）の体：ふだんは見えない（一人称なので）。リプレイのときだけ映す
-const meBody = makePerson(0x2f6fd6, null, null, 1);
+const meBody = makePerson(0x2f6fd6, null, null, 1, { num: 1 });
 meBody.visible = false; meBody.userData.alwaysAnim = true; meBody.userData.setter = true;
 { // 目印：黄色の腕章と、胸の黄色いマーク
   const r = meBody.userData.rig;
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.07, 10), mget(0xffd84a)); band.position.y = -0.13; r.sh[1].add(band);
-  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.02), mget(0xffd84a)); badge.position.set(0, 0.36, -0.14); r.spine.add(badge);
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.02), mget(0xffd84a)); badge.position.set(0, 0.28, -0.142); r.spine.add(badge); // 胸の番号の下の線（キャプテンマークのような目印）
 }
+// スマホは影の計算を軽くする：影を落とすのは胴と短パンだけ（手足・頭の影は省く）
+if (IS_TOUCH) for (const g of PEOPLE) { const r = g.userData.rig; g.traverse(o => { if (o.isMesh) o.castShadow = false; }); r.spine.children[0].castShadow = true; r.hips.children[0].castShadow = true; }
 // 自分の体を、ゲームの状態（位置・向き・構え）に合わせる
 function updateMeBody() {
   meBody.position.set(me.pos.x, me.y, me.pos.z);
