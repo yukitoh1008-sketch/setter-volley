@@ -188,7 +188,7 @@
     <table class="pc-only">
       <tr><td>マウス</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている</td></tr>
       <tr><td>W A S D</td><td>移動。床の黄色い円に入ればOK（中に入ると自動で真下へ寄る）</td></tr>
-      <tr><td>1〜5 ／ ホイール</td><td>トス先を選ぶ（1 レフト・2 クイック・3 ライト・4 パイプ・5 ツー＝前衛のとき自分で落とす）</td></tr>
+      <tr><td>1〜5 ／ ホイール</td><td>トス先を選ぶ（1 レフト・2 クイック・3 ライト・4 パイプ・5 ツー＝自分で落とす。後衛のときは跳ばずに）</td></tr>
       <tr><td>Q ／ E</td><td>トスの種類を切り替え（右上のパネルに表示。マウスが自由なとき（一時停止中など）はパネルをマウスでフリックしても選べる。レフト・ライト：オープン／平行／セミ（時間差）、パイプ：オープン／平行／バックレフト、クイック：A／B／C／D／ブロード／一人時間差）。Z でサイン（作戦）を切り替え。味方は選んだ種類に合わせて助走する</td></tr>
       <tr><td>スペース ／ 左クリック</td><td>トス（ボールが頭の上に来た瞬間に押す）。自分のサーブのときは長押し→離すと打つ</td></tr>
       <tr><td>Shift ／ 右クリック</td><td>ジャンプ。空中の頂点でトスすると「ジャンプトス」（トスが速くなり、ブロックが遅れる）。前衛のときは相手の攻撃でブロック</td></tr>
@@ -212,7 +212,8 @@
       <li>ローテーションあり。相手サーブで得点するたびに S1→S6→S5→S4→S3→S2 と回る。S1 ならあなたがサーブ、それ以外は味方がサーブ</li>
       <li>S2〜S4（前衛）では、相手の攻撃のときネット際で相手アタッカーの正面に立ち、打つ瞬間に跳ぶとブロック。ライトは後ろからのバックアタックになる</li>
       <li>ラリー開始時の視線は相手ミドル。ミドルの位置を確かめてから、パスの方へ向き直ろう</li>
-      <li>ツーは向いている方向に落ちる。ジャンプして、相手ミドルがいない側へ。続けると読まれる</li>
+      <li>ツーは向いている方向に落ちる。前衛ならジャンプして、相手ミドルがいない側へ。続けると読まれる</li>
+      <li>後衛でもツーはできる。ただし<b>跳ばずに</b>頭の上で落とす。後衛で跳んで、ボール全体がネットより高い位置から返すと反則（後衛のアタック、FIVB 13.3.3）</li>
       <li>サイン（作戦）：サーブの前に「時間差」「ブロード」などを選ぶと、4人の種類がまとめて決まる。★の付いた本命へ上げると、全員のリズムがそろって精度とタイミングに少し余裕が出る。パスが上がってから変えた本は効かない</li>
       <li>一人時間差：ミドルがAクイックのタイミングで跳ぶふりをして、一拍おいて本当に跳ぶ。相手ミドルがフェイクに跳べばノーブロック。読まれるとミドルに止められやすく、続けて使うほど読まれる</li>
       <li>ブロード（移動攻撃）：クイックの選手がセッターの後ろを横切ってライト側で片足で踏み切り、横に流れながら打つ。相手ミドルが横へ引っ張られるので、レフトのセミ（時間差）が通りやすくなる</li>
@@ -673,7 +674,6 @@ function applyRotation() {
   const f = setterFront();
   H.right.name = f ? 'ライト(バック)' : 'ライト';
   H.right.home.set(f ? 3.9 : 4.0, 0, f ? 7.0 : 4.4);
-  if (!f && game.sel === 'two') game.sel = 'left';
   updateSel();
 }
 for (const k of ORDER) {
@@ -1170,8 +1170,10 @@ function trySet() {
     else { q -= 0.25; jumpNote = 'ジャンプの頂点で触ろう'; }
   }
   if (game.sel === 'two') {
-    if (!setterFront()) { rally.cooldown = now + 0.35; SND.whiff(); flashToss('ツーは前衛（S2〜S4）のときだけ', '#ffe9a8'); return; }
     if (me.pos.z > 1.8) { rally.cooldown = now + 0.35; SND.whiff(); flashToss('ネットから遠くてツーができない', '#ffe9a8'); return; }
+    // 後衛のツー：ボールの全体がネットより高い位置で触ると反則（FIVB 13.3.3）。跳ばずに頭の上で触れば反則ではない
+    // 触る高さ＝手の高さ（立っていれば2.25m、跳べばそのぶん高い）。ボールの下側がネット（2.35m）より上なら反則
+    if (!setterFront() && CONTACT_H + me.y - BALL_R > NET_H) { backRowTwoFault(); return; }
     performTwo(clamp(q, 0, 1), jump); return;
   }
   const id = game.sel, h = H[id];
@@ -1238,6 +1240,13 @@ function tryUnderSet(dU, hDist) {
 // ================= ツーアタック =================
 // セッターが2本目をトスせずに相手コートへ落とす。相手は「トスが来る」と思っているので、
 // 相手ミドルが目の前にいなければ決まりやすい。ただし多用すると読まれる。
+// 後衛のセッターが、ネットより高い位置からツーで返した（反則）
+function backRowTwoFault() {
+  rally.phase = 'dead'; SND.touch(); me.handPush = 1;
+  const P = ball.pos.clone(), f = facing();
+  toFloor(P, new V3(clamp(me.pos.x + f.x * 2, -4.2, 4.2), BALL_R, -rand(1.2, 2.4)), 0.55, () =>
+    pointTo('opp', '後衛のアタック（反則）', '後衛は、ボール全体がネットより高い位置で相手コートへ返せない。後衛のツーは跳ばずに頭の上で'));
+}
 function performTwo(q, jump) {
   rally.phase = 'dead'; SND.touch(); me.handPush = 1;
   const f = facing(), P = ball.pos.clone();
@@ -1911,8 +1920,8 @@ function updateScore() {
 function updateSel() {
   $('tpTtl').textContent = IS_TOUCH ? 'トス（指を置いてはじく）' : 'トス（1〜5・Q／E）';
   const cell = k => {
-    const two = k === 'two', ok = !two || setterFront();
-    const sub = two ? (ok ? '自分で落とす' : '前衛のみ') : k === 'quick' ? varDef(k).name : `${varDef(k).name}・${varDef(k).tempo}`;
+    const two = k === 'two', ok = true;
+    const sub = two ? (setterFront() ? '自分で落とす' : '跳ばずに落とす') : k === 'quick' ? varDef(k).name : `${varDef(k).name}・${varDef(k).tempo}`;
     const main = !two && signMain(k) ? ' ★' : ''; // サインの本命
     const name = two ? 'ツー' : H[k].name;
     return `<div class="tp ${game.sel === k ? 'on' : ''} ${ok ? '' : 'off'}" data-k="${k}"><b>${IS_TOUCH ? '' : (two ? '5' : H[k].key) + ' '}${name}${main}</b><span>${sub}</span></div>`;
@@ -2079,7 +2088,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); if (rally.phase === 'myserve') startCharge(); else trySet(); }
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
   if (n >= 0) { game.sel = ORDER[n]; updateSel(); SND.tick(); }
-  if (e.code === 'Digit5' && setterFront()) { game.sel = 'two'; updateSel(); SND.tick(); }
+  if (e.code === 'Digit5') { game.sel = 'two'; updateSel(); SND.tick(); }
   if (e.code === 'KeyG') { game.guide = !game.guide; updateInfo(); }
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && game.state === 'play' && game.sel !== 'two') setVar(game.sel, e.code === 'KeyE' ? 1 : -1);
   if (e.code === 'KeyZ' && game.state === 'play') { const i = SIGNS.findIndex(x => x.id === game.sign); setSign(SIGNS[(i + 1) % SIGNS.length].id); }
@@ -2095,7 +2104,7 @@ addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') d
 addEventListener('mouseup', e => { if (e.button === 0) doMyServe(); });
 addEventListener('wheel', e => {
   if (game.state !== 'play') return;
-  const opts = setterFront() ? [...ORDER, 'two'] : ORDER, i = Math.max(0, opts.indexOf(game.sel));
+  const opts = [...ORDER, 'two'], i = Math.max(0, opts.indexOf(game.sel));
   game.sel = opts[(i + (e.deltaY > 0 ? 1 : opts.length - 1)) % opts.length]; updateSel(); SND.tick();
 }, { passive: true });
 addEventListener('mousemove', e => {
@@ -2159,7 +2168,7 @@ function flickOptions(k) {
 const FLICK_OFS = { center: [0, 0], up: [0, -62], down: [0, 62], left: [-90, 0], right: [90, 0], downRight: [90, 62] };
 let flick = null;
 function flickLabel(k, id) {
-  if (id === 'two') return 'ツー<small>自分で落とす</small>';
+  if (id === 'two') return `ツー<small>${setterFront() ? '自分で落とす' : '跳ばずに落とす'}</small>`;
   const vd = VARS[k][id]; return `${vd.name}<small>${vd.tempo}</small>`;
 }
 function showFlickGuide() {
@@ -2170,7 +2179,7 @@ function showFlickGuide() {
   g.classList.remove('hidden'); g.style.left = '0'; g.style.top = '0';
 }
 function applyFlick(k, id) {
-  if (k === 'two') { if (setterFront()) { game.sel = 'two'; updateSel(); SND.tick(); } else flashToss('ツーは前衛（S2〜S4）のときだけ', '#ffe9a8'); return; }
+  if (k === 'two') { game.sel = 'two'; updateSel(); SND.tick(); if (!setterFront()) flashToss('後衛のツーは跳ばずに（跳ぶと反則）', '#ffe9a8'); return; }
   game.sel = k;
   if (varDef(k).id !== id) setVarTo(k, id); else { updateSel(); SND.tick(); }
 }
