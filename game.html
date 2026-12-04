@@ -2440,6 +2440,39 @@ function liberoSecondSet() {
     });
   }
 }
+// セッターが上げられない球は、味方が代わりに上げる（経験者、2026-12-05「セッターがあげれそうにない球は近くの味方があげるようにして」）
+// 経験者の答え：レシーブが遠くへそれたときも、プレイヤーが間に合わなかったときも。リベロが優先（間に合わないときだけ近くの味方）。レフト・ライト・バックへオープン
+// ボールがセッターの触れる最後の高さ（アンダー UNDER_H）より下の RESCUE_H まで落ちてもセッターが触っていなければ、味方がアンダーで拾って上げる
+const RESCUE_H = 0.75, MATE_RUN = 6.0, ME_RUN = 5.5; // 味方が走る速さ・プレイヤーが落下点へ走れる速さの目安（m/秒）
+const rescueNow = () => rally.rescue && rally.phase === 'pass' && rally.rescue.seg === rally.passSeg && rally.rescue.k ? rally.rescue : null;
+function rescueCheck() {
+  if (game.tut || rally.phase !== 'pass' || !rally.passSeg || ball.seg !== rally.passSeg) return;
+  if (rally.rescue && rally.rescue.seg === rally.passSeg) { const r = rally.rescue; if (r.k && now >= r.tR - 0.01) doRescue(r); return; }
+  const s = rally.passSeg, disc = s.v0.y * s.v0.y - 2 * G * (RESCUE_H - s.p0.y); if (disc < 0) return;
+  const tR = s.t0 + (s.v0.y + Math.sqrt(disc)) / G, R = posAt(s, tR - s.t0), T = rally.passTarget;
+  const tS = rally.tSetEst ?? tR, hd = Math.hypot(me.pos.x - T.x, me.pos.z - T.z);
+  const late = now > tS - 0.25 && hd > ASSIST_R;                     // 触れる時刻が近いのに、まだ落下点に入れていない
+  const far = hd > ASSIST_R + ME_RUN * Math.max(0, tS - now);       // 全力で走っても間に合わない（大きくそれたレシーブ）
+  if (!late && !far) return;
+  const left = Math.max(0, tR - now), can = g => g && g.visible && Math.hypot(g.position.x - R.x, g.position.z - R.z) <= MATE_RUN * left + 1.0;
+  let k = can(libero) ? 'libero' : null;                              // リベロが間に合うならリベロ
+  if (!k) {
+    let bd = 1e9;
+    for (const c of ORDER) { const g = H[c].mesh, d = Math.hypot(g.position.x - R.x, g.position.z - R.z); if (d < bd) { bd = d; k = c; } }
+    if (bd > MATE_RUN * left + 2.5) k = null;                         // 誰も届かない（コートの外へ大きく飛んだ）→ 今までどおり落ちる
+  }
+  rally.rescue = { seg: rally.passSeg, k, R, tR };
+  if (k) flashToss(`${k === 'libero' ? 'リベロ' : H[k].name}がカバーに走る！`, '#9dffcf');
+}
+function doRescue(r) {
+  const g = meshOf(r.k), name = r.k === 'libero' ? 'リベロ' : H[r.k].name;
+  const d = Math.hypot(g.position.x - r.R.x, g.position.z - r.R.z);
+  if (d > 0.9) startDive(g, r.R, now);                                // 届ききらないときは飛び込んで拾う
+  rally.rescue = null; rally.track = false;
+  game.stats.mateSets = (game.stats.mateSets || 0) + 1;
+  const id = pick(['left', 'right', 'pipe'].filter(c => c !== r.k)); // レフト・ライト・バックへオープン（上げた本人には上げない）
+  performSet(id, d > 0.9 ? rand(0.4, 0.7) : rand(0.55, 0.85), false, '', false, name, true);
+}
 // リベロが3mラインの後ろから、ライト側（セッターの定位置）のネット際へ高いトスを上げる。自分は助走して跳び、打つボタンで打つ
 function meSpikeSet() {
   rally.phase = 'meSpike'; rally.track = true; SND.touch();
@@ -3511,6 +3544,7 @@ function update(dt) {
   }
 
   // 味方アタッカー
+  rescueCheck(); const resc = rescueNow();
   for (const k of ORDER) {
     const h = H[k], arms = h.mesh.userData.arms;
     const airborne = h.plan && now < h.plan.tp + 0.33; // スパイクの空中にいる間はフォローに入れない
@@ -3518,7 +3552,10 @@ function update(dt) {
     const prepTarget = () => rally.aiServer === k ? h.pos : (game.serving === 'us' && serveNetWait() && frontMates().includes(k)) ? new V3(NET_WAIT[k], 0, 0.6) : (rally.recvSpots && rally.recvSpots[k] && (rally.phase === 'prep' || rally.phase === 'serve')) ? rally.recvSpots[k] : rally.phase === 'prep' ? h.home : h.prep();
     // B7：切り返しは後ろ向きに下がらず、振り返って走る（離れているほど速く）
     const walk = tgt => { const d = new V3(tgt.x - h.pos.x, 0, tgt.z - h.pos.z), L = d.length(); if (L > 0.02) h.pos.addScaledVector(d, Math.min(1, (L > 1.0 ? 5.0 : 3.0) * dt / L)); };
-    if (rally.cover && rally.cover.who.includes(k) && !airborne) {
+    if (resc && resc.k === k) { // セッターの代わりに上げに走る
+      moveTo(h.pos, resc.R, MATE_RUN * dt); h.y = 0; h.plan = null;
+      arms[0].rotation.x = arms[1].rotation.x = 0.9;
+    } else if (rally.cover && rally.cover.who.includes(k) && !airborne) {
       moveTo(h.pos, rally.cover.to, 6.0 * dt); h.y = 0; h.plan = null;
       arms[0].rotation.x = arms[1].rotation.x = 1.4; // 腕を前へ伸ばす
     } else if (rally.phase === 'defense' && rally.def) {
@@ -3580,12 +3617,13 @@ function update(dt) {
   const inDef = rally.phase === 'defense' && !!rally.def;
   const lArms = libero.userData.arms;
   const lCover = rally.cover && rally.cover.who.includes('libero');
-  if (rally.liberoSet) moveTo(libero.position, rally.liberoSet.to, 6.0 * dt);
+  if (resc && resc.k === 'libero') moveTo(libero.position, resc.R, MATE_RUN * dt); // セッターの代わりに上げに走る
+  else if (rally.liberoSet) moveTo(libero.position, rally.liberoSet.to, 6.0 * dt);
   else if (lCover) moveTo(libero.position, rally.cover.to, 6.0 * dt);
   else if (inDef) moveTo(libero.position, rally.def.libero.p, 4.8 * dt);
   else if (rally.coverage && rally.coverage.assign.libero && (rally.phase === 'set' || rally.phase === 'dead')) moveTo(libero.position, rally.coverage.assign.libero, 4.5 * dt);
   const lReady = (rally.receiver === 'libero' && rally.phase === 'serve') || (rally.coverage && rally.coverage.assign.libero && rally.phase === 'set');
-  lArms[0].rotation.x = lArms[1].rotation.x = lCover ? 1.4 : inDef || lReady ? 0.9 : 0;
+  lArms[0].rotation.x = lArms[1].rotation.x = lCover ? 1.4 : inDef || lReady || (resc && resc.k === 'libero') ? 0.9 : 0;
   diveLean(libero, libero.position, 'libero');
   const covShow = !inDef && !!rally.coverage && (rally.phase === 'set' || rally.phase === 'dead');
   defRing.visible = inDef || covShow;
