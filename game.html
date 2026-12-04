@@ -148,6 +148,7 @@
 </style>
 <script src="assets/player_body_v2.js"></script>
 <script src="assets/setter_anims_v1.js?v=20261204"></script>
+<script src="assets/recv_anims_v1.js?v=20261205"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -623,7 +624,7 @@ function attachBody(g) {
   const holder = new THREE.Group(); holder.rotation.y = r.face > 0 ? Math.PI : 0; holder.add(root, mesh);
   mesh.bind(new THREE.Skeleton(BODY.boneNames.map(n => map[n]), BODY.inverses), new THREE.Matrix4());
   g.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.visible = false; }); // 部品の人形は隠す
-  r.body.add(holder); r.model = { map };
+  r.body.add(holder); r.model = { map, holder };
 }
 const _q = Array.from({ length: 16 }, () => new THREE.Quaternion()), _ID = new THREE.Quaternion(), _dn = new V3(0, -1, 0), _v = new V3();
 function poseBody(g) {
@@ -674,6 +675,112 @@ const CLIP_LEAD = { set: 0.55, jumpset: 0.75, backset: 0.55, sideset: 0.55, side
 Object.assign(CLIP_LEAD, { block: 1.2, block_r: 1.2, blockin: 0.55, blockin_r: 0.55, blockjump: 0.3, blockjump_r: 0.3 });
 Object.assign(CLIP_TAIL, { block: 0.84, block_r: 0.84, blockin: 0.84, blockin_r: 0.84, blockjump: 0.84, blockjump_r: 0.84 });
 for (const [a, b] of [['blockin', 'block'], ['blockin_r', 'block_r'], ['blockjump', 'block'], ['blockjump_r', 'block_r']]) if (CLIPS[b]) CLIPS[a] = CLIPS[b];
+// ================= レシーブ・ディグの動き（Blender で作った5つの姿勢。経験者、2026-12-05「レシーブ・ディグを一旦ゲームに入れよう」「せっかくツール作ったからそれ生かして」） =================
+// tools/make_recv_anims_v1.py が作る assets/recv_anims_v1.js。レシーブ姿勢ツール（20261205_レシーブ姿勢ツール_v1.html）と同じやり方で、
+// ボールが来る位置（体の左右・高さ）に近い4つの形を混ぜ、その選手だけの動きを作って、トスと同じ「触れる時刻に合わせて流す」動きにする
+// 種類：レシーブ recv_<横>_<高さ>・ディグ dig_<横>_<高さ>（形はレシーブと同じで面が上向き）・オーバー over_<高さ>・動きながらのオーバー overstep_<l/r>
+const RCK = {}; let RC_BONES = null, RC_N = 0, RC_PAIR = null; // RCK：名前 → 5つの姿勢（骨ごとの回転）・腰・時刻・触れる瞬間のボールの位置（足元が原点、+x＝体の左）
+if (window.RECV_ANIMS) {
+  const A = window.RECV_ANIMS, nb = A.bones.length; RC_BONES = A.bones;
+  for (const [k, c] of Object.entries(A.clips)) {
+    const K = c.t.map((_, i) => { const o = []; for (let j = 0; j < nb; j++) { const b = (i * nb + j) * 3, x = c.q[b], y = c.q[b + 1], z = c.q[b + 2]; o.push(new THREE.Quaternion(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))).normalize()); } return o; });
+    RCK[k] = { K, p: c.p, t: c.t, contact: c.contact, ball: new V3(...c.ball) };
+  }
+}
+const RC_COLS = ['rr', 'r', 'c', 'l', 'll'], RC_ROWS = ['vhi', 'hi', 'mid', 'lo', 'vlo'], RC_SPLIT = 1.53; // 首より高い（1.53m より上）球はオーバー（ツールと同じ境目）
+// ボールの位置（横 lat・高さ h）→ 25種類の中の位置（u＝横 0〜4、v＝高さ 0〜4）。4つの点のマスの中を逆算する（ツールと同じ）
+function rcInvBilinear(px, py, a, b, c, d) {
+  let u = .5, v = .5;
+  for (let i = 0; i < 20; i++) {
+    const x = (1 - u) * (1 - v) * a.x + u * (1 - v) * b.x + u * v * c.x + (1 - u) * v * d.x - px, y = (1 - u) * (1 - v) * a.y + u * (1 - v) * b.y + u * v * c.y + (1 - u) * v * d.y - py;
+    const xu = (1 - v) * (b.x - a.x) + v * (c.x - d.x), xv = (1 - u) * (d.x - a.x) + u * (c.x - b.x), yu = (1 - v) * (b.y - a.y) + v * (c.y - d.y), yv = (1 - u) * (d.y - a.y) + u * (c.y - b.y);
+    const det = xu * yv - xv * yu; if (Math.abs(det) < 1e-9) break; u -= (x * yv - xv * y) / det; v -= (xu * y - x * yu) / det;
+  }
+  return [u, v];
+}
+// 混ぜる形と重み [[名前, 重み]]。アンダー（レシーブ・ディグ）は近い4つ、オーバーは高さの上下2つ＋横へずれたぶん動きながらの形
+function rcWeights(kind, lat, h) {
+  if (kind === 'recv' && h > RC_SPLIT) {
+    const R = ['lo', 'mid', 'hi'], B = R.map(r => RCK['over_' + r].ball.y); let ov = B.length - 1;
+    if (h <= B[0]) ov = 0; else for (let i = 0; i < B.length - 1; i++) if (h <= B[i + 1]) { ov = i + (h - B[i]) / (B[i + 1] - B[i]); break; }
+    const i = Math.min(R.length - 2, Math.floor(ov)), f = ov - i; let W = [['over_' + R[i], 1 - f], ['over_' + R[i + 1], f]];
+    const sd = lat >= 0 ? 'l' : 'r', S = RCK['overstep_' + sd], s = Math.min(1, Math.abs(lat) / Math.abs(S.ball.x)); // 横へずれるほど、動きながら受ける形（経験者、2026-12-05）
+    if (s > 0) { W = W.map(([k, w]) => [k, w * (1 - s)]); W.push(['overstep_' + sd, s]); }
+    return { W, over: true };
+  }
+  const ball = (c, r) => RCK[`${kind}_${RC_COLS[c]}_${RC_ROWS[r]}`].ball; let best = null;
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let [u, v] = rcInvBilinear(lat, h, ball(c, r), ball(c + 1, r), ball(c + 1, r + 1), ball(c, r + 1));
+    const out = Math.max(0, -u, u - 1) + Math.max(0, -v, v - 1); u = clamp(u, 0, 1); v = clamp(v, 0, 1);
+    if (!best || out < best.out) best = { out, c, r, u, v };
+  }
+  const { c, r, u, v } = best, nm = (cc, rr) => `${kind}_${RC_COLS[cc]}_${RC_ROWS[rr]}`;
+  return { W: [[nm(c, r), (1 - u) * (1 - v)], [nm(c + 1, r), u * (1 - v)], [nm(c + 1, r + 1), u * v], [nm(c, r + 1), (1 - u) * v]], over: false };
+}
+// 5つの姿勢を同じ重みで混ぜて、その選手だけの動き（30コマ/秒）を作る
+function rcBuild(W) {
+  const nb = RC_BONES.length, T = RCK[W[0][0]].t, nk = T.length, KQ = [], KP = [], qa = new THREE.Quaternion();
+  for (let i = 0; i < nk; i++) {
+    const q = new Float32Array(nb * 4), pp = [0, 0, 0];
+    for (const [k, w] of W) {
+      if (w <= 0) continue; const C = RCK[k];
+      for (let j = 0; j < nb; j++) { const a = C.K[i][j], o = j * 4, sg = q[o] * a.x + q[o + 1] * a.y + q[o + 2] * a.z + q[o + 3] * a.w < 0 ? -w : w; q[o] += sg * a.x; q[o + 1] += sg * a.y; q[o + 2] += sg * a.z; q[o + 3] += sg * a.w; }
+      for (let m = 0; m < 3; m++) pp[m] += w * C.p[i * 3 + m];
+    }
+    KQ.push(Array.from({ length: nb }, (_, j) => new THREE.Quaternion(q[j * 4], q[j * 4 + 1], q[j * 4 + 2], q[j * 4 + 3]).normalize())); KP.push(pp);
+  }
+  const fps = 30, end = T[nk - 1], n = Math.round(end * fps) + 1, q = new Float32Array(n * nb * 4), p = new Float32Array(n * 3);
+  for (let f = 0; f < n; f++) {
+    const t = f / fps; let i = 0; while (i < nk - 2 && t > T[i + 1]) i++;
+    const u = clamp((t - T[i]) / (T[i + 1] - T[i]), 0, 1); // 姿勢と姿勢の間はまっすぐつなぐ（途中で止まらない）
+    for (let j = 0; j < nb; j++) { qa.copy(KQ[i][j]).slerp(KQ[i + 1][j], u); q.set([qa.x, qa.y, qa.z, qa.w], (f * nb + j) * 4); }
+    for (let m = 0; m < 3; m++) p[f * 3 + m] = KP[i][m] + (KP[i + 1][m] - KP[i][m]) * u;
+  }
+  return { fps, n, contact: RCK[W[0][0]].contact, end, bones: RC_BONES, q, p, air: new Float32Array(n) };
+}
+// 手を組んだまま：真ん中・高めの「当てる」での、左手から見た右手の位置・向き（ツールの PAIR と同じ）。最初に使うときに、その人の体で一度だけ測る
+function rcMeasurePair(M) {
+  const C = RCK.recv_c_hi, saved = RC_BONES.map(n => M.map[n] && M.map[n].quaternion.clone()), rest = BODY.rest;
+  RC_BONES.forEach((n, j) => { const b = M.map[n], R = rest[n]; if (b && R && n !== 'Root') b.quaternion.copy(R.l).multiply(C.K[2][j]); });
+  M.holder.updateWorldMatrix(true, true);
+  RC_PAIR = M.map.hand_l.matrixWorld.clone().invert().multiply(M.map.hand_r.matrixWorld);
+  RC_BONES.forEach((n, j) => { if (saved[j]) M.map[n].quaternion.copy(saved[j]); }); M.holder.updateWorldMatrix(true, true);
+}
+const _rm = new THREE.Matrix4(), _rp = new V3(), _rr = new THREE.Quaternion(), _rs = new V3();
+const rcWp = b => b.getWorldPosition(new V3());
+function rcRotWorld(b, R) { const pw = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.premultiply(pw.clone().invert().multiply(R).multiply(pw)); b.updateMatrixWorld(true); }
+function rcIk2(map, k, T) { // 上腕・前腕を回して、手首を T へ（届かなければ伸ばしきった所まで）。ツールの ik2 と同じ
+  const ua = map['upperarm_' + k], la = map['lowerarm_' + k], hd = map['hand_' + k], S = rcWp(ua), E = rcWp(la), Wr = rcWp(hd);
+  const a = S.distanceTo(E), b = E.distanceTo(Wr), d = Math.min(S.distanceTo(T), a + b - 1e-4);
+  const dir = T.clone().sub(S).normalize(), side = E.clone().sub(S); side.addScaledVector(dir, -side.dot(dir)).normalize();
+  const ca = (a * a + d * d - b * b) / (2 * a * d), E2 = S.clone().addScaledVector(dir, a * ca).addScaledVector(side, a * Math.sqrt(Math.max(0, 1 - ca * ca)));
+  rcRotWorld(ua, new THREE.Quaternion().setFromUnitVectors(E.clone().sub(S).normalize(), E2.clone().sub(S).normalize()));
+  const E3 = rcWp(la), W3 = rcWp(hd); rcRotWorld(la, new THREE.Quaternion().setFromUnitVectors(W3.sub(E3).normalize(), T.clone().sub(E3).normalize()));
+}
+// 右手を「左手から見た決まった位置・向き」に置き直す（形を混ぜると左右の腕が別々に動いて手が離れるため）。t：組む強さ（0〜1）。ツールの gripFix と同じ
+function rcGrip(M, t) {
+  const map = M.map; M.holder.updateWorldMatrix(true, true);
+  const hd = map.hand_r, Sr = rcWp(map.upperarm_r), Wr = rcWp(hd), reach = Sr.distanceTo(rcWp(map.lowerarm_r)) + rcWp(map.lowerarm_r).distanceTo(Wr) - .005;
+  _rm.multiplyMatrices(map.hand_l.matrixWorld, RC_PAIR).decompose(_rp, _rr, _rs);
+  const ex = Sr.distanceTo(_rp) - reach;
+  if (ex > 0) { const TL = rcWp(map.hand_l).addScaledVector(Sr.clone().sub(_rp).normalize(), (ex + .01) * t); rcIk2(map, 'l', TL); M.holder.updateWorldMatrix(true, true); _rm.multiplyMatrices(map.hand_l.matrixWorld, RC_PAIR).decompose(_rp, _rr, _rs); } // 右手が届かない → 左手も右肩の方へ寄せる
+  rcIk2(map, 'r', Wr.clone().lerp(_rp, t));
+  const hw = hd.getWorldQuaternion(new THREE.Quaternion()), pw = hd.parent.getWorldQuaternion(new THREE.Quaternion());
+  hd.quaternion.copy(pw.invert().multiply(hw.slerp(_rr, t)));
+}
+// レシーブの動きを流す。P＝触れる瞬間のボールの位置、tc＝触れる時刻、kind＝'recv'（サーブ・チャンスボールなど）か 'dig'（強打）、at＝触れるときに立っている所
+// フライングのときは飛び込みの動きのまま
+function recvClip(g, P, tc, kind = 'recv', at = null) {
+  const r = g && g.userData.rig, M = r && r.model; if (!M || !M.holder || !g.visible || !RCK.recv_c_hi) return null;
+  const dv = g.userData.dive; if (dv && tc - dv.t0 < dv.end) return null;
+  if (!RC_PAIR) rcMeasurePair(M);
+  const Lw = new V3(1, 0, 0).applyQuaternion(M.holder.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(); // 体の左（世界の向き）
+  const O = at || g.position, lat = (P.x - O.x) * Lw.x + (P.z - O.z) * Lw.z, h = P.y;
+  const { W, over } = rcWeights(kind, lat, h), C = rcBuild(W); C.grip = !over; C.mix = W; // オーバーは手を組まない
+  const used = new Set(SET_EVENTS.map(e => e.name)); for (const k in CLIPS) if (k.startsWith('rc#') && !used.has(k)) { delete CLIPS[k]; delete CLIP_LEAD[k]; delete CLIP_TAIL[k]; } // 使い終わった動きを捨てる
+  const name = 'rc#' + (++RC_N); CLIPS[name] = C; CLIP_LEAD[name] = C.contact; CLIP_TAIL[name] = C.end - C.contact;
+  addSetEvent(g, name, tc); return { name, lat, h, W };
+}
 let SET_EVENTS = [];
 function addSetEvent(g, name, tc, past = false) {
   if (!CLIPS[name]) return;
@@ -711,6 +818,7 @@ function applyClip(g, M) {
   // 腰の位置。ジャンプで浮く高さはゲームのジャンプ（体の位置の高さ）に任せ、動きの側からは引く
   const L = k => C.p[i0 * 3 + k] + (C.p[i1 * 3 + k] - C.p[i0 * 3 + k]) * u, air = C.air[i0] + (C.air[i1] - C.air[i0]) * u, P = rest.pelvis;
   _cv.set(L(0), L(1) - air, L(2)).applyQuaternion(P.pinv).add(P.pos); M.map.pelvis.position.lerp(_cv, sw);
+  if (C.grip && RC_PAIR && M.holder) { const ct = C.contact + T - e.tc, gw = sw * clamp((ct - 0.18) / 0.12, 0, 1) * clamp((0.95 - ct) / 0.2, 0, 1); if (gw > 0) rcGrip(M, gw); } // レシーブ：面を作る〜送りは手を組んだまま
 }
 const _zAxis = new V3(0, 0, 1);
 // 手のひらをネットへ向ける：今の手の向き（指の方向・人差し指側・手のひらの向き）を測り、指が上・手のひらが正面になるよう手首の骨を回す
@@ -1565,7 +1673,7 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
   } else {
     const tR = ex ? tDown({ p0: P, v0: v, ex }, 0.8) : (v.y + Math.sqrt(v.y * v.y - 2 * G * (0.8 - P.y))) / G;
     const press = T ? T.press + (T.pressP || 0) * power + (T.ceil && Math.random() < 0.25 ? 0.15 : 0) : 0; // 天井サーブは、ときどき落下点を読み違えて乱れる
-    if (rcD > 2.4) { rally.serveRecv.to = new V3(L0.x - (L0.x - rcc.p.x) / rcD * 1.1, 0, L0.z - (L0.z - rcc.p.z) / rcD * 1.1); startDive(rcMesh, L0, now + tR); } // 遠いサーブはフライングで受ける
+    if (rcD > 2.4) { rally.serveRecv.to = new V3(L0.x - (L0.x - rcc.p.x) / rcD * 1.1, 0, L0.z - (L0.z - rcc.p.z) / rcD * 1.1); startDive(rcMesh, L0, now + tR); } else recvClip(rcMesh, new V3(L0.x, 0.8, L0.z), now + tR, 'recv', rally.serveRecv.to); // 遠いサーブはフライングで受ける
     launch(P, v, tR, () => {
       SND.bump(); rally.serveRecv = null;
       if (Math.random() < 0.04 + 0.06 * pwr + press * 0.3) { oppShank(ball.pos.clone(), 'サーブで崩して、レシーブをはじかせた'); return; }
@@ -1591,8 +1699,8 @@ function doServe() {
   later(0.45, () => { if (!server.visible) return; const d = diggers[0]; d.position.set(server.position.x, 0, Math.max(server.position.z, -9.2)); d.visible = true; server.visible = false; });
   flashToss('リリース！', '#9dffcf'); // サーブが打たれた瞬間から動ける（レシーブ側はそれまでローテーションの順番を守る）
   const r = Math.random(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
-  rally.receiver = k; const q = posOf(k), R = new V3(q.x, 0.9, q.z - 0.2);
-  launch(P, velTo(P, R, 1.15), 1.15, () => doPass());
+  rally.receiver = k; const q = posOf(k), R = new V3(q.x + rand(-0.45, 0.45), rand(0.6, 1.1), q.z - 0.2); // 体の正面から少し左右・上下にずれて来る（レシーブの形が変わる）
+  launch(P, velTo(P, R, 1.15), 1.15, () => doPass()); recvClip(meshOf(k), R, now + 1.15, 'recv', q);
 }
 function updateServer() {
   const os = rally.oppServe, arms = server.userData.arms;
@@ -1660,7 +1768,7 @@ function oppShank(from, why) {
       SND.bump(); rally.phase = 'chance';
       flashToss('相手がつないで返してきた（チャンスボール）', '#ffe9a8');
       const Q = ball.pos.clone(), R = new V3(libero.position.x, 1.0, libero.position.z - 0.3), t2 = overNet(Q, R, 1.6, 0.4);
-      launch(Q, velTo(Q, R, t2), t2, () => doPass([0.6, 0.3, 0.1], 0));
+      launch(Q, velTo(Q, R, t2), t2, () => doPass([0.6, 0.3, 0.1], 0)); recvClip(libero, R, now + t2, 'recv');
     });
   } else {
     launch(from, velTo(from, T, tf), tf, () => { SND.thud(); bounceOut(); pointTo('us', '相手がはじいた', why); });
@@ -1900,6 +2008,7 @@ function performTwo(q, jump) {
     const D = new V3(L.x, 0.8, L.z);
     rally.serveRecv = { m: dg, to: new V3(L.x, 0, L.z - 0.4) };
     const miss = { feint: def > 0.5 ? '前に詰めていた相手に拾われた。奥への押し込みが空いている' : 'フェイントを拾われた', push: def < 0.5 ? '後ろに下がっていた相手に拾われた。ネット際へのフェイントが空いている' : '押し込みを拾われた', hit: '打つツーを拾われた', toss: game.twoRead > 1.5 ? 'トスの形からのツーを読まれて拾われた' : 'トスの形からのツーを拾われた（遅いので、読まれると拾われる）', back: sideOpen ? 'バックトスのツーを拾われた' : 'ライト側に相手がいた。バックトスのツーはライト側が空いているときに' }[t];
+    recvClip(dg, D, now + Math.min(tf, 0.8), 'dig', rally.serveRecv.to);
     launch(P, velTo(P, D, Math.min(tf, 0.8)), Math.min(tf, 0.8), () => {
       SND.bump(); rally.serveRecv = null; beginDefense();
       const Q = ball.pos.clone();
@@ -2341,6 +2450,7 @@ function tryDirect() {
   }
   {
     const dg = pick(diggers), D2 = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
+    recvClip(dg, D2, now + 0.5, 'dig');
     launch(P, velTo(P, D2, 0.5), 0.5, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.6, -1.6), 1.3, 0.5, 'ダイレクトを拾われた', false); });
   }
 }
@@ -2499,6 +2609,7 @@ function trySpike() {
     launch(P, velTo(P, new V3(P.x, NET_H + 0.3, 0.1), 0.08), 0.08, () => { SND.block(); toFloor(ball.pos.clone(), new V3(clamp(P.x + rand(-0.8, 0.8), -4.2, 4.2), BALL_R, rand(0.4, 2)), 0.45, () => pointTo('opp', 'スパイクをブロックされた', how)); });
   } else {
     const dg = pick(diggers), D2 = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
+    recvClip(dg, D2, now + 0.45, 'dig');
     launch(P, velTo(P, D2, 0.45), 0.45, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.6, -1.6), 1.3, 0.5, 'スパイクを拾われた', false); });
   }
 }
@@ -2578,7 +2689,7 @@ function oppTwo(kind, pLose, why) {
   }
   if (Math.random() < pSave) {
     const D = new V3(L.x, 0.5, L.z);
-    if (dist > 1.0) startDive(c.g, D, now + tf);
+    if (dist > 1.0) startDive(c.g, D, now + tf); else recvClip(c.g, D, now + tf, 'dig', new V3(L.x, 0, Math.max(0.6, L.z + 0.3)));
     launch(S, velTo(S, D, tf), tf, () => {
       if (!rally.oppTwo) return; // 自分が先に拾った
       rally.oppTwo = null;
@@ -2638,8 +2749,8 @@ function resolveOppSpike(pLose, why) {
     launch(P, velTo(P, K, 0.08), 0.08, () => {
       SND.block(); game.stats.oneTouch++; if (meBlock) game.stats.myOneTouch++;
       flashToss(meBlock ? 'あなたのワンタッチ！ 勢いが落ちた' : 'ワンタッチ！ 勢いが落ちた', '#9dffcf');
-      const c = pick([{ p: libero.position, name: 'リベロ' }, { p: H.pipe.pos, name: H.pipe.name }]);
-      const Q = ball.pos.clone(), D = new V3(c.p.x, 0.9, c.p.z - 0.2);
+      const c = pick([{ p: libero.position, name: 'リベロ', g: libero }, { p: H.pipe.pos, name: H.pipe.name, g: H.pipe.mesh }]);
+      const Q = ball.pos.clone(), D = new V3(c.p.x, 0.9, c.p.z - 0.2); recvClip(c.g, D, now + 1.0, 'recv'); // ワンタッチで勢いが落ちたボール
       launch(Q, velTo(Q, D, 1.0), 1.0, () => {
         flashMsg('ワンタッチから切り返し！', `${c.name}が拾った。トスを上げよう`, '#9dffcf');
         rally.def = null; rally.oppAtk = null;
@@ -2666,8 +2777,8 @@ function resolveOppSpike(pLose, why) {
     const cands = [{ p: libero.position, name: 'リベロ', g: libero }, { p: H.pipe.pos, name: H.pipe.name, g: H.pipe.mesh }];
     for (const k of ['left', 'right']) if (!def[k].block) cands.push({ p: H[k].pos, name: H[k].name, g: H[k].mesh });
     const c = pick(cands), fly = Math.random() < 0.35; // ときどき、少し離れたコースをフライングで拾う
-    let D = new V3(c.p.x, 0.9, c.p.z - 0.2);
-    if (fly) { const a = rand(0, Math.PI * 2); D = new V3(clamp(c.p.x + Math.cos(a) * 1.7, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * 1.7, 0.8, 8.6)); startDive(c.g, D, now + 0.45); rally.flySaves = (rally.flySaves || 0) + 1; }
+    let D = new V3(c.p.x + rand(-0.4, 0.4), rand(0.45, 1.1), c.p.z - 0.2); // 強打は体の正面から少しずれて来る（ディグの形が変わる）
+    if (fly) { const a = rand(0, Math.PI * 2); D = new V3(clamp(c.p.x + Math.cos(a) * 1.7, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * 1.7, 0.8, 8.6)); startDive(c.g, D, now + 0.45); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
     launch(P, velTo(P, D, 0.45), 0.45, () => {
       flashMsg(fly ? 'フライングで拾った！' : 'ナイスレシーブ！', `${c.name}が拾った。もう一度トスを上げよう`, '#9dffcf');
       rally.def = null; rally.oppAtk = null;
@@ -3774,8 +3885,9 @@ function syncBallVisual(dt) {
 }
 
 let last = performance.now();
-function frame(t) {
-  requestAnimationFrame(frame);
+function frame(t) { requestAnimationFrame(frame); tick(t); }
+// 1コマぶんの処理と描画（試験では __vb.tick で、画面が隠れていても1コマ描ける）
+function tick(t) {
   const raw = Math.min(0.05, (t - last) / 1000); last = t;
   if (game.state === 'play' && !game.paused) {
     if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; }
@@ -3791,7 +3903,7 @@ updateSel(); resetRally(); requestAnimationFrame(frame);
 loadBody().catch(e => { console.warn('体を読み込めませんでした（部品の人形で表示します）', e); });
 
 // 動作確認用
-window.__vb = { shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+window.__vb = { tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
 </script>
 </body>
