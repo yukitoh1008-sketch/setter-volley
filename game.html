@@ -943,7 +943,7 @@ const H = {
   left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-4.6, 0, 3.6), atk: () => new V3(-3.5, 3.05, 0.6), ft: 1.25 },
   quick: { name: 'クイック', key: '2', home: new V3(0, 0, 3.0),
            prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)),
-           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.42 },
+           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.30 },
   right: { name: 'ライト',   key: '3', home: new V3(4.0, 0, 4.4),
            prep: () => setterFront() ? new V3(3.9, 0, 6.8) : new V3(4.6, 0, 3.6),
            atk:  () => setterFront() ? new V3(3.3, 3.0, 3.6) : new V3(3.6, 3.05, 0.6), ft: 1.0 },
@@ -958,49 +958,49 @@ const VARS = {
     open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.3, 0.6) },
     par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => new V3(-3.6, 2.95, 0.55) },
     // Aセミ＝AクイックとBクイックの間（セミは打つ場所で呼び分ける：A〜Bの間＝Aセミ、B〜平行＝Bセミ、C〜D＝Cセミ、D〜平行＝Dセミ。経験者 2026-12-04）。Aクイックの囮の一拍あとに打つので、事実上の時間差
-    semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.62, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
     // ライト側のセミ（移動）：ライトがレフト側へ入ったとき、レフトはセッターの背中を回ってライト側のセミを打てる（経験者、2026-12-04。ライトが前衛のときだけ）
     // Bクイック（レフト）：ミドルのBクイックと同じ速さ・同じ位置を、レフトが打つ。ミドルはAかCなど別のクイックで囮（経験者、2026-12-04）
-    B: { name: 'Bクイック（レフト）', short: 'Bクイック', tempo: '速い', ft: 0.55, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)) },
+    B: { name: 'Bクイック（レフト）', short: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)) },
     // Bセミ＝Bクイックとレフトの平行の間（経験者 2026-12-04）
-    bsemi: { name: 'Bセミ', short: 'Bセミ', tempo: '速め', ft: 0.68, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp((b.x - 2.5 - 3.6) / 2, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
-    rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.62, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    bsemi: { name: 'Bセミ', short: 'Bセミ', tempo: '速め', ft: 0.66, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp((b.x - 2.5 - 3.6) / 2, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
   },
   right: {
     open: { name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.2, 3.6) : new V3(3.7, 3.3, 0.6) },
     par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.0, 3.6) : new V3(3.6, 3.05, 0.6) },
     // Cセミ＝セッターの後ろ、CクイックとDクイックの間（前衛のときだけ）。Cクイックの囮の一拍あと
-    semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.62, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
     // レフト側のセミ（移動時間差）：ライトがミドルの囮（AかB）の後ろを回ってレフト側へ入り、セミを打つ（経験者が見せてくれた動画、2026-12-04。ライトが前衛のときだけ）
     // 遠くから走るので早めに助走を始める（lead）。via＝囮のミドルの後ろを通る道筋
     // Cクイック（ライト）：ミドルのCクイックと同じ速さ・同じ位置（セッターのすぐ後ろ）を、ライトが打つ。ライトが前衛のときだけ（経験者、2026-12-04）
-    C: { name: 'Cクイック（ライト）', short: 'Cクイック', tempo: '速い', ft: 0.42, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)) },
-    lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.62, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    C: { name: 'Cクイック（ライト）', short: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)) },
+    lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
   },
   pipe: {
     open: { name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.2, 3.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 1.05, lead: 0.2, offTol: 0.6, pos: () => new V3(-0.8, 3.0, 3.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.2, offTol: 0.6, pos: () => new V3(-0.8, 3.0, 3.6) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
     // バックレフト：後衛の左（3mラインの後ろ）から打つバックアタック。レフトの選手と重ならないよう少し内側
     // ビック（経験者 2026-12-04）：後衛のファーストテンポ。クイックと同じ時刻に踏み切り、前へ跳ぶぶん打つのはクイックより0.12秒遅い。打つ横の位置は各クイックの真後ろ
-    bickA: { name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.54, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.0, 3.3) },
-    bickB: { name: 'Bビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.67, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, 3.3) },
-    bickC: { name: 'Cビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.54, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.0, 3.3) },
+    bickA: { name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.0, 3.3) },
+    bickB: { name: 'Bビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.51, ft: 0.48, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, 3.3) },
+    bickC: { name: 'Cビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.0, 3.3) },
     // バックブロード：パイプの位置あたりから右（セッターの後ろ側）へ流れながら、3mラインの後ろで片足踏み切り。via＝3mラインを越えない道筋
     bbroad: { name: 'バックブロード', tempo: '速め', ft: 0.75, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, own: true, rise: 0.45, drift: 1.0, via: T => new V3(T.x - 1.6, 0, 5.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.2, -2.8, 3.8), 3.0, 3.3) },
     bleft: { name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.0, 3.6) },
   },
   quick: {
-    A: { name: 'Aクイック', tempo: '速い', ft: 0.42, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
-    B: { name: 'Bクイック', tempo: '速い', ft: 0.55, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
-    C: { name: 'Cクイック', tempo: '速い', ft: 0.42, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
+    A: { name: 'Aクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    B: { name: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    C: { name: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
     // ブロード（移動攻撃）：セッターの前側から背中の後ろを横切ってライト側へ走り、片足で踏み切って空中で横に流れながら打つ。
     // drift＝踏み切ってから打つまでに横へ流れる距離。相手ミドルを横へ引っ張る
     broad: { name: 'ブロード', tempo: '速め', ft: 0.62, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, quick: true, drift: 1.0, pos: (b = me.pos) => new V3(clamp(b.x + 2.4, -2.8, 4.0), 3.0, clamp(b.z - 0.2, 0.5, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.5, 3.0), 0, clamp(b.z + 1.4, 1.8, 4.2)) },
     // Dクイック：セッターの後ろ、約2m。Cより離れるので少し遅い
-    D: { name: 'Dクイック', tempo: '速い', ft: 0.5, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.0, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
+    D: { name: 'Dクイック', tempo: '速い', ft: 0.34, rise: 0.37, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.0, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
     // 一人時間差：Aクイックと同じ助走で、Aのタイミング（fakeFt）に小さく跳ぶふりをして、一拍おいて本当に跳ぶ。
     // 相手ミドルがフェイクに跳べばノーブロック。読まれると、Aより遅いぶんミドルにしっかり止められる
-    solo: { name: '一人時間差', tempo: '速め', ft: 0.8, fakeFt: 0.42, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    solo: { name: '一人時間差', tempo: '速め', ft: 0.68, fakeFt: 0.30, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
   },
 };
 const VAR_ORDER = { left: ['open', 'par', 'semi', 'bsemi', 'B', 'rsemi'], right: ['open', 'par', 'semi', 'C', 'lsemi'], pipe: ['open', 'par', 'bleft', 'bickA', 'bickB', 'bickC', 'bbroad'], quick: ['A', 'B', 'C', 'D', 'broad', 'solo'] };
@@ -1097,6 +1097,15 @@ const libero = makePerson(0x2bb673, 'リベロ', '#9dffcf', null, { num: 5, trim
 
 // 相手ブロッカー（z<0 側）
 const BLOCK_GAP = 0.72; // ブロッカー同士の間隔（肩幅）
+// セミで中へ切り込んでくるスパイカー（トスの前の助走中だけ）。b の正面のスパイカーが Aセミ・Bセミ（レフト）／Cセミ（ライト）で助走を始めていれば、その人を返す
+function semiCutter(b) {
+  if (rally.phase !== 'pass') return null;
+  const k = b === B[0] ? 'left' : b === B[2] ? 'right' : null; if (!k) return null;
+  const hh = H[k], id = varDef(k).id;
+  if (!(k === 'left' ? id === 'semi' || id === 'bsemi' : id === 'semi')) return null;
+  return hh.plan && hh.plan.pre && now > hh.plan.t0 ? hh : null;
+}
+const BLOCK_REACT = 0.25; // 相手ブロッカーがトスを見てから動き出すまで（秒）。ファーストテンポは、読んでから跳ぶブロックでは間に合わない（経験者 2026-12-04）
 // ネット際のブロッカーどうしは、相手の向こう側へすり抜けない。prevX＝この瞬間に動く前の位置（どちら側にいたかを決める）
 function keepSide(pos, prevX, ox) {
   const sd = Math.sign(prevX - ox) || 1, lim = ox + sd * BLOCK_GAP;
@@ -2057,18 +2066,20 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
     const hh = H[k];
     if (k === id) {
       // 選ばれた選手：助走中ならそのまま実際のトスの位置・時刻へ合わせる
-      if (hh.plan && hh.plan.pre && now >= hh.plan.t0) hh.plan = { from: hh.pos.clone(), to: takeoffOf(vd, T), t0: now, t1: Math.max(now + 0.05, now + tf - (vd.rise || 0.33)), tp: now + tf, rise: vd.rise, via: hh.plan.via && now < hh.plan.t0 + (hh.plan.t1 - hh.plan.t0) * 0.5 ? hh.plan.via : null, fake: hh.plan.fake };
+      if (hh.plan && hh.plan.pre && now >= hh.plan.t0 && tf - (vd.rise || 0.33) < 0.05) hh.plan = { from: hh.plan.from, to: takeoffOf(vd, T), t0: hh.plan.t0, t1: Math.max(hh.plan.t0 + 0.05, now + tf - (vd.rise || 0.33)), tp: now + tf, rise: vd.rise, via: hh.plan.via, fake: hh.plan.fake }; // ファーストテンポ：トスの前に踏み切る
+      else if (hh.plan && hh.plan.pre && now >= hh.plan.t0) hh.plan = { from: hh.pos.clone(), to: takeoffOf(vd, T), t0: now, t1: Math.max(now + 0.05, now + tf - (vd.rise || 0.33)), tp: now + tf, rise: vd.rise, via: hh.plan.via && now < hh.plan.t0 + (hh.plan.t1 - hh.plan.t0) * 0.5 ? hh.plan.via : null, fake: hh.plan.fake };
       else { setPlan(hh, takeoffOf(vd, T), now + tf, null, vd.rise); if (vd.fakeFt) hh.plan.fake = now + vd.fakeFt; }
       hh.plan.drift = vd.drift || 0;
       if (!vd.fakeFt) hh.plan.fake = null;
-    } else if (!(hh.plan && hh.plan.pre)) { const a2 = hh.atk(); setPlan(hh, new V3(a2.x, 0, a2.z + 0.35), k === 'quick' ? now + 0.42 : now + tf + rand(-0.15, 0.1)); }
+    } else if (!(hh.plan && hh.plan.pre)) { const a2 = hh.atk(); setPlan(hh, new V3(a2.x, 0, a2.z + 0.35), k === 'quick' ? now + 0.30 : now + tf + rand(-0.15, 0.1)); }
   }
   setupCoverage(id, T);
   // 体の向きのフェイク：体を向けていない方（横・後ろ）へ上げると、相手は体の向きで読んでいるので動き出しが遅れる。
   // 横トスは乱れやすい（trySet の減点）代わりに、いちばん読まれにくい。バックトスは、いつもレフトを向いて構えることで隠れる
   const dk = by ? 'front' : setDir(id).kind, fake = dk === 'side' ? 0.12 : dk === 'back' ? 0.05 : 0; // トス前に相手ミドルが体の向きの方へ寄るしくみ（lureX）とは別に、トス後の動き出しが遅れる
   if (fake && !rally.midCommit) note = (note ? note + '／' : '') + (dk === 'side' ? '体の向きでだました！ 横トスでブロックが遅れた' : '体の向きで隠した（バックトス）');
-  for (const b of B) b.reactAt = now + b.react + rand(0, 0.1) + (jump ? 0.15 : 0) + fake; // ジャンプトスは読まれにくい
+  for (const b of B) b.jumpT0 = -99;
+  for (const b of B) b.reactAt = now + Math.max(BLOCK_REACT, b.react) + rand(0, 0.1) + (jump ? 0.15 : 0) + fake; // ジャンプトスは読まれにくい
   if (rally.midCommit && id !== 'quick') B[1].reactAt = Math.max(B[1].reactAt, B[1].jumpT + 0.4); // クイックに跳んだミドルは、着地するまで動けない
   if (vd.cross && !by) { for (const b of B) if (!b.middle) b.reactAt += 0.08; note = (note ? note + '／' : '') + '移動時間差！ 打つ人が入れ替わってブロックが遅れた'; }
   // 一人時間差：相手ミドルがフェイクに跳ぶか。コミットしていれば必ず跳ぶ。読んで待つミドルもいる。続けて使うほど読まれる
@@ -2077,11 +2088,13 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
   if (id === 'quick' && vd.solo && !by && !quickFail) {
     const pf = rally.midCommit ? 1 : clamp(0.5 - 0.15 * game.soloRead, 0.1, 0.5);
     rally.soloFooled = Math.random() < pf; game.soloRead += 1;
-    if (rally.soloFooled) { B[1].jumpT = Math.min(B[1].jumpT > now ? B[1].jumpT : 1e9, h.plan.fake || now + 0.42); B[1].reactAt = B[1].jumpT + 0.45; }
+    if (rally.soloFooled) { B[1].jumpT = Math.min(B[1].jumpT > now ? B[1].jumpT : 1e9, h.plan.fake || now + 0.30); B[1].reactAt = B[1].jumpT + 0.45; }
     note = (note ? note + '／' : '') + (rally.soloFooled ? '一人時間差！ 相手ミドルがフェイクに跳んだ' : '一人時間差を読まれた（ミドルが待っていた）');
   }
-  const midOut = b => b.middle && (rally.soloFooled || (rally.midCommit && id !== 'quick'));
-  later(Math.max(0.05, tf - 0.32), () => { for (const b of B) if (Math.abs(b.x - T.x) < 1.7 && !midOut(b)) b.jumpT = now + 0.37; });
+  // 跳ぶ：本当は打つ瞬間に頂点が来るよう tf−0.32 に踏み切りたいが、トスを見てから0.25秒より前には踏み切れない。クイックにコミットして先に跳んだミドルはそのまま
+  // 跳ぶ時刻：空中の人（頂点がまだ先）はそのまま。着地したばかりの人は、着地して0.2秒たってから跳び直す（REJUMP）。間に合うかは速さしだい
+  const REJUMP = 0.37 + 0.2 + 0.37;
+  later(Math.max(BLOCK_REACT + (jump ? 0.15 : 0) + fake, tf - 0.32), () => { for (const b of B) if (Math.abs(b.x - T.x) < 1.7) { b.jumpT0 = b.jumpT; b.jumpT = b.jumpT >= now ? b.jumpT : b.jumpT > now - 0.6 ? Math.max(now + 0.37, b.jumpT + REJUMP) : now + 0.37; } });
   game.twoRead *= 0.6;
   if (!by) addSetEvent(meBody, me.oneHandT === now && CLIPS.onehand ? (setDir(id).kind === 'back' && CLIPS.onehandback ? 'onehandback' : 'onehand') : setMoveName(id, jump), now, true); // ワンハンドトスは、右手を肩の真上に伸ばして手首で飛ばす動き。後ろへは手首を甲側に返して指を前へ向け、後ろへ飛ばす
   if (!by) { tutEvent('set', { id, vd, jump, T }); me.setT = now; rally.setJump = jump; rally.ourSets = (rally.ourSets || 0) + 1; }
@@ -2134,7 +2147,7 @@ function resolveAttack() {
   let hq = clamp(1 - Math.max(0, off - sv.offTol) / 0.9, 0, 1); // 高いトスほど、ずれても打ってもらえる
   if (rally.quickFail) hq = Math.min(hq, 0.15);
   let n = 0;
-  for (const b of B) { if (b.middle && rally.soloFooled) continue; const dx = Math.abs(b.x - P.x); n += dx < 0.7 ? 1 : dx < 1.2 ? 0.5 : 0; } // フェイクに跳んだミドルはもう跳べない
+  for (const b of B) { const dx = Math.abs(b.x - P.x), tj = Math.min(Math.abs(now - b.jumpT), Math.abs(now - (b.jumpT0 ?? -99))), up = tj < 0.2 ? 1 : tj < 0.3 ? 0.5 : 0; n += (dx < 0.7 ? 1 : dx < 1.2 ? 0.5 : 0) * up; } // 跳ぶのが間に合った人だけ // フェイクに跳んだミドルはもう跳べない
   const backRight = id === 'right' && setterFront();
   if (id === 'pipe') n *= 0.5;
   if (backRight) n *= 0.6;
@@ -3623,6 +3636,7 @@ function update(dt) {
       goal = clamp(0.5 * H.quick.pos.x + 0.5 * (0.55 * lureX + 0.45 * game.tend), -3.5, 3.5); sp = 2.2; // ブロードの選手の横移動につられて引っ張られる
     }
     else if (b.middle) { goal = clamp(0.55 * lureX + 0.45 * game.tend, -3, 3); sp = 1.4; }
+    else if (!b.middle && semiCutter(b)) { const cx = semiCutter(b).pos.x; goal = clamp(b === B[0] ? Math.max(b.home, cx) : Math.min(b.home, cx), b.min, b.max); sp = 2.6; } // セミで中へ切り込んできたスパイカーを警戒して、一緒に内側へ寄る
     else { goal = clamp(b.home + game.tend * 0.2, b.min, b.max); sp = 1.0; }
     const d = goal - b.x; b.x += Math.sign(d) * Math.min(Math.abs(d), sp * dt);
     if (b.z == null) b.z = -0.45;
