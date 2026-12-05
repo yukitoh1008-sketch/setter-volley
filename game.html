@@ -147,7 +147,7 @@
 
 </style>
 <script src="assets/player_body_v2.js"></script>
-<script src="assets/setter_anims_v1.js?v=20261205"></script>
+<script src="assets/setter_anims_v1.js?v=20261205b"></script>
 <script src="assets/recv_anims_v1.js?v=20261205"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -675,9 +675,9 @@ const CLIP_LEAD = { set: 0.55, jumpset: 0.75, backset: 0.55, sideset: 0.55, side
 Object.assign(CLIP_LEAD, { block: 1.2, block_r: 1.2, blockin: 0.55, blockin_r: 0.55, blockjump: 0.3, blockjump_r: 0.3 });
 Object.assign(CLIP_TAIL, { block: 0.84, block_r: 0.84, blockin: 0.84, blockin_r: 0.84, blockjump: 0.84, blockjump_r: 0.84 });
 for (const [a, b] of [['blockin', 'block'], ['blockin_r', 'block_r'], ['blockjump', 'block'], ['blockjump_r', 'block_r']]) if (CLIPS[b]) CLIPS[a] = CLIPS[b];
-// スパイク（経験者と14枚決めた形。tools/make_spike_anim_v1.py）：打つ瞬間の0.8秒前（3歩目の大きな踏み込み）から流し、打ってから0.7秒で終わり
+// スパイク（経験者と14枚決めた形。tools/make_spike_anim_v1.py）：打つ瞬間の1.3秒前（助走の1歩目）から流し、打ってから0.7秒で終わり
 // 動きの側の浮き（1.52m）はゲームのジャンプと差しかえるので、手が打点に届くには「打点の高さ − SPIKE_UP」だけ跳ぶ
-Object.assign(CLIP_LEAD, { spike: 0.8, spike_l: 0.8 }); Object.assign(CLIP_TAIL, { spike: 0.7, spike_l: 0.7 });
+Object.assign(CLIP_LEAD, { spike: 1.3, spike_l: 1.3 }); Object.assign(CLIP_TAIL, { spike: 0.7, spike_l: 0.7 });
 // 左利き（相手の#9）：右利きのスパイクを左右反対にする（経験者「左利きは右利きを反転すればいい」）。左右の骨を入れかえ、回転の y・z の向きを逆に、腰の横のずれを逆にする
 if (CLIPS.spike) {
   const C = CLIPS.spike, nb = C.bones.length, sw = C.bones.map(n => C.bones.indexOf(n.endsWith('_l') ? n.slice(0, -2) + '_r' : n.endsWith('_r') ? n.slice(0, -2) + '_l' : n));
@@ -1070,14 +1070,14 @@ function doJump() {
 
 // 味方アタッカー（トス先）
 const H = {
-  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-4.6, 0, 3.6), atk: () => new V3(-3.5, 3.42, 0.6), ft: 1.25 },
+  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-5.4, 0, 4.8), atk: () => new V3(-3.5, 3.42, 0.6), ft: 1.25 },
   quick: { name: 'クイック', key: '2', home: new V3(0, 0, 3.0),
            prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)),
            atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.30 },
   right: { name: 'ライト',   key: '3', home: new V3(4.0, 0, 4.4),
-           prep: () => setterFront() ? new V3(3.9, 0, 6.8) : new V3(4.6, 0, 3.6),
+           prep: () => setterFront() ? new V3(4.2, 0, 8.0) : new V3(5.4, 0, 4.8),
            atk:  () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6), ft: 1.0 },
-  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 6.6), atk: () => new V3(-0.8, 3.32, 3.6), ft: 1.05 },
+  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 8.0), atk: () => new V3(-0.8, 3.32, 3.6), ft: 1.05 },
 };
 const ORDER = ['left', 'quick', 'right', 'pipe'];
 // ================= トスの種類 =================
@@ -1087,7 +1087,7 @@ const VARS = {
   left: {
     // オープンの打点の高さ＝最高到達点3m50の手でとらえるボールの中心（経験者 2026-12-05）。後衛から打つオープンは前へ跳ぶぶん12cm低い
     open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.42, 0.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => new V3(-3.6, 3.42, 0.55) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => new V3(-3.6, 3.42, 0.55) },
     // Aセミ＝AクイックとBクイックの間（セミは打つ場所で呼び分ける：A〜Bの間＝Aセミ、B〜平行＝Bセミ、C〜D＝Cセミ、D〜平行＝Dセミ。経験者 2026-12-04）。Aクイックの囮の一拍あとに打つので、事実上の時間差
     semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
     // ライト側のセミ（移動）：ライトがレフト側へ入ったとき、レフトはセッターの背中を回ってライト側のセミを打てる（経験者、2026-12-04。ライトが前衛のときだけ）
@@ -1099,7 +1099,7 @@ const VARS = {
   },
   right: {
     open: { name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.7, 3.42, 0.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6) },
     // Cセミ＝セッターの後ろ、CクイックとDクイックの間（前衛のときだけ）。Cクイックの囮の一拍あと
     semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
     // レフト側のセミ（移動時間差）：ライトがミドルの囮（AかB）の後ろを回ってレフト側へ入り、セミを打つ（経験者が見せてくれた動画、2026-12-04。ライトが前衛のときだけ）
@@ -1110,7 +1110,7 @@ const VARS = {
   },
   pipe: {
     open: { name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.32, 3.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.2, offTol: 0.6, pos: () => new V3(-0.8, 3.32, 3.6) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
+    par:  { name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.45, offTol: 0.6, pos: () => new V3(-0.8, 3.32, 3.6) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
     // バックレフト：後衛の左（3mラインの後ろ）から打つバックアタック。レフトの選手と重ならないよう少し内側
     // ビック（経験者 2026-12-04）：後衛のファーストテンポ。クイックと同じ時刻に踏み切り、前へ跳ぶぶん打つのはクイックより0.12秒遅い。打つ横の位置は各クイックの真後ろ
     bickA: { name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.32, 3.3) },
