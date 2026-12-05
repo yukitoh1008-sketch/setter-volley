@@ -147,7 +147,7 @@
 
 </style>
 <script src="assets/player_body_v2.js"></script>
-<script src="assets/setter_anims_v1.js?v=20261204"></script>
+<script src="assets/setter_anims_v1.js?v=20261205"></script>
 <script src="assets/recv_anims_v1.js?v=20261205"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -675,6 +675,21 @@ const CLIP_LEAD = { set: 0.55, jumpset: 0.75, backset: 0.55, sideset: 0.55, side
 Object.assign(CLIP_LEAD, { block: 1.2, block_r: 1.2, blockin: 0.55, blockin_r: 0.55, blockjump: 0.3, blockjump_r: 0.3 });
 Object.assign(CLIP_TAIL, { block: 0.84, block_r: 0.84, blockin: 0.84, blockin_r: 0.84, blockjump: 0.84, blockjump_r: 0.84 });
 for (const [a, b] of [['blockin', 'block'], ['blockin_r', 'block_r'], ['blockjump', 'block'], ['blockjump_r', 'block_r']]) if (CLIPS[b]) CLIPS[a] = CLIPS[b];
+// スパイク（経験者と14枚決めた形。tools/make_spike_anim_v1.py）：打つ瞬間の0.8秒前（3歩目の大きな踏み込み）から流し、打ってから0.7秒で終わり
+// 動きの側の浮き（1.52m）はゲームのジャンプと差しかえるので、手が打点に届くには「打点の高さ − SPIKE_UP」だけ跳ぶ
+Object.assign(CLIP_LEAD, { spike: 0.8, spike_l: 0.8 }); Object.assign(CLIP_TAIL, { spike: 0.7, spike_l: 0.7 });
+// 左利き（相手の#9）：右利きのスパイクを左右反対にする（経験者「左利きは右利きを反転すればいい」）。左右の骨を入れかえ、回転の y・z の向きを逆に、腰の横のずれを逆にする
+if (CLIPS.spike) {
+  const C = CLIPS.spike, nb = C.bones.length, sw = C.bones.map(n => C.bones.indexOf(n.endsWith('_l') ? n.slice(0, -2) + '_r' : n.endsWith('_r') ? n.slice(0, -2) + '_l' : n));
+  const q = new Float32Array(C.q.length), p = Float32Array.from(C.p);
+  for (let f = 0; f < C.n; f++) for (let j = 0; j < nb; j++) { const a = (f * nb + sw[j]) * 4, b = (f * nb + j) * 4; q[b] = C.q[a]; q[b + 1] = -C.q[a + 1]; q[b + 2] = -C.q[a + 2]; q[b + 3] = C.q[a + 3]; }
+  for (let f = 0; f < C.n; f++) p[f * 3] = -C.p[f * 3];
+  CLIPS.spike_l = { ...C, q, p };
+}
+const SPIKE_UP = 1.905;
+const spikeJump = ty => CLIPS.spike ? Math.max(0.5, ty - SPIKE_UP) : 0.8 + Math.max(0, ty - 3.3);
+function stopSpikeClip(g) { SET_EVENTS = SET_EVENTS.filter(e => !(e.g === g && (e.name === 'spike' || e.name === 'spike_l'))); }
+function spikeClip(g, tc, lefty = false) { stopSpikeClip(g); if (CLIPS.spike) addSetEvent(g, lefty ? 'spike_l' : 'spike', tc); }
 // ================= レシーブ・ディグの動き（Blender で作った5つの姿勢。経験者、2026-12-05「レシーブ・ディグを一旦ゲームに入れよう」「せっかくツール作ったからそれ生かして」） =================
 // tools/make_recv_anims_v1.py が作る assets/recv_anims_v1.js。レシーブ姿勢ツール（20261205_レシーブ姿勢ツール_v1.html）と同じやり方で、
 // ボールが来る位置（体の左右・高さ）に近い4つの形を混ぜ、その選手だけの動きを作って、トスと同じ「触れる時刻に合わせて流す」動きにする
@@ -1007,6 +1022,12 @@ function animatePeople(dt) { for (const g of PEOPLE) animatePerson(g, dt); }
 // ================= ゲーム状態 =================
 const me = { pos: new V3(1.2, 0, 1.6), vel: new V3(), yaw: 0, pitch: 0, handPush: 0, jumpT: -99, y: 0 };
 const JUMP_H = 0.5, JUMP_HALF = 0.32; // ジャンプの高さ(m)と、頂点までの時間(秒)
+// 自分がスパイクを打つとき（リベロからのトス）だけは、アタッカーと同じくらい高く跳ぶ（経験者 2026-12-05）。頂点までの時間は高さに合わせて長い
+const SPIKE_JUMP_H = 0.92, SPIKE_JUMP_HALF = 0.43, SPIKE_ARM = 0.3;
+// ブロックのジャンプ：全員（自分・味方・相手）の指先の最高到達点を3m30にそろえる（経験者 2026-12-05）。ブロックの動きの指先は、ジャンプの高さ＋2.23m
+const BLOCK_REACH = 3.30, BLOCK_JUMP_H = BLOCK_REACH - 2.23, BLOCK_JUMP_HALF = 0.40;
+const meBlocking = () => rally.phase === 'defense' && setterFront() && me.pos.z < 1.6;
+const spikeHand = () => handPoint().add(new V3(0, SPIKE_ARM, 0));
 const facing = () => new V3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
 const handPoint = () => { const f = facing(); return new V3(me.pos.x + f.x * 0.12, 2.2 + me.y, me.pos.z + f.z * 0.12); };
 // 打点：ボールの通り道のうち、手の高さ（ジャンプ中は高くなる）を下りながら通る地点
@@ -1035,27 +1056,28 @@ function doDive() {
   later(0.3, () => burst({ dur: 0.2, vol: 0.4, type: 'lowpass', freq: 280, wet: 0.3 }));
 }
 function doJump() {
-  if (game.state !== 'play' || game.paused || me.y > 0.01 || now - me.jumpT < JUMP_HALF * 2) return;
+  if (game.state !== 'play' || game.paused || me.y > 0.01 || now - me.jumpT < (me.jhalf || JUMP_HALF) * 2) return;
   if (me.dive && now - me.dive.t0 < DIVE_T) return; // フライング中は跳べない
   me.jumpT = now; SND.jump();
+  const spk = rally.phase === 'meSpike', blk = meBlocking(); me.jh = spk ? SPIKE_JUMP_H : blk ? BLOCK_JUMP_H : JUMP_H; me.jhalf = spk ? SPIKE_JUMP_HALF : blk ? BLOCK_JUMP_HALF : JUMP_HALF;
   if (rally.phase === 'defense' && setterFront() && me.pos.z < 1.6 && rally.def && rally.oppAtk && isFinite(rally.oppAtk.t)) {
     // アシスト：自分の側からの攻撃は利き腕の正面へ、それ以外はミドルの右に肩を並べる位置へ。1m以内のときだけ、最大40cm寄せる
     const tgt = rally.def.me.main ? rally.def.me.p.x : H.quick.pos.x + BLOCK_GAP, d = tgt - me.pos.x;
     if (Math.abs(d) < 1.0) me.blockAssist = { dx: clamp(d, -0.4, 0.4), t0: now };
   }
-  if (rally.phase === 'defense' && setterFront() && me.pos.z < 1.6) blockClip(meBody, Math.abs(me.vel.x) > 0.6 ? me.vel.x : 0.01, now + JUMP_HALF, true); // ブロックの動き（踏み切りから）
+  if (rally.phase === 'defense' && setterFront() && me.pos.z < 1.6) blockClip(meBody, Math.abs(me.vel.x) > 0.6 ? me.vel.x : 0.01, now + me.jhalf, true); // ブロックの動き（踏み切りから）
 }
 
 // 味方アタッカー（トス先）
 const H = {
-  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-4.6, 0, 3.6), atk: () => new V3(-3.5, 3.05, 0.6), ft: 1.25 },
+  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-4.6, 0, 3.6), atk: () => new V3(-3.5, 3.42, 0.6), ft: 1.25 },
   quick: { name: 'クイック', key: '2', home: new V3(0, 0, 3.0),
            prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)),
-           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.30 },
+           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.30 },
   right: { name: 'ライト',   key: '3', home: new V3(4.0, 0, 4.4),
            prep: () => setterFront() ? new V3(3.9, 0, 6.8) : new V3(4.6, 0, 3.6),
-           atk:  () => setterFront() ? new V3(3.3, 3.0, 3.6) : new V3(3.6, 3.05, 0.6), ft: 1.0 },
-  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 6.6), atk: () => new V3(-0.8, 3.0, 3.6), ft: 1.05 },
+           atk:  () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6), ft: 1.0 },
+  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 6.6), atk: () => new V3(-0.8, 3.32, 3.6), ft: 1.05 },
 };
 const ORDER = ['left', 'quick', 'right', 'pipe'];
 // ================= トスの種類 =================
@@ -1063,52 +1085,53 @@ const ORDER = ['left', 'quick', 'right', 'pipe'];
 // tol＝トスの瞬間のずれの許容（速いトスだけ）、offTol＝トスが打点からずれても打てる距離、tempo＝速さ
 const VARS = {
   left: {
-    open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.3, 0.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => new V3(-3.6, 2.95, 0.55) },
+    // オープンの打点の高さ＝最高到達点3m50の手でとらえるボールの中心（経験者 2026-12-05）。後衛から打つオープンは前へ跳ぶぶん12cm低い
+    open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.42, 0.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => new V3(-3.6, 3.42, 0.55) },
     // Aセミ＝AクイックとBクイックの間（セミは打つ場所で呼び分ける：A〜Bの間＝Aセミ、B〜平行＝Bセミ、C〜D＝Cセミ、D〜平行＝Dセミ。経験者 2026-12-04）。Aクイックの囮の一拍あとに打つので、事実上の時間差
-    semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
     // ライト側のセミ（移動）：ライトがレフト側へ入ったとき、レフトはセッターの背中を回ってライト側のセミを打てる（経験者、2026-12-04。ライトが前衛のときだけ）
     // Bクイック（レフト）：ミドルのBクイックと同じ速さ・同じ位置を、レフトが打つ。ミドルはAかCなど別のクイックで囮（経験者、2026-12-04）
-    B: { name: 'Bクイック（レフト）', short: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)) },
+    B: { name: 'Bクイック（レフト）', short: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.45, 2.6)) },
     // Bセミ＝Bクイックとレフトの平行の間（経験者 2026-12-04）
-    bsemi: { name: 'Bセミ', short: 'Bセミ', tempo: '速め', ft: 0.66, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp((b.x - 2.5 - 3.6) / 2, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
-    rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    bsemi: { name: 'Bセミ', short: 'Bセミ', tempo: '速め', ft: 0.66, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp((b.x - 2.5 - 3.6) / 2, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
+    rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
   },
   right: {
-    open: { name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.2, 3.6) : new V3(3.7, 3.3, 0.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.0, 3.6) : new V3(3.6, 3.05, 0.6) },
+    open: { name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.7, 3.42, 0.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.2, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6) },
     // Cセミ＝セッターの後ろ、CクイックとDクイックの間（前衛のときだけ）。Cクイックの囮の一拍あと
-    semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
     // レフト側のセミ（移動時間差）：ライトがミドルの囮（AかB）の後ろを回ってレフト側へ入り、セミを打つ（経験者が見せてくれた動画、2026-12-04。ライトが前衛のときだけ）
     // 遠くから走るので早めに助走を始める（lead）。via＝囮のミドルの後ろを通る道筋
     // Cクイック（ライト）：ミドルのCクイックと同じ速さ・同じ位置（セッターのすぐ後ろ）を、ライトが打つ。ライトが前衛のときだけ（経験者、2026-12-04）
-    C: { name: 'Cクイック（ライト）', short: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)) },
-    lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 2.95, clamp(b.z - 0.25, 0.5, 2.6)) },
+    C: { name: 'Cクイック（ライト）', short: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)) },
+    lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
   },
   pipe: {
-    open: { name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.2, 3.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.2, offTol: 0.6, pos: () => new V3(-0.8, 3.0, 3.6) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
+    open: { name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.32, 3.6) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.2, offTol: 0.6, pos: () => new V3(-0.8, 3.32, 3.6) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
     // バックレフト：後衛の左（3mラインの後ろ）から打つバックアタック。レフトの選手と重ならないよう少し内側
     // ビック（経験者 2026-12-04）：後衛のファーストテンポ。クイックと同じ時刻に踏み切り、前へ跳ぶぶん打つのはクイックより0.12秒遅い。打つ横の位置は各クイックの真後ろ
-    bickA: { name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.0, 3.3) },
-    bickB: { name: 'Bビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.51, ft: 0.48, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, 3.3) },
-    bickC: { name: 'Cビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.0, 3.3) },
+    bickA: { name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.32, 3.3) },
+    bickB: { name: 'Bビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.51, ft: 0.48, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.32, 3.3) },
+    bickC: { name: 'Cビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.32, 3.3) },
     // バックブロード：パイプの位置あたりから右（セッターの後ろ側）へ流れながら、3mラインの後ろで片足踏み切り。via＝3mラインを越えない道筋
-    bbroad: { name: 'バックブロード', tempo: '速め', ft: 0.75, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, own: true, rise: 0.45, drift: 1.0, via: T => new V3(T.x - 1.6, 0, 5.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.2, -2.8, 3.8), 3.0, 3.3) },
-    bleft: { name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.0, 3.6) },
+    bbroad: { name: 'バックブロード', tempo: '速め', ft: 0.75, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, own: true, rise: 0.45, drift: 1.0, via: T => new V3(T.x - 1.6, 0, 5.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.2, -2.8, 3.8), 3.32, 3.3) },
+    bleft: { name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.32, 3.6) },
   },
   quick: {
-    A: { name: 'Aクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
-    B: { name: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.0, clamp(b.z - 0.25, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
-    C: { name: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
+    A: { name: 'Aクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    B: { name: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    C: { name: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
     // ブロード（移動攻撃）：セッターの前側から背中の後ろを横切ってライト側へ走り、片足で踏み切って空中で横に流れながら打つ。
     // drift＝踏み切ってから打つまでに横へ流れる距離。相手ミドルを横へ引っ張る
-    broad: { name: 'ブロード', tempo: '速め', ft: 0.62, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, quick: true, drift: 1.0, pos: (b = me.pos) => new V3(clamp(b.x + 2.4, -2.8, 4.0), 3.0, clamp(b.z - 0.2, 0.5, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.5, 3.0), 0, clamp(b.z + 1.4, 1.8, 4.2)) },
+    broad: { name: 'ブロード', tempo: '速め', ft: 0.62, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, quick: true, drift: 1.0, pos: (b = me.pos) => new V3(clamp(b.x + 2.4, -2.8, 4.0), 3.42, clamp(b.z - 0.2, 0.5, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.5, 3.0), 0, clamp(b.z + 1.4, 1.8, 4.2)) },
     // Dクイック：セッターの後ろ、約2m。Cより離れるので少し遅い
-    D: { name: 'Dクイック', tempo: '速い', ft: 0.34, rise: 0.37, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.0, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
+    D: { name: 'Dクイック', tempo: '速い', ft: 0.34, rise: 0.37, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) },
     // 一人時間差：Aクイックと同じ助走で、Aのタイミング（fakeFt）に小さく跳ぶふりをして、一拍おいて本当に跳ぶ。
     // 相手ミドルがフェイクに跳べばノーブロック。読まれると、Aより遅いぶんミドルにしっかり止められる
-    solo: { name: '一人時間差', tempo: '速め', ft: 0.68, fakeFt: 0.30, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 2.95, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    solo: { name: '一人時間差', tempo: '速め', ft: 0.68, fakeFt: 0.30, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
   },
 };
 const VAR_ORDER = { left: ['open', 'par', 'semi', 'bsemi', 'B', 'rsemi'], right: ['open', 'par', 'semi', 'C', 'lsemi'], pipe: ['open', 'par', 'bleft', 'bickA', 'bickB', 'bickC', 'bbroad'], quick: ['A', 'B', 'C', 'D', 'broad', 'solo'] };
@@ -1476,7 +1499,7 @@ function resetRally() {
   applyRotation();
   timers = []; ball.seg = null; ball.pos.set(0, -5, 0);
   rally = { phase: 'prep', passTarget: null, cooldown: 0, sel: null };
-  me.pos.set(1.2, 0, 1.6); me.vel.set(0, 0, 0); me.jumpT = -99; me.y = 0; me.dive = null;
+  me.pos.set(1.2, 0, 1.6); me.vel.set(0, 0, 0); me.jumpT = -99; me.y = 0; me.dive = null; me.jh = JUMP_H; me.jhalf = JUMP_HALF;
   for (const k of ORDER) { const h = H[k]; h.pos.copy(h.home); h.y = 0; h.plan = null; h.mesh.userData.lean = 0; }
   for (const g of PEOPLE) g.userData.dive = null; // 前のラリーのフライングを打ち切る
   libero.userData.lean = 0;
@@ -2588,7 +2611,7 @@ function meSpikeSet() {
   rally.phase = 'meSpike'; rally.track = true; SND.touch();
   game.stats.mySpikeSets = (game.stats.mySpikeSets || 0) + 1;
   flashToss('リベロがあなたへ上げた！ 助走して跳んで打とう', '#9dffcf');
-  const Q = ball.pos.clone(), Hp = new V3(clamp(me.pos.x, 1.6, 3.6), NET_H + 0.2, 0.6), tf = 1.75; // 高いトス。打点の高さ（白帯の20cm上）を通るまで1.75秒
+  const Q = ball.pos.clone(), Hp = new V3(clamp(me.pos.x, 1.6, 3.6), 3.42, 0.6), tf = 1.75; // 高いトス。打点の高さ（アタッカーと同じ3.42m）を通るまで1.75秒
   launch(Q, velTo(Q, Hp, tf), tf, () => {
     if (rally.phase !== 'meSpike') return;
     // 打てなかった：そのまま自分のコートのネット際に落ちる
@@ -2596,12 +2619,12 @@ function meSpikeSet() {
   });
 }
 function trySpike() {
-  if (ball.pos.y < NET_H || ball.pos.distanceTo(handPoint()) > 1.0) { SND.whiff(); rally.cooldown = now + 0.3; flashToss(me.y < 0.1 ? '跳んでから打とう' : '届かない…', '#ffe9a8'); return; }
+  if (ball.pos.y < NET_H || ball.pos.distanceTo(spikeHand()) > 1.0) { SND.whiff(); rally.cooldown = now + 0.3; flashToss(me.y < 0.1 ? '跳んでから打とう' : '届かない…', '#ffe9a8'); return; }
   rally.phase = 'dead'; SND.spike(); me.handPush = 1; game.stats.mySpikes = (game.stats.mySpikes || 0) + 1;
-  const P = ball.pos.clone(), d = P.distanceTo(handPoint()); rally.keyT = now; rally.keyFocus = P.clone();
+  const P = ball.pos.clone(), d = P.distanceTo(spikeHand()); rally.keyT = now; rally.keyFocus = P.clone();
   const blockers = B.filter(b => Math.abs(b.x - P.x) < 1.0).length; // 目の前の相手ブロック
-  const pK = clamp(0.62 - d * 0.3 + (me.y > JUMP_H * 0.7 ? 0.1 : 0) - blockers * 0.12, 0.1, 0.8);
-  const pB = clamp(0.08 + blockers * 0.08 - (me.y > JUMP_H * 0.7 ? 0.04 : 0), 0.03, 0.3);
+  const pK = clamp(0.62 - d * 0.3 + (me.y > SPIKE_JUMP_H * 0.7 ? 0.1 : 0) - blockers * 0.12, 0.1, 0.8);
+  const pB = clamp(0.08 + blockers * 0.08 - (me.y > SPIKE_JUMP_H * 0.7 ? 0.04 : 0), 0.03, 0.3);
   const r = Math.random(), how = `打点のずれ ${Math.round(d * 100)}cm・目の前のブロック ${blockers}枚`;
   if (r < pK) {
     toFloor(P, new V3(clamp(P.x + rand(-3.5, 1), -4.2, 4.2), BALL_R, -rand(1.5, 8)), 0.4, () => { game.stats.mySpikeKills = (game.stats.mySpikeKills || 0) + 1; pointTo('us', 'あなたのスパイク！', how); });
@@ -2647,7 +2670,7 @@ function oppTwo(kind, pLose, why) {
   const S = ball.pos.clone(), name = kind === 'feint' ? 'フェイント' : '強打';
   flashToss(`相手セッターのツー（${name}）！`, '#ff9090');
   // 自分のブロック：前衛で、ネット際・相手セッターの正面・ジャンプの頂点付近なら止められる。フェイントは手の上を越されることもある
-  const atNet = me.pos.z < 1.3, front = Math.abs(me.pos.x - S.x) < 1.0, high = me.y >= JUMP_H * 0.4;
+  const atNet = me.pos.z < 1.3, front = Math.abs(me.pos.x - S.x) < 1.0, high = me.y >= (me.jh || JUMP_H) * 0.4;
   if (setterFront() && atNet && front && high && Math.random() < (kind === 'hit' ? 0.85 : 0.65)) {
     const L = new V3(clamp(S.x + rand(-1, 1), -4.2, 4.2), BALL_R, rand(-2.5, -0.6));
     launch(S, velTo(S, new V3(S.x * 0.7 + me.pos.x * 0.3, 2.6, 0.1), 0.12), 0.12, () => {
@@ -2705,15 +2728,38 @@ function oppTwo(kind, pLose, why) {
     });
   }
 }
+// 相手のトスの種類（経験者 2026-12-05「敵もいろんなトスをあげるようにして」）。x は相手コートの左右（x>0 が相手から見て左＝アウトサイド、x<0 が右＝オポジット）
+// who＝打つ人（B の何番目）、tSet＝トスが飛ぶ時間、z＝打つ位置のネットからの距離、dL＝こちらが守りにくくなる分（速いトスほど拾いにくい・ブロックがそろわない）
+// パスが乱れた（pLose が低い）ときは、速いトスは使いにくく、高いトス（オープン）が増える
+const OPP_SETS = [
+  { id: 'openL', name: 'オープン（相手のレフト）', who: 2, x: () => rand(2.8, 3.8), tSet: 1.6, z: -0.7, dL: -0.06, w: p => 3 },
+  { id: 'openR', name: 'オープン（相手のライト）', who: 0, x: () => rand(-3.8, -2.8), tSet: 1.5, z: -0.7, dL: -0.06, w: p => 2 },
+  { id: 'parL', name: '平行（相手のレフト）', who: 2, x: () => rand(3.2, 3.9), tSet: 0.85, z: -0.6, dL: 0.03, w: p => 2.5 * p },
+  { id: 'parR', name: '平行（相手のライト）', who: 0, x: () => rand(-3.9, -3.2), tSet: 0.85, z: -0.6, dL: 0.03, w: p => 1.5 * p },
+  { id: 'semi', name: 'セミ', who: 2, x: () => rand(1.6, 2.2), tSet: 0.6, z: -0.6, dL: 0.05, fast: true, w: p => 1.5 * p * p },
+  { id: 'A', name: 'Aクイック', who: 1, x: () => rand(0.8, 1.2), tSet: 0.32, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 2.5 * p * p },
+  { id: 'B', name: 'Bクイック', who: 1, x: () => rand(2.2, 2.7), tSet: 0.38, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 1.2 * p * p },
+  { id: 'C', name: 'Cクイック', who: 1, x: () => rand(-1.0, -0.6), tSet: 0.32, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 1.2 * p * p },
+];
+function pickOppSet(pLose) {
+  const q = clamp((pLose - 0.3) / 0.4, 0.1, 1), ws = OPP_SETS.map(k => k.w(q)), sum = ws.reduce((a, b) => a + b, 0);
+  let r = Math.random() * sum; for (let i = 0; i < OPP_SETS.length; i++) { r -= ws[i]; if (r <= 0) return OPP_SETS[i]; }
+  return OPP_SETS[0];
+}
 function oppCounter(pLose, why) {
   if (rally.oppSet) rally.oppSet.tSet = now; // ここで相手セッターがトスを上げる
   beginDefense();
-  flashToss(why + (rally.oppAtk.b.lefty ? '<br><span style="font-size:17px">#9は左利き：打つ腕は体の右側（こちらから見て）</span>' : ''), '#ffe9a8');
-  const tSet = 1.0, S = ball.pos.clone(), A = new V3(rally.oppAtk.x, 3.1, -0.7);
-  rally.oppAtk.t = now + tSet; rally.oppAtk.b.jumpT = now + tSet;
-  if (setterFront() && game.guide) later(tSet - JUMP_HALF - 0.05, () => { if (rally.phase === 'defense') flashToss('今だ！跳べ', '#8fd8ff'); });
+  const K = pickOppSet(pLose), ax = clamp(K.x(), -4.0, 4.0), atk = B[K.who];
+  rally.oppAtk = { x: ax, t: Infinity, b: atk, kind: K, y: 3.42 }; rally.def = defenseSpots(ax); // こちらはトスを見てから守る位置を決め直す
+  for (const b of B) b.decoy = false;
+  game.stats.oppSets = game.stats.oppSets || {}; game.stats.oppSets[K.id] = (game.stats.oppSets[K.id] || 0) + 1;
+  flashToss(why + `<br><span style="font-size:17px">相手のトス：${K.name}</span>` + (atk.lefty ? '<br><span style="font-size:17px">#9は左利き：打つ腕は体の右側（こちらから見て）</span>' : ''), '#ffe9a8');
+  const tSet = K.tSet, S = ball.pos.clone(), A = new V3(ax, rally.oppAtk.y, K.z);
+  rally.oppAtk.t = now + tSet; atk.jumpT = now + tSet;
+  spikeClip(atk.mesh, now + tSet, !!atk.lefty);
+  if (setterFront() && game.guide) later(Math.max(0.02, tSet - BLOCK_JUMP_HALF - 0.05), () => { if (rally.phase === 'defense') flashToss('今だ！跳べ', '#8fd8ff'); });
   SND.touch();
-  launch(S, velTo(S, A, tSet), tSet, () => resolveOppSpike(pLose, why));
+  launch(S, velTo(S, A, tSet), tSet, () => resolveOppSpike(clamp(pLose + K.dL, 0.1, 0.9), why));
 }
 function resolveOppSpike(pLose, why) {
   SND.spike();
@@ -2725,7 +2771,7 @@ function resolveOppSpike(pLose, why) {
   let meBlock = false, missWhy = 'ディフェンス位置（青い円）に戻れていない';
   if (setterFront()) {
     // 自分のブロック：ネット際で、打つ位置の正面にいて、ジャンプの頂点付近なら成立
-    const atNet = me.pos.z < 1.3, front = Math.abs(me.pos.x - P.x) < 0.9, high = me.y >= JUMP_H * 0.5;
+    const atNet = me.pos.z < 1.3, front = Math.abs(me.pos.x - P.x) < 0.9, high = me.y >= (me.jh || JUMP_H) * 0.5;
     meBlock = atNet && front && high;
     if (meBlock) n++;
     inPos = meBlock || (atNet && !front);
@@ -3587,9 +3633,9 @@ function update(dt) {
   }
   if (rally.holdPos) mv.set(0, 0, 0); // サーブが打たれるまでは動かない
   // ジャンプ中は向きを変えられないが、踏み切った勢いのまま進む
-  const ju = (now - me.jumpT - JUMP_HALF) / JUMP_HALF;
+  const ju = (now - me.jumpT - (me.jhalf || JUMP_HALF)) / (me.jhalf || JUMP_HALF);
   const wasAir = me.y > 0;
-  me.y = Math.abs(ju) < 1 ? JUMP_H * (1 - ju * ju) : 0;
+  me.y = Math.abs(ju) < 1 ? (me.jh || JUMP_H) * (1 - ju * ju) : 0;
   if (wasAir && me.y === 0) SND.land();
   // 走っていて急に向きを変えた・止まった・走り出したときにシューズが「キュッ」と鳴る
   const dS = me.dive ? now - me.dive.t0 : 99;
@@ -3658,6 +3704,7 @@ function update(dt) {
   rescueCheck(); const resc = rescueNow();
   for (const k of ORDER) {
     const h = H[k], arms = h.mesh.userData.arms;
+    if (h._spk != null && (!h.plan || h.plan.tp !== h._spk) && now < h._spk) { stopSpikeClip(h.mesh); h._spk = null; }
     const airborne = h.plan && now < h.plan.tp + 0.33; // スパイクの空中にいる間はフォローに入れない
     const cov = rally.coverage && rally.coverage.assign[k] && (rally.phase === 'set' || rally.phase === 'dead') && (!h.plan || now > h.plan.tp + 0.3);
     const prepTarget = () => rally.aiServer === k ? h.pos : (game.serving === 'us' && serveNetWait() && frontMates().includes(k)) ? new V3(NET_WAIT[k], 0, 0.6) : (rally.recvSpots && rally.recvSpots[k] && (rally.phase === 'prep' || rally.phase === 'serve')) ? rally.recvSpots[k] : rally.phase === 'prep' ? h.home : h.prep();
@@ -3671,7 +3718,7 @@ function update(dt) {
       arms[0].rotation.x = arms[1].rotation.x = 1.4; // 腕を前へ伸ばす
     } else if (rally.phase === 'defense' && rally.def) {
       const sp = rally.def[k], tA = rally.oppAtk.t, px0 = h.pos.x, tx = blockTargetX(sp);
-      if (sp.block && isFinite(tA) && h._clipT !== tA) { h._clipT = tA; h._blk = blockClip(h.mesh, tx - h.pos.x, tA + 0.05); h._blk.x0 = h.pos.x; h._blk.dx = tx - h.pos.x; h._jumpH = h._blk.far ? 0.7 : 0.63; }
+      if (sp.block && isFinite(tA) && h._clipT !== tA) { h._clipT = tA; h._blk = blockClip(h.mesh, tx - h.pos.x, tA + 0.05); h._blk.x0 = h.pos.x; h._blk.dx = tx - h.pos.x; h._jumpH = BLOCK_JUMP_H; }
       if (sp.followMe && h._blk && h.y === 0) h._blk.dx = tx - h._blk.x0; // 跳ぶまでは、自分の動きに合わせて行き先を直す（空中では横へ動けない）
       if (sp.block && h._blk && h._clipT === tA) { h.pos.x = h._blk.x0 + h._blk.dx * blockFrac(h._blk, now); h.pos.z += (sp.p.z - h.pos.z) * Math.min(1, 6 * dt); } // 横は動きの足の運びどおり、前後はネットへ寄る
       else if (sp.block && !isFinite(tA)) moveTo(h.pos, new V3(h.pos.x, 0, sp.p.z), 4.8 * dt); // トスが上がるまでは、横へは動かずネット際で待つ
@@ -3682,7 +3729,7 @@ function update(dt) {
         for (const o of FRONT3) if (o !== k && rally.def[o].block && H[o].pos.z < 1.3) keepSide(h.pos, px0, H[o].pos.x);
       }
       const u = (now - tA - 0.05) / 0.33;
-      h.y = sp.block && Math.abs(u) < 1 ? (h._jumpH || 0.7) * (1 - u * u) : 0;
+      h.y = sp.block && Math.abs(u) < 1 ? (h._jumpH || BLOCK_JUMP_H) * (1 - u * u) : 0;
       // ブロッカーは両手をネットの上へ、拾う人は腕を前に出して構える
       arms[0].rotation.x = arms[1].rotation.x = sp.block ? (h.y > 0 ? 3.0 : 2.5) : 0.9;
     } else if (cov) {
@@ -3699,7 +3746,8 @@ function update(dt) {
           if (a < 0.5) h.pos.lerpVectors(p.from, p.via, a / 0.5); else h.pos.lerpVectors(p.via, p.to, (a - 0.5) / 0.5);
         } else h.pos.lerpVectors(p.from, p.to, a);
         if (p.drift && now > p.t1) h.pos.x = p.to.x + p.drift * clamp((now - p.t1) / Math.max(0.05, p.tp - p.t1), 0, 1); // ブロード：片足で踏み切って横へ流れる
-        const u = (now - p.tp) / (p.rise || 0.33), jy = Math.abs(u) < 1 ? 0.8 * (1 - u * u) : 0; // 踏み切り（tp−rise）から打点（tp）へ上がって下りる
+        if (isFinite(p.tp) && h._spk !== p.tp && now < p.tp && now > (p.fake ? p.fake + 0.2 : p.tp - CLIP_LEAD.spike - 0.02)) { spikeClip(h.mesh, p.tp); h._spk = p.tp; }
+        const u = (now - p.tp) / (p.rise || 0.33), pk = spikeJump(rally.sel === k && rally.T ? rally.T.y : varDef(k).pos().y), jy = Math.abs(u) < 1 ? pk * (1 - u * u) : 0; // 踏み切り（tp−rise）から打点（tp）へ上がって下りる
         const uf = p.fake ? (now - p.fake) / 0.2 : 9;
         if (jy > 0) { h.y = jy; arms[0].rotation.x = 2.6; arms[1].rotation.x = now < p.tp ? 3.0 : 0.6; } // 跳んで、打つ腕を振り下ろす
         else if (Math.abs(uf) < 1) { h.y = 0.28 * (1 - uf * uf); arms[0].rotation.x = arms[1].rotation.x = 2.4; } // 一人時間差：小さく跳ぶふり（両腕を上げる）
@@ -3761,12 +3809,12 @@ function update(dt) {
     else if (game.oppF && game.oppF.recv) { const R = [[-3.4, -2.0], [0.8, -1.1], [2.7, -5.5]][bi]; goal = R[0]; zGoal = R[1]; sp = zSp = 3; } // 受ける並び：アウトサイドは下がって受け、オポジットとミドルはネット寄りで待つ
     else if (rally.phase === 'joust' && rally.joust) { goal = b === rally.joust.b ? rally.joust.x : b.home; sp = 3; }
     else if (rally.phase === 'defense' && rally.oppAtk) {
-      goal = b === rally.oppAtk.b ? clamp(rally.oppAtk.x + (b.lefty ? -0.3 : 0.3), -4.4, 4.4) : b.home; sp = 4; // 右利きは腕が体のこちらから見て左（-x）側
+      goal = b === rally.oppAtk.b ? clamp(rally.oppAtk.x + (b.lefty ? -0.3 : 0.3), -4.4, 4.4) : b.home; sp = b === rally.oppAtk.b && rally.oppAtk.kind && rally.oppAtk.kind.quick ? 9 : 4; // クイックはトスの前から打つ場所へ走り込んでいる（トスが0.3秒しかないので横へ速く） // 右利きは腕が体のこちらから見て左（-x）側
       if (b === rally.oppAtk.b) {
         // B9：相手アタッカーはネットから離れて待ち、トスに合わせて助走して跳ぶ
         const tH = rally.oppAtk.t;
-        if (!isFinite(tH) || now < tH - 0.95) zGoal = -3.2;
-        else { zGoal = -0.75; zSp = Math.min(8, Math.abs(b.z - zGoal) / Math.max(0.05, tH - 0.33 - now)); approaching = now < tH - 0.33; }
+        if (!isFinite(tH) || now < tH - 0.95) zGoal = rally.oppAtk.kind && rally.oppAtk.kind.quick ? -1.6 : -3.2; // クイックはネットの近くから入る
+        else { zGoal = (rally.oppAtk.kind ? rally.oppAtk.kind.z : -0.7) - 0.3; zSp = Math.min(8, Math.abs(b.z - zGoal) / Math.max(0.05, tH - 0.33 - now)); approaching = now < tH - 0.33; } // ボールが体の0.3m前に来る位置で跳ぶ（スパイクの動きの打つ形）
       } else {
         // 囮：トスが来ない前衛も下がってから本気で助走する。ミドルはクイックの囮で先に跳ぶ
         const tH = rally.oppAtk.t;
@@ -3792,11 +3840,12 @@ function update(dt) {
     const dz = zGoal - b.z; b.z += Math.sign(dz) * Math.min(Math.abs(dz), zSp * dt);
     if (Math.abs(d) < 0.01) b._xRest = b.x; // 止まっている位置（ここから動いた量で、助走つきかを決める）
     if (b.jumpT !== b._clipT) {
-      b._clipT = b.jumpT; b._jumpH = 0.75;
+      b._clipT = b.jumpT; b._jumpH = 0.87;
       const atkJump = rally.phase === 'defense' && rally.oppAtk && (b === rally.oppAtk.b || b.decoy); // スパイクの跳び・囮の跳びは別の動き
-      if (b.jumpT > now - 0.05 && !atkJump) b._jumpH = blockClip(b.mesh, goal - (b._xRest ?? b.x), b.jumpT).far ? 0.75 : 0.68;
+      if (atkJump && b === rally.oppAtk.b) b._jumpH = spikeJump(rally.oppAtk.y || 3.42);
+      if (b.jumpT > now - 0.05 && !atkJump) { blockClip(b.mesh, goal - (b._xRest ?? b.x), b.jumpT); b._jumpH = BLOCK_JUMP_H; }
     }
-    const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? (b._jumpH || 0.75) * (1 - u * u) : 0;
+    const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? (b._jumpH || 0.87) * (1 - u * u) : 0;
     const arms = b.mesh.userData.arms;
     const recvPose = (game.oppF && game.oppF.recv && bi === 2) || (rally.serveRecv && rally.serveRecv.b === b), waitPose = game.oppF && game.oppF.recv && bi !== 2;
     const offPose = b.z < -1.6 && !approaching && rally.phase !== 'defense';
