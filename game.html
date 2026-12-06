@@ -290,9 +290,12 @@ const setTarget = () => { const p = matchRule().points; return p[Math.min(game.s
 const isFinalSet = () => game.sets.us === matchRule().toWin - 1 && game.sets.opp === matchRule().toWin - 1;
 const isSetWon = (a, b) => a >= setTarget() && a - b >= 2;
 const ASSIST_R = 1.6; // 落下点からこの距離以内ならトスできる（＋自動で落下点に寄る）
-const rand = (a, b) => a + Math.random() * (b - a);
+/* ゲームの動きに使う乱数。ふだんは Math.random と同じ。点検の道具（tools/repro_v1.js）が __vb.setRandom で番号つきの乱数に差しかえる。
+   なぜ：経験者 2026-12-06「順に全部」（同じバグを何度でも起こせる道具）。Math.random ごと差しかえると、描画ライブラリが部品を作るときの乱数まで数に入り、同じ番号でもラリーがずれた */
+let grnd = Math.random;
+const rand = (a, b) => a + grnd() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const pick = a => a[Math.floor(Math.random() * a.length)];
+const pick = a => a[Math.floor(grnd() * a.length)];
 
 // ================= 描画の土台 =================
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
@@ -596,7 +599,7 @@ function makePerson(shirt, label, labelColor, faceOpt = null, opts = {}) {
   if (label) { const sp = makeLabel(label, labelColor); sp.position.y = 2.35; g.add(sp); g.userData.label = sp; }
   // ゲームの処理が角度を書き込む「腕の指示」。画面には出さない（実際の肩は animatePerson が動かす）
   g.userData.arms = [new THREE.Object3D(), new THREE.Object3D()];
-  g.userData.rig = { body, hips, spine, head, legs, sh, el, face, phase: Math.random() * 6, crouch: 0, lean: 0, svx: 0, svz: 0, px: null, pz: null, py: 0, landT: -9 };
+  g.userData.rig = { body, hips, spine, head, legs, sh, el, face, phase: grnd() * 6, crouch: 0, lean: 0, svx: 0, svz: 0, px: null, pz: null, py: 0, landT: -9 };
   g.userData.kit = opts.hero ? 'hero' : shirt === 0xd04040 ? 'opp' : shirt === 0xe8c33a ? 'oppLib' : shirt === 0x2bb673 ? 'usLib' : 'us'; g.userData.look = opts.look ?? PEOPLE.length;
   scene.add(g); PEOPLE.push(g); if (BODY) attachBody(g); return g;
 }
@@ -657,9 +660,16 @@ function poseBody(g) {
     const fwd = _pa[0].set(0, 0, -r.face).applyQuaternion(g.quaternion).setY(0).normalize().clone();
     for (const k of ['l', 'r']) palmToNet(g, M, k, fwd);
   }
+  g.userData.bpAct = null;
   applyClip(g, M);
-  gaitLock(g, M, flip);
-  poseFade(g, M);
+  /* 動きが急に打ち切られたときの足止め（cut-hold）と、形をつなぐ間に止めた足を戻す処理（poseFade keep）は、2026-12-06 最後の見張り（footFinal）に役目を引き継いで消した。
+     点検（tools/check_all_v1.js）で、2つを切ったほうが床の足のすべり（4cm超）が3回→0回に減った（経験者 2026-12-06「順に全部」） */
+  /* 体の形をなめらかにつなぐ（poseFade）のを先にして、そのあとで足止め（blockPin・gaitLock）をかける。
+     なぜ：経験者 2026-12-06「全て直して」。足止めのあとでつないでいたので、動きが打ち切られたとき足止めがつなぐ前の足の位置で判断し、つないだあとの足が床を1コマ20〜50cm流れていた */
+  if (window.__fadeLast) { if (!replay && (g.userData.bpAct != null || g.userData.bp)) blockPin(g, M, now, !!g.userData.bpAct); gaitLock(g, M, flip); poseFade(g, M); }
+  else { poseFade(g, M); if (!replay && (g.userData.bpAct != null || g.userData.bp)) blockPin(g, M, now, !!g.userData.bpAct); gaitLock(g, M, flip); }
+  if (!replay && g !== meBody && !window.__noFootFinal) footFinal(g, M); // 最後の見張り：床の足が横へ流れていたら止める
+  if (!replay) { const fd = g.userData.fd || (g.userData.fd = { l: [0, 0, 0, 0], r: [0, 0, 0, 0] }); fd.T = now; for (const k of ['l', 'r']) { const A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()); fd[k][0] = A.x; fd[k][1] = A.z; fd[k][2] = Math.min(A.y, Bl.y); fd[k][3] = Math.atan2(Bl.x - A.x, Bl.z - A.z); } } // このコマに見えた足の位置・向き（次のコマで止めなおすときに使う）
   if (r.turnSpine || r.turnHead) { twistYaw(M.map.spine_03, r.turnSpine); twistYaw(M.map.head, r.turnHead); } // 着地でボールへ向く：肩と頭が先に回る
 }
 // ================= トスの動き（Blender で作った骨23本の動き） =================
@@ -782,6 +792,12 @@ function swingArc(S, k, tau) {
   if (nb == null) return 0; if (pe == null) pe = nb - 0.3;
   const ph = clamp((tau - pe) / Math.max(0.05, nb - pe), 0, 1); return 0.08 * Math.sin(Math.PI * ph);
 }
+// 床に止めている足は、向き（つま先の向き）も止める
+// なぜ：経験者 2026-12-06「直して」（助走の1歩目のずれ）。足首は止まっていても、走りながら体の向きを変えると足の向きが体について回り、止めた足のつま先が床の上を最大20cm回っていた
+const _fyA = new V3(), _fyB = new V3(), _fyQ = new THREE.Quaternion(), _UPY = new V3(0, 1, 0);
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+function footYaw(M, k) { M.map['foot_' + k].getWorldPosition(_fyA); M.map['ball_' + k].getWorldPosition(_fyB); return Math.atan2(_fyB.x - _fyA.x, _fyB.z - _fyA.z); }
+function rotFootYaw(M, k, a) { if (window.__noFootYaw || !a || !isFinite(a)) return; rotWorld(M.map['foot_' + k], _fyQ.setFromAxisAngle(_UPY, a)); }
 function footLock(g, M, T, active, name, tau) {
   if (window.__noFootLock) return; // 試験用：足合わせを切って元の動きを見る
   const ud = g.userData, st = ud.fl || (ud.fl = { l: {}, r: {} }), I = {}, S = stanceOf(name); ud.flT = T; // このコマで足合わせ（footLock）が動いたか
@@ -795,10 +811,16 @@ function footLock(g, M, T, active, name, tau) {
   for (const k of ['l', 'r']) {
     const s = st[k], me = I[k];
     const on = active && S.some(([f, a, b]) => f === k && tau >= a && tau <= b); // 床についている足（動きの元データのコマから）
-    if (on && !s.on) { if (s.pre) { s.x = s.px; s.z = s.pz; s.t = T - 1; s.pre = false; } else { s.x = me.A.x; s.z = me.A.z; s.t = T; } } // 着地の直前に止めていたら、その位置にそのまま下ろす
-    if (!on && s.on) { s.rel = T; } // 離れた瞬間：止めていたずれを0.08秒で戻す
+    if (on && !s.on) { const G = ud.gl && ud.gl[k], Pl = G && G.pl, ny = footYaw(M, k);
+      if (G && G.on && G.x != null) { s.x = G.x; s.z = G.z; s.yw = G.yw ?? ny; s.t = T - 1; }
+      else if (s.pre) { s.x = s.px; s.z = s.pz; s.yw = ny; s.t = T - 1; } // 着地の直前に止めていたら、その位置にそのまま下ろす
+      else if (Pl && Pl.x != null && Pl.st == null) { s.x = Pl.x; s.z = Pl.z; s.yw = Pl.yw ?? ny; s.t = T - 1; }
+      else { s.x = me.A.x; s.z = me.A.z; s.yw = ny; s.t = T; }
+      s.pre = false;
+    } /* 走り（gaitLock）・置いた足（plantStep）で止めていた足は、その位置・向きのまま引き継ぐ。別の位置で止め直すと、走りから助走へ切りかわるとき足が1コマ約10cm跳んでいた（2026-12-06「直して」） */
+    if (!on && s.on) { s.rel = T; s.dy = s.yw != null ? wrapA(s.yw - footYaw(M, k)) : 0; } // 離れた瞬間：止めていたずれを0.08秒で戻す
     s.on = on;
-    if (on) { const wi = clamp((T - s.t) / 0.012, 0, 1); s.ox = (s.x - me.A.x) * wi; s.oz = (s.z - me.A.z) * wi; s.oy = FOOT_FLOOR - me.low; legIK(M, k, new V3(me.A.x + s.ox, me.A.y + s.oy, me.A.z + s.oz)); }
+    if (on) { const wi = clamp((T - s.t) / 0.012, 0, 1); s.ox = (s.x - me.A.x) * wi; s.oz = (s.z - me.A.z) * wi; s.oy = FOOT_FLOOR - me.low; legIK(M, k, new V3(me.A.x + s.ox, me.A.y + s.oy, me.A.z + s.oz)); if (s.yw != null) rotFootYaw(M, k, wrapA(s.yw - footYaw(M, k)) * wi); }
     else {
       // 浮いている足：離れた直後は止めていたずれを0.08秒で戻す。どのときも床より下へは沈ませない（動きの元データは体が沈むぶん足も下がるため）
       const up = active ? Math.max(0, FOOT_FLOOR + swingArc(S, k, tau) - me.low) : 0;
@@ -806,42 +828,69 @@ function footLock(g, M, T, active, name, tau) {
       // なぜ：経験者 2026-12-06「直して」（最後の踏み込み）。動きの元データでは足が前へ振られたまま床に着くので、着く瞬間に足が10〜18cm床をすっていた
       const pre = active && me.low + up < FOOT_FLOOR + 0.03 && S.some(([f, a]) => f === k && a > tau && a - tau < 0.08);
       if (pre && !s.pre) { s.px = me.A.x; s.pz = me.A.z; }
-      if (!pre && s.pre && !on) { s.rel = T; s.ox = s.px - me.A.x; s.oz = s.pz - me.A.z; s.oy = 0; } // 着地しないまま終わったら、0.08秒で元へ戻す
+      if (!pre && s.pre && !on) { s.rel = T; s.ox = s.px - me.A.x; s.oz = s.pz - me.A.z; s.oy = 0; s.dy = 0; } // 着地しないまま終わったら、0.08秒で元へ戻す
       s.pre = pre;
       if (pre) { legIK(M, k, new V3(s.px, me.A.y + up, s.pz)); continue; }
       const u = s.rel != null && T - s.rel < 0.08 && T >= s.rel && s.ox != null ? 1 - (T - s.rel) / 0.08 : 0;
-      if (u > 0 || up > 0) legIK(M, k, new V3(me.A.x + (u ? s.ox * u : 0), me.A.y + Math.max(up, u ? Math.max(0, s.oy) * u : 0), me.A.z + (u ? s.oz * u : 0)));
+      if (u > 0 || up > 0) legIK(M, k, new V3(me.A.x + (u ? s.ox * u : 0), me.A.y + Math.max(up, u ? Math.max(0, s.oy) * u : 0), me.A.z + (u ? s.oz * u : 0))); if (u > 0 && s.dy) rotFootYaw(M, k, s.dy * u);
     }
   }
 }
 // ふつうの走り（脚を振るだけの動き）でも、床についている足をその場に止める
 // なぜ：経験者 2026-12-06「スパイクの助走でステップと移動距離・方向があってないときがある」。速い助走（6〜7m/秒）では、スパイクの動きが始まる前のふつうの走りで足が数十cmすべっていた
 // 床についている＝脚を後ろへ送っている半周（もも の角度が前→後ろへ動いているあいだ）。前へ走っているときだけ（横歩き・空中・飛びこみ・Blender の動きを流している間は除く）
+// 止めていた足・置いていた足を元の動きへ戻す時間と、戻すあいだの足の上げ方
+// なぜ：経験者 2026-12-06「直して」。置いた足から走り出すと、ずれ（最大40cmほど）を0.08秒で床の上を引きずって戻し、1コマ20〜28cmすべって見えていた。ずれが大きいほどゆっくり、足を少し上げて「1歩」として戻す
+const relD = S => window.__relOld ? 0.08 : clamp(Math.hypot(S.ox || 0, S.oz || 0) / 3, 0.08, 0.16);
+/* 戻す1歩の横の運び：はじめと終わりをゆるめ、床に下りる瞬間には横の動きがほぼ止まるようにする（一定の速さだと、下りる最後の1コマで8〜10cm床をこすっていた。2026-12-06「全て直して」） */
+const relH = u => window.__liftOld ? u : 1 - (1 - u) * (1 - u) * (1 + 2 * u);
+const relLift = (S, u) => window.__relOld ? 0 : Math.hypot(S.ox || 0, S.oz || 0) > 0.06 ? 0.05 * (window.__liftOld ? Math.sin(Math.PI * u) : Math.pow(Math.sin(Math.PI * u), 0.35)) : 0; /* 戻しはじめから足を上げる（sin のままだと最初の数コマは1〜2cmしか上がらず、ブロックの動きの始まり・終わりで床を1コマ10cmこすっていた。2026-12-06「直して」） */
 function gaitLock(g, M, flip) {
   const r = g.userData.rig, ud = g.userData, st = ud.gl || (ud.gl = { l: {}, r: {} }), T = replay ? replay.t : now;
-  const on0 = !replay && !window.__noFootLock && (r.fwdRun || 0) > (ud.glOn ? 0.03 : 0.08) && g.position.y < 0.02 && (ud.clipW || 0) < 0.5, fresh = (ud.clipW || 0) < 0.01; ud.glOn = on0; // 走りの強さが境目（0.03〜0.08）の近くでも、止める・離すを毎コマ繰り返さないように幅をもたせる。スパイクの動きが混ざりはじめても、止めている足は離れるまで止めたまま（新しくは止めない）
+  const on0 = !replay && !window.__noFootLock && (r.fwdRun || 0) > (ud.glOn ? 0.03 : 0.08) && g.position.y < 0.02 && (ud.clipW || 0) < 0.5, fresh = (ud.clipW || 0) < 0.01 || (ud.clipW || 0) < (ud.glCw ?? 0) - 1e-3; ud.glOn = on0; ud.glCw = ud.clipW || 0; /* 動き（着地など）が消えていく途中も、床に着いた足を新しく止めてよい。前は消えきるまで止めず、スパイクの着地から走り出すとき足が1コマ最大35cmすべっていた（2026-12-06「直して」） */ // 走りの強さが境目（0.03〜0.08）の近くでも、止める・離すを毎コマ繰り返さないように幅をもたせる。スパイクの動きが混ざりはじめても、止めている足は離れるまで止めたまま（新しくは止めない）
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1, k = (flip ? -s : s) > 0 ? 'l' : 'r', ph = r.phase + (i ? Math.PI : 0), S = st[k];
     // 立ち止まっている・ゆっくり動いているときは、足を床に置いたままにして、ずれが大きくなったら1歩踏みかえる（plantStep）
     // なぜ：経験者 2026-12-06「直して」（その場で向きを変えるとき足を踏みかえずに回る）。体が回ると足も一緒に床の上を回り、すべって見えていた
-    const plantOK = !on0 && !replay && !window.__noFootLock && g.position.y < 0.02 && (ud.clipW || 0) < 0.5 && Math.abs(r.body.rotation.x) < 0.2 && Math.hypot(r.svx || 0, r.svz || 0) < 1.5;
+    /* 着地・レシーブのあと（clipPost）は、Blender の動きが流れていても足を置いて踏みかえる：着地の形のままゆっくり動き出すと、足が体について床をすべっていた（2026-12-06「直して」） */
+    const plantOK = (!on0 || Math.hypot(r.svx || 0, r.svz || 0) < 1.0) && !replay && !window.__noFootLock && g.position.y < 0.02 && ((ud.clipW || 0) < 0.5 || ud.clipPost) && Math.abs(r.body.rotation.x) < 0.2 && Math.hypot(r.svx || 0, r.svz || 0) < 1.5;
     const Pl = S.pl || (S.pl = { x: null });
-    if (!plantOK && Pl.x != null) { const A = M.map['foot_' + k].getWorldPosition(new V3()); S.rel = T; S.ox = Pl.x - A.x; S.oz = Pl.z - A.z; Pl.x = null; Pl.st = null; } // 置いていた足は0.08秒かけて元の動きへ戻す
-    if (plantOK) { if (S.on && Pl.x == null) { Pl.x = S.x; Pl.z = S.z; Pl.st = null; } /* 走りで止めていた足は、そのままの位置に置く */ plantStep(M, k, S, Pl, st[k === 'l' ? 'r' : 'l'].pl, T); S.on = false; continue; }
+    /* ブロックの足止め（blockPin）がこのコマでこの足を持っているときは、走りの足止めは手を出さない。
+       なぜ：経験者 2026-12-06「直して」。走りの足止めが「止めていた足を戻す」処理で、ブロックで止めた足を上書きし、床の足が1コマ13cm動いていた */
+    { const bp = !window.__noBlockHand && ud.bpT === T && ud.bp && ud.bp[k]; if (bp && (bp.on || bp.pre || (bp.rel != null && T >= bp.rel && T - bp.rel < bp.rd))) { S.on = false; S.rel = null; Pl.x = null; Pl.st = null; continue; } }
+    if (i === 0) { const gp = ud.glP || (ud.glP = { x: g.position.x, z: g.position.z }); ud.glTp = Math.hypot(g.position.x - gp.x, g.position.z - gp.z) > 0.3; gp.x = g.position.x; gp.z = g.position.z; }
+    if (ud.glTp && Pl.x != null) Pl.tp = true; // 体が1コマで30cm以上動いた＝瞬間移動
+    // 飛びこみの飛び出し（最初の0.1秒）：床についていた足・床へ下りてきた足は、けり出す足としてその場に止め、そのあと少し上げながら離す
+    // なぜ：経験者 2026-12-06「治して」。飛びこむ向きへゆっくり回すようにしたら、体が前へ倒れて滑り出す間、床の足が体について1コマ最大約30cm引きずられていた
+    const dv = ud.dive, dsv = dv && !replay && !window.__noDivePush ? T - dv.t0 : -1;
+    if (dsv >= 0 && dsv < 0.1) {
+      const D = S.dv || (S.dv = {}), A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()), low = Math.min(A.y, Bl.y);
+      if (D.t0 !== dv.t0) { D.t0 = dv.t0; D.done = false; const H = !window.__noBlockHand && ud.bpDv === dv && ud.bpHand && ud.bpHand[k]; const F = H ? [H[0], H[1]] : Pl.x != null ? [Pl.sx ?? Pl.x, Pl.sz ?? Pl.z] : S.on ? [S.x, S.z] : low < FOOT_FLOOR + 0.03 ? [A.x, A.z] : null; D.on = !!F; if (F) { D.x = F[0]; D.z = F[1]; D.yw = Pl.x != null && Pl.yw != null ? Pl.yw : S.on && S.yw != null ? S.yw : footYaw(M, k); } } // 床についていた足の、見えていた位置
+      else if (!D.on && !D.done && low < FOOT_FLOOR + 0.01) { D.on = true; D.x = A.x; D.z = A.z; D.yw = footYaw(M, k); } /* 飛び出しの間に床へ下りてきた足も、下りた場所で止める（浮いていた足が飛びこみの形で床の下へもぐりながら流れ、1コマ約26cm動いていた） */
+      if (D.on) { const ry = footYaw(M, k); legIK(M, k, new V3(D.x, A.y + Math.max(0, FOOT_FLOOR - low), D.z)); rotFootYaw(M, k, wrapA(D.yw - footYaw(M, k))); const F = M.map['foot_' + k].getWorldPosition(new V3()); S.ox = F.x - A.x; S.oz = F.z - A.z; S.dy = wrapA(D.yw - ry); S.rel = T; S.on = false; Pl.x = null; Pl.st = null; if (Math.hypot(F.x - D.x, F.z - D.z) > 0.04) { D.on = false; D.done = true; } /* 体が先へ滑って脚が届かなくなったら、そこで持ち上げて離す（止めたまま引きずると1コマ約16cm流れていた） */ continue; } // 離すときは、ここで見えていたずれから戻す（下の「足止めを切るとき」）
+    }
+    /* 秒速1m未満では、走りの足止めでなく置いた足の踏みかえにする：ゆっくりだと1歩の床につく時間が長く、体が先へ進んで脚が届かず、止めた足が少しずつ引きずられていた（遠くから助走に入る1歩目で10〜20cm。2026-12-06「直して」） */
+    if (!plantOK && Pl.x != null) { const A = M.map['foot_' + k].getWorldPosition(new V3()); S.rel = T; S.ox = (Pl.sx ?? Pl.x) - A.x; S.oz = (Pl.sz ?? Pl.z) - A.z; /* 脚が届かずに足が体についてきていたら、見えていた位置から戻す（元の置き場所へ1コマで戻り、飛びこみで足が最大64cm跳んでいた） */ S.dy = Pl.yw != null ? wrapA(Pl.yw - footYaw(M, k)) : 0; Pl.x = null; Pl.st = null; } // 置いていた足は0.08秒かけて元の動きへ戻す
+    if (plantOK) { if (S.on && Pl.x == null) { Pl.x = S.x; Pl.z = S.z; Pl.yw = S.yw; Pl.st = null; } /* 走りで止めていた足は、そのままの位置に置く */ plantStep(M, k, S, Pl, st[k === 'l' ? 'r' : 'l'].pl, T); S.on = false; continue; }
     if (!on0) { // 足止めを切るとき（走りが遅くなった・跳んだ・ほかの動きが始まった）も、止めていた足は0.08秒かけて戻す。前は1コマで戻り、床の足が最大30cm跳んでいた（2026-12-06「ワープしてる」）
-      if (S.on) { S.on = false; S.rel = T; }
-      if (!replay && S.rel != null && T >= S.rel && T - S.rel < 0.08 && S.ox != null && !(ud.fl && ud.fl[k] && ud.fl[k].on && ud.flT === T)) { const u = 1 - (T - S.rel) / 0.08, A = M.map['foot_' + k].getWorldPosition(new V3()); legIK(M, k, new V3(A.x + S.ox * u, A.y, A.z + S.oz * u)); }
+      if (S.on) { S.on = false; S.rel = T; S.dy = S.yw != null ? wrapA(S.yw - footYaw(M, k)) : 0; }
+      /* 戻している間と飛びこみの間は、足を床より下へ沈ませない：飛びこみの形では体が前へ倒れて足が床の下へ最大20cmもぐり、もぐったまま横へ流れていた（2026-12-06「治して」） */
+      const sink = () => { const A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()); return Math.max(0, FOOT_FLOOR - Math.min(A.y, Bl.y)); };
+      if (!replay && S.rel != null && T >= S.rel && T - S.rel < relD(S) && S.ox != null && !(ud.fl && ud.fl[k] && ud.fl[k].on && ud.flT === T)) { const u = 1 - (T - S.rel) / relD(S), A = M.map['foot_' + k].getWorldPosition(new V3()), up = sink(), lift = dsv >= 0 ? 0.15 * Math.sin(Math.PI * (1 - u)) : relLift(S, u); /* 飛びこみでけり出した足は、床から持ち上げながら体の後ろへ戻す（床の上を引きずると1コマ約20cm流れていた） */ legIK(M, k, new V3(A.x + S.ox * relH(u), A.y + up + lift, A.z + S.oz * relH(u))); if (S.dy) rotFootYaw(M, k, S.dy * u); }
+      else if (dsv >= 0 && !replay) { const up = sink(); if (up > 0) { const A = M.map['foot_' + k].getWorldPosition(new V3()); legIK(M, k, new V3(A.x, A.y + up, A.z)); } }
       continue;
     }
     const on = Math.cos(ph) < -0.2 && (fresh || S.on);
     // 浮いている足は山なりに上げる（いちばん高いところで7cm）。走り出しのゆっくりした走りでは脚の振りが小さく、浮いているはずの足が床をすっていた（2026-12-06 切りかわりの1歩目）
     const arc = on ? 0 : 0.07 * Math.sqrt(clamp((Math.cos(ph) + 0.2) / 1.2, 0, 1));
     const A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()), up = Math.max(0, FOOT_FLOOR + arc - Math.min(A.y, Bl.y));
-    if (on && !S.on) { const u = S.rel != null && T >= S.rel && T - S.rel < 0.08 && S.ox != null ? 1 - (T - S.rel) / 0.08 : 0; S.x = A.x + (u ? S.ox * u : 0); S.z = A.z + (u ? S.oz * u : 0); } // 離して戻している途中で止めなおすときは、今見えている位置で止める（前はそこで1コマに最大27cm跳んでいた）
-    if (!on && S.on) S.rel = T;
+    if (on && !S.on) { const u = S.rel != null && T >= S.rel && T - S.rel < relD(S) && S.ox != null ? 1 - (T - S.rel) / relD(S) : 0; S.x = A.x + (u ? S.ox * u : 0); S.z = A.z + (u ? S.oz * u : 0); S.yw = footYaw(M, k) + (u && S.dy ? S.dy * u : 0); 
+      const fd = ud.fd; if (!window.__noRelockPrev && fd && T - fd.T > 0 && T - fd.T < 0.03 && fd[k][2] < FOOT_FLOOR + 0.02 && Math.hypot(fd[k][0] - S.x, fd[k][1] - S.z) < 0.3 && !ud.glTp) { S.x = fd[k][0]; S.z = fd[k][1]; } /* ほかの足止め（ブロック・助走）が離したばかりの足も同じ */ /* 離しはじめたばかりで止めなおすときは、前のコマに見えていた位置のまま止める（その間に戻したぶん1コマ9cm動いていた。2026-12-06「全て直して」） */
+    } // 離して戻している途中で止めなおすときは、今見えている位置で止める（前はそこで1コマに最大27cm跳んでいた）
+    if (!on && S.on) { S.rel = T; S.dy = S.yw != null ? wrapA(S.yw - footYaw(M, k)) : 0; }
     S.on = on;
-    if (on) { S.ox = S.x - A.x; S.oz = S.z - A.z; legIK(M, k, new V3(S.x, A.y + up, S.z)); }
-    else if (S.rel != null && T >= S.rel && T - S.rel < 0.08) { const u = 1 - (T - S.rel) / 0.08; legIK(M, k, new V3(A.x + S.ox * u, A.y + up, A.z + S.oz * u)); } // 離れた直後：止めていたずれを0.08秒で戻す
+    if (on) { legIK(M, k, new V3(S.x, A.y + up, S.z)); if (S.yw != null) rotFootYaw(M, k, wrapA(S.yw - footYaw(M, k))); const F = M.map['foot_' + k].getWorldPosition(new V3()); S.ox = F.x - A.x; S.oz = F.z - A.z; } // 離すときのずれは、実際に見えている足の位置から
+    else if (S.rel != null && T >= S.rel && T - S.rel < relD(S)) { const u = 1 - (T - S.rel) / relD(S); legIK(M, k, new V3(A.x + S.ox * relH(u), A.y + up + relLift(S, u), A.z + S.oz * relH(u))); if (S.dy) rotFootYaw(M, k, S.dy * u); } // 離れた直後：止めていたずれを0.08秒で戻す
     else if (up > 0) legIK(M, k, new V3(A.x, A.y + up, A.z)); // 浮いている足は床より下へ沈ませない
   }
 }
@@ -849,13 +898,43 @@ function gaitLock(g, M, flip) {
 const PLANT_GAP = 0.14, PLANT_STEP = 0.14; // ずれがこれを超えたら踏みかえる（m）／1歩にかける秒
 function plantStep(M, k, S, P, other, T) {
   const A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()), up = Math.max(0, FOOT_FLOOR - Math.min(A.y, Bl.y));
-  if (P.x == null) { const u = S.rel != null && T >= S.rel && T - S.rel < 0.08 && S.ox != null ? 1 - (T - S.rel) / 0.08 : 0; P.x = A.x + (u ? S.ox * u : 0); P.z = A.z + (u ? S.oz * u : 0); P.st = null; } // 今見えている位置に置く
-  if (P.st == null && Math.hypot(A.x - P.x, A.z - P.z) > PLANT_GAP && !(other && other.st != null)) { P.st = T; P.fx = P.x; P.fz = P.z; } // 片足ずつ踏みかえる
+  if (P.x == null) { const u = S.rel != null && T >= S.rel && T - S.rel < relD(S) && S.ox != null ? 1 - (T - S.rel) / relD(S) : 0; P.x = A.x + (u ? S.ox * u : 0); P.z = A.z + (u ? S.oz * u : 0); P.yw = footYaw(M, k); P.st = null; } // 今見えている位置に置く
+  if (P.tp) { P.x = A.x; P.z = A.z; P.yw = footYaw(M, k); P.st = null; P.tp = false; } /* 点の間の並び直しなどで体が瞬間移動したら（1コマで30cm以上）、足もその場に置き直す。前の場所から1歩で運ぶと、止まっているのに足が1コマ20cm床をすべっていた。離れた量で決めると、ゆっくり止まるときの大きな1歩まで置き直してしまう */
+  if (P.st == null && (Math.hypot(A.x - P.x, A.z - P.z) > PLANT_GAP || (P.yw != null && Math.abs(wrapA(P.yw - footYaw(M, k))) > 0.6)) && !(other && other.st != null)) { P.st = T; P.fx = P.x; P.fz = P.z; P.fyw = P.yw ?? footYaw(M, k); } // 片足ずつ踏みかえる
   if (P.st != null) {
     const q = clamp((T - P.st) / PLANT_STEP, 0, 1), e = q * q * (3 - 2 * q);
-    legIK(M, k, new V3(P.fx + (A.x - P.fx) * e, A.y + up + 0.06 * Math.sin(Math.PI * q), P.fz + (A.z - P.fz) * e));
-    if (q >= 1) { P.x = A.x; P.z = A.z; P.st = null; }
-  } else legIK(M, k, new V3(P.x, A.y + up, P.z));
+    legIK(M, k, new V3(P.fx + (A.x - P.fx) * e, A.y + up + 0.06 * Math.sin(Math.PI * q), P.fz + (A.z - P.fz) * e)); rotFootYaw(M, k, wrapA(P.fyw - footYaw(M, k)) * (1 - e));
+    if (q >= 1) { P.x = A.x; P.z = A.z; P.yw = footYaw(M, k); P.st = null; }
+  } else { legIK(M, k, new V3(P.x, A.y + up, P.z)); if (P.yw != null) rotFootYaw(M, k, wrapA(P.yw - footYaw(M, k))); }
+  { const F = M.map['foot_' + k].getWorldPosition(_fyA); P.sx = F.x; P.sz = F.z; } // 実際に見えている足の位置（離すときに使う）
+}
+/* 最後の見張り（footFinal）：ほかの足止めがすべて終わったあとで、床の足が横へ流れていないかを見て、流れていたら前のコマの位置に止める。
+   ルール：前のコマで床にあった足（高さ FOOT_FLOOR＋1.2cm 以内）が、今のコマも床にあるのに横へ「2.5cm＋上がったぶんの3倍」より動いたら、前のコマに見えた位置・向きで止める。
+   止めた足は、体の動きが足を床から上げたとき（2cm以上）・脚が届かなくなったとき（3cm以上ずれる）・ずれが40cmを超えたときに、少し持ち上げながら0.08〜0.16秒で元の動きへ戻す。
+   なぜ：経験者 2026-12-06「効率的な直し方ってある？」→「順に全部」。足止めが5つ（助走・走り・置いた足・ブロック・飛びこみ）あり、つなぎ目ごとに1つずつ直していた。最後に見える足を1か所で見張れば、どのつなぎ目から来たすべりも同じルールで止まる */
+function footFinal(g, M) {
+  const ud = g.userData, st = ud.ff || (ud.ff = { l: {}, r: {} }), T = now, fd = ud.fd;
+  const gp = ud.ffG || (ud.ffG = new V3().copy(g.position)), tp = Math.hypot(g.position.x - gp.x, g.position.z - gp.z) > 0.3; gp.copy(g.position);
+  const ground = g.position.y < 0.02, fresh = fd && fd.T < T && T - fd.T < 0.03;
+  for (const k of ['l', 'r']) {
+    const S = st[k], A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()), low = Math.min(A.y, Bl.y), yw = footYaw(M, k);
+    if (tp) { S.on = false; S.rel = null; continue; } // 点の間の並び直しなどの瞬間移動：止めずに今の形へ
+    const release = () => { S.on = false; S.rel = T; S.ox = S.x - A.x; S.oz = S.z - A.z; S.dy = S.yw != null ? wrapA(S.yw - yw) : 0; S.rd = clamp(Math.hypot(S.ox, S.oz) / 3, 0.08, 0.16); };
+    if (S.on && (!ground || low > FOOT_FLOOR + 0.02 || Math.hypot(S.x - A.x, S.z - A.z) > 0.4)) release();
+    const fading = S.rel != null && T >= S.rel && T - S.rel < S.rd;
+    if (!S.on && !fading && ground && fresh && fd[k][2] < FOOT_FLOOR + 0.012 && low < FOOT_FLOOR + 0.012) {
+      const rise = Math.max(0, low - fd[k][2]), mv = Math.hypot(A.x - fd[k][0], A.z - fd[k][1]);
+      if (mv > 0.025 + 3 * rise) { S.on = true; S.x = fd[k][0]; S.z = fd[k][1]; S.yw = fd[k][3]; S.rel = null; }
+    }
+    if (S.on) {
+      legIK(M, k, new V3(S.x, A.y + Math.max(0, FOOT_FLOOR - low), S.z)); if (S.yw != null) rotFootYaw(M, k, wrapA(S.yw - footYaw(M, k)));
+      const F = M.map['foot_' + k].getWorldPosition(new V3());
+      if (Math.hypot(F.x - S.x, F.z - S.z) > 0.03) { S.x = F.x; S.z = F.z; release(); } // 脚が届かない：届いたところから離す
+    } else if (fading) {
+      const q = (T - S.rel) / S.rd, u = 1 - q, off = Math.hypot(S.ox, S.oz), lift = (off > 0.06 ? 0.06 : 0.04) * Math.pow(Math.sin(Math.PI * q), 0.35);
+      legIK(M, k, new V3(A.x + S.ox * relH(u), A.y + Math.max(0, FOOT_FLOOR - low) + lift, A.z + S.oz * relH(u))); if (S.dy) rotFootYaw(M, k, S.dy * u);
+    }
+  }
 }
 // 体の形が1コマで大きく変わったとき（Blender の動きが急に始まった・切れた）は、前のコマの形から0.12秒かけて移る
 // なぜ：経験者 2026-12-06「直して」（動きが急に切れて足が1コマ30〜60cm動く）。動きが別の動きに差しかわる・止められると、形が一気に入れかわっていた
@@ -864,7 +943,11 @@ function poseFade(g, M) {
   const ud = g.userData, T = replay ? replay.t : now, cw = ud.clipW || 0;
   if (replay) { ud.pq = null; return; }
   const bones = ud.fb || (ud.fb = Object.values(M.map).filter(b => b && b.quaternion)), n = bones.length;
-  if (ud.pq && ud.pT != null && T > ud.pT && T - ud.pT < 0.05 && Math.abs(cw - (ud.pcw || 0)) > 0.25) { ud.fq = Float32Array.from(ud.pq); ud.fp = ud.pp.clone(); ud.fT = T; } // 形が一気に変わった：前のコマの形を覚える
+  /* 並び直し（点のあと次の位置へ1コマで移る）は場面の切りかわりなので、前の形からつながない。
+     なぜ：経験者 2026-12-06「全て直して」。ブロックの形のまま並び直すと、新しい位置で0.12秒かけて立つ形へ移り、体は止まっているのに足が1コマ10〜20cm床を流れていた */
+  const gp = ud.pfG || (ud.pfG = new V3().copy(g.position)), tp = !window.__noFadeTp && Math.hypot(g.position.x - gp.x, g.position.z - gp.z) > 0.3; gp.copy(g.position);
+  if (tp) { ud.fT = null; ud.bp = null; ud.bpT = null; }
+  else if (ud.pq && ud.pT != null && T > ud.pT && T - ud.pT < 0.05 && Math.abs(cw - (ud.pcw || 0)) > 0.25) { ud.fq = Float32Array.from(ud.pq); ud.fp = ud.pp.clone(); ud.fT = T; } // 形が一気に変わった：前のコマの形を覚える
   if (ud.fT != null && T - ud.fT < POSE_FADE && T >= ud.fT) {
     const q = (T - ud.fT) / POSE_FADE, e = q * q * (3 - 2 * q);
     for (let i = 0; i < n; i++) { _pf.fromArray(ud.fq, i * 4).slerp(bones[i].quaternion, e); bones[i].quaternion.copy(_pf); }
@@ -1047,6 +1130,8 @@ function blockClip(g, dx, tc, jump = false) {
   const C = CLIPS[name], ct0 = C.contact - Math.min(CLIP_LEAD[name], tc - now); // 流しはじめる動きの時刻（間に合わないときは途中から）
   return { far, name, tc, ct0, tr0: blockTr(C, ct0) };
 }
+// ブロックの動きで、横へ動き終わってから触れるまでの秒数（block の tr が 0.99 に届く時刻から contact まで。約0.54秒）
+function blockLatRest() { const C = CLIPS.block; if (!C || !C.tr) return 0.46; if (C._lr == null) { let i = 0; while (i < C.n - 1 && C.tr[i] < 0.99) i++; C._lr = Math.max(0, C.contact - i / C.fps); } return C._lr; }
 // 動きの時刻 ct で、横へ動いた割合（0→1）
 function blockTr(C, ct) { if (!C || !C.tr) return clamp(ct / 0.92, 0, 1); const fi = clamp(ct * C.fps, 0, C.n - 1), i = Math.floor(fi), u = fi - i; return C.tr[i] + ((C.tr[Math.min(C.n - 1, i + 1)] ?? 1) - C.tr[i]) * u; }
 // 流しはじめてから今までに進んだ割合（途中から流したときも 0→1 になるように）
@@ -1097,8 +1182,56 @@ function holdBallVisual() {
     ballMesh.position.lerp(_ov.copy(e.hold.local).applyMatrix4(hb.matrixWorld), k);
   }
 }
+// ブロックの動きの間、床についている足をその場に止める
+// なぜ：経験者 2026-12-06「直して」（ブロックへ秒速7mで走り込むとき、床の足が1コマ約15cmすべっていた）。
+//   ブロックの動きには、走り（gaitLock）・助走（footLock）の足止めが効いていなかった。動きの元データの足が床に下りたら、その位置に止める。
+//   体が進んで足が40cm以上遅れたら、足を少し上げて0.08〜0.16秒で元の動きへ戻す（1歩として運ぶ）。動きが終わる0.18秒前からは止めない（終わった瞬間に戻ると跳ぶため）
+function blockPin(g, M, T, active) {
+  if (window.__noBlockPin) return;
+  const ud = g.userData, st = ud.bp || (ud.bp = { l: {}, r: {} }), dv = ud.dive;
+  if (dv && T >= dv.t0 && T - dv.t0 < dv.end) { // 飛びこみが始まったら、止めていた足の位置を飛びこみのけり出し（gaitLock）へ渡す（手放すと1コマ50cm跳んでいた）
+    if (ud.bpDv !== dv) { ud.bpDv = dv; ud.bpHand = {}; for (const k of ['l', 'r']) { const s = st[k]; if (s.on) ud.bpHand[k] = [s.x, s.z, s.yw]; else if (s.pre) ud.bpHand[k] = [s.px, s.pz, null]; } }
+    st.l = {}; st.r = {}; ud.bpT = null; return;
+  } // 飛びこみの間は飛びこみの足止め（gaitLock のけり出し）に任せる。ぶつかると足が1コマ30cm跳んでいた
+  const bg = ud.bpG || (ud.bpG = new V3().copy(g.position)), jump = Math.hypot(g.position.x - bg.x, g.position.z - bg.z) > 0.3; bg.copy(g.position);
+  if (ud.bpT == null || T < ud.bpT || T - ud.bpT > 0.05 || jump) { st.l = {}; st.r = {}; } // 並び直し（1コマで30cm以上移る）のときも、前の止め位置は捨てる // 前のブロックの止め位置は引き継がない
+  ud.bpT = T;
+  for (const k of ['l', 'r']) {
+    const s = st[k], A = M.map['foot_' + k].getWorldPosition(new V3()), Bl = M.map['ball_' + k].getWorldPosition(new V3()), low = Math.min(A.y, Bl.y), up = Math.max(0, FOOT_FLOOR - low);
+    const floor = active && low < (s.on ? 0.045 : 0.035), fading = s.rel != null && T >= s.rel && T - s.rel < s.rd;
+    if (floor && !s.on && !fading) { s.on = true; s.x = s.pre ? s.px : A.x; s.z = s.pre ? s.pz : A.z; s.yw = footYaw(M, k); s.pre = false;
+      const G = ud.gl && ud.gl[k], Pl = G && G.pl; /* 走りの足止め（gaitLock）が止めていた足・置いていた足は、その位置のまま引き継ぐ（別の位置で止め直すと1コマ跳ぶ） */
+      if (!window.__noBlockHand && G) { if (G.on && G.x != null) { s.x = G.x; s.z = G.z; s.yw = G.yw ?? s.yw; } else if (Pl && Pl.x != null) { s.x = Pl.sx ?? Pl.x; s.z = Pl.sz ?? Pl.z; s.yw = Pl.yw ?? s.yw; } } }
+    // 着地の直前（床から6cm以内へ下りてくるとき）：足を前へ運ぶのをやめて、その場へまっすぐ下ろす（下りる最後の1コマで7〜8cmすっていた）
+    if (!s.on && !fading && !window.__noBlockPre) {
+      const pre = active && low < 0.06 && s.lo != null && low < s.lo - 0.001;
+      if (pre && !s.pre) { s.px = A.x; s.pz = A.z; }
+      if (!pre && s.pre) { s.rel = T; s.ox = s.px - A.x; s.oz = s.pz - A.z; s.dy = 0; s.rd = 0.08; } // 着地しないまま上がったら、0.08秒で元へ戻す
+      s.pre = pre;
+    }
+    s.lo = low;
+    if (s.pre) { legIK(M, k, new V3(s.px, A.y + up, s.pz)); continue; }
+    if (s.on) {
+      const ox = s.x - A.x, oz = s.z - A.z;
+      /* 次のコマで脚が届かなくなりそうなら、届くうちに足を上げる（届かなくなってから離すと、届く所まで1コマで12cmほど引っぱられていた） */
+      let reach = true;
+      if (!window.__noBlockReach) { const Hh = M.map['thigh_' + k].getWorldPosition(new V3()), K = M.map['calf_' + k].getWorldPosition(new V3()), Ln = Hh.distanceTo(K) + K.distanceTo(A), rg = ud.rig || {}; Hh.x += (rg.svx || 0) * 0.017; Hh.z += (rg.svz || 0) * 0.017; const dC = M.map['thigh_' + k].getWorldPosition(new V3()).distanceTo(A); reach = Hh.distanceTo(new V3(s.x, A.y + up, s.z)) < Math.min(Ln * 0.995, Math.max(Ln * 0.97, dC + 0.01)); } /* 元の動きで脚がまっすぐ（立っている）ときは、それより伸ばさなければ届くとみなす（まっすぐの脚を「届かない」として、止めてはすぐ離すをくり返していた） */
+      if (floor && reach && Math.hypot(ox, oz) <= 0.4) {
+        legIK(M, k, new V3(s.x, A.y + up, s.z)); const ry = footYaw(M, k); rotFootYaw(M, k, wrapA(s.yw - ry));
+        const A2 = M.map['foot_' + k].getWorldPosition(new V3());
+        if (window.__noBlockReach || Math.hypot(A2.x - s.x, A2.z - s.z) < 0.03) continue;
+        s.on = false; s.rel = T; s.ox = A2.x - A.x; s.oz = A2.z - A.z; s.dy = wrapA(s.yw - ry); s.rd = clamp(Math.hypot(s.ox, s.oz) / 3, 0.08, 0.16); continue; // 脚が届かない（体が先へ進みすぎた）：引きずらず、今の位置から足を上げて運ぶ
+      }
+      s.on = false; s.rel = T; s.ox = ox; s.oz = oz; s.dy = wrapA(s.yw - footYaw(M, k)); s.rd = clamp(Math.hypot(ox, oz) / 3, 0.08, 0.16);
+    }
+    if (s.rel != null && T >= s.rel && T - s.rel < s.rd) {
+      const u = 1 - (T - s.rel) / s.rd, lift = (Math.hypot(s.ox, s.oz) > 0.06 ? 0.06 : 0.04) * Math.pow(Math.sin(Math.PI * u), 0.35); /* ずれが小さくても足を上げて運ぶ（元の動きの足が床をすべっていると、上げずに戻すと床をこする） */
+      legIK(M, k, new V3(A.x + s.ox * relH(u), A.y + up + lift, A.z + s.oz * relH(u))); if (s.dy) rotFootYaw(M, k, s.dy * u);
+    }
+  }
+}
 function applyClip(g, M) {
-  const T = replay ? replay.t : now; let e = null; g.userData.clipW = 0;
+  const T = replay ? replay.t : now; let e = null; g.userData.clipW = 0; g.userData.clipPost = false;
   for (const x of SET_EVENTS) if (x.g === g && T >= x.t0 && T <= x.tc + CLIP_TAIL[x.name]) e = x;
   if (!e) return;
   const C = CLIPS[e.name], end = e.tc + CLIP_TAIL[e.name];
@@ -1117,14 +1250,15 @@ function applyClip(g, M) {
   let w = Math.min(clamp((T - e.t0) / 0.18, 0, 1), clamp((end - T) / 0.25, 0, 1)); // 前後は今までの動きとまぜる
   // 触れた・跳んだあと（ブロックの着地・レシーブ・トスのあと）に床の上を動きはじめたら、その動きを0.15秒で終えて走る脚へ切りかえる
   // なぜ：経験者 2026-12-06「ワープしてる」。ブロックの着地の動きがまだ流れている間に次の助走の位置へ下がりはじめると、脚が着地の形のまま止まって、体だけが床をすべっていた（最大80cm）
-  if (e.wT == null && !replay && T > e.tc + 0.05 && g.position.y < 0.02) {
+  // 味方のスパイク（ステップ合わせつき）も、打って着地したあとは同じ（経験者 2026-12-06「直して」：着地の動きのまま走り出し、足が1コマ約20cm床をすべっていた）
+  if (!replay && T > e.tc + 0.05 && g.position.y < 0.02) {
     const ud = g.userData, sp = stepSpeed(g, T);
     if (sp > 1.2) { if (ud.clipMv !== e) { ud.clipMv = e; ud.clipMvT = T; } w = Math.min(w, clamp(1 - (T - ud.clipMvT) / 0.15, 0, 1)); }
     else if (ud.clipMv === e && T - ud.clipMvT < 0.15) w = Math.min(w, clamp(1 - (T - ud.clipMvT) / 0.15, 0, 1));
     else if (ud.clipMv === e) w = 0; // 一度走る脚へ切りかえたら、その動きには戻らない
   }
   const sw = w * w * (3 - 2 * w);
-  g.userData.clipW = sw;
+  g.userData.clipW = sw; g.userData.clipPost = !replay && T > e.tc + 0.05; // 触れた・打ったあと（着地・レシーブのあと）か
   const fi = clamp(ct * C.fps, 0, C.n - 1), i0 = Math.floor(fi), i1 = Math.min(C.n - 1, i0 + 1), u = fi - i0, nb = C.bones.length, rest = BODY.rest;
   const tl = e.tl, ts = T - e.tc, tr = !tl ? 0 : tl.jump ? tossRamp(ts, 0.07, 0.21, 0.28, 0.50) : tossRamp(ts, 0.08, tl.slow ? 0.28 : 0.18, 0.40, 0.90); // 放す→伸ばし切り→（地上は）少し保って→腕を下ろす
   for (let j = 0; j < nb; j++) {
@@ -1141,7 +1275,15 @@ function applyClip(g, M) {
   if (e.off) { const ow = sw * sstep(clamp((T - e.tc) / 0.05, 0, 1)), pp = M.map.pelvis.parent; _cv.add(_ov.copy(e.off).multiplyScalar(ow).applyQuaternion(pp.getWorldQuaternion(_oq).invert()).divideScalar(pp.getWorldScale(_os).x)); g.userData.clipOff = (g.userData.clipOff || new V3()).copy(e.off).multiplyScalar(ow); } // 触れてから0.05秒で寄せる（一気に動かすと瞬間移動に見える）
   else if (g.userData.clipOff) g.userData.clipOff.set(0, 0, 0);
   M.map.pelvis.position.lerp(_cv, sw);
-  if (e.wT != null) footLock(g, M, T, sw > 0.01 && T < e.wT + 0.02 && g.position.y < 0.03, e.name, ct - C.contact); // 助走中は床についた足をその場に止める（踏み切りまで）
+  if (e.wT != null) footLock(g, M, T, sw > 0.01 && T < e.wT + 0.02 && g.position.y < 0.03, e.name, ct - C.contact);
+  const tailMv = !replay && !window.__noTailPin && g.userData.clipMv === e && T > e.tc + 0.05 && (e.wT == null || T >= e.wT + 0.02);
+  if (/^block/.test(e.name) && !replay) g.userData.bpAct = sw > 0.01 && g.position.y < 0.03 && (T < end - 0.18 || tailMv); // ブロック：床についた足をその場に止める（2026-12-06「直して」）。止めるのは applyClip のすぐあと（blockPin）
+  /* 動きが消えていく途中（打った・触れたあと、走り出したので0.15秒で走りの脚へ切りかえている間）も、床の足を止める。
+     なぜ：経験者 2026-12-06「全て直して」。この間は走りの足止め（動きの重みが0.5未満から）も置いた足（秒速1.5m未満だけ）も効かず、スパイクの着地・ブロックのあとに走り出すと床の足が1コマ11〜13cm流れていた */
+  /* レシーブなどほかの動きの間も、床の足を止める（助走の足止め footLock が効いている間は除く）。
+     なぜ：経験者 2026-12-06「全て直して」。レシーブの動きの中で、体はほぼ止まっているのに床の足が1コマ9〜10cm動き続けていた */
+  else if (!replay && !window.__noAnyPin && !(e.wT != null && T < e.wT + 0.02) && g !== meBody) g.userData.bpAct = sw > 0.01 && g.position.y < 0.03 && (T < end - 0.18 || tailMv);
+  else if (tailMv) g.userData.bpAct = sw > 0.01 && g.position.y < 0.03; // 助走中は床についた足をその場に止める（踏み切りまで）
   if (C.grip && RC_PAIR && M.holder) { const ct = C.contact + T - e.tc, gw = sw * clamp((ct - 0.18) / 0.12, 0, 1) * clamp((0.95 - ct) / 0.2, 0, 1); if (gw > 0) rcGrip(M, gw); } // レシーブ：面を作る〜送りは手を組んだまま
 }
 const _zAxis = new V3(0, 0, 1);
@@ -1196,9 +1338,10 @@ function animatePerson(g, dt) {
   // なぜ：経験者 2026-12-06「トスやレシーブも滑ってる　なんならワープしてる」。レシーブで触った瞬間・走り出し・ブロックの横移動などで、体の向きが1コマで65〜90°回り、床の足が1コマで50〜90cm跳んで見えていた
   if (g !== meBody && !replay && !window.__noYawLimit && !(g.userData.dive && now >= g.userData.dive.t0 && now - g.userData.dive.t0 < g.userData.dive.end)) {
     const ud = g.userData, jump = r.px != null && Math.hypot(g.position.x - r.px, g.position.z - r.pz) > 1.0; // 点の間の並び直し（瞬間移動）は、向きもそのまま
+    if (ud.dispYaw == null && ud.diveYawEnd != null && !jump) ud.dispYaw = ud.diveYawEnd; ud.diveYawEnd = null; // 飛びこみが終わったら、最後に見えていた向きから回す（飛びこむ向きから人の向きへ1コマで戻っていた）
     if (ud.dispYaw != null && !jump) { const d = Math.atan2(Math.sin(g.rotation.y - ud.dispYaw), Math.cos(g.rotation.y - ud.dispYaw)), m = YAW_RATE * dt * ((ud.clipW || 0) > 0.5 ? 0.4 : 1); if (Math.abs(d) > m) g.rotation.y = ud.dispYaw + Math.sign(d) * m; }
     ud.dispYaw = g.rotation.y;
-  } else g.userData.dispYaw = null;
+  } else { const dv0 = g.userData.dive; if (g !== meBody && !replay && dv0 && dv0.y0 == null && now >= dv0.t0) dv0.y0 = (g.userData.dispYaw ?? g.rotation.y) + (r.body.rotation.y || 0); g.userData.dispYaw = null; } /* 飛びこみを始める直前に見えていた向き（人の向き＋着地でボールへ向いていた体の土台の向き）を覚える（下の「体の土台」で、そこから飛びこむ向きへ回す） */
   const px = g.position.x, pz = g.position.z, y = g.position.y;
   if (r.px == null) { r.px = px; r.pz = pz; }
   let vx = (px - r.px) / dt, vz = (pz - r.pz) / dt; r.px = px; r.pz = pz;
@@ -1293,9 +1436,15 @@ function animatePerson(g, dt) {
     else { const p = clamp((ds - upT) / (dv.end - upT), 0, 1), sm = p * p * (3 - 2 * p); pitch = 1.5 * (1 - sm); hipY = 0.2 + (r.hips.position.y - 0.2) * sm; k = 1; }
     let hx = dv.hipStart.x + (dv.hipEnd.x - dv.hipStart.x) * k - g.position.x, hz = dv.hipStart.z + (dv.hipEnd.z - dv.hipStart.z) * k - g.position.z;
     if (gettingUp) { const p = clamp((ds - upT) / (dv.end - upT), 0, 1); hx *= 1 - p; hz *= 1 - p; } // 起き上がりながら、本来の位置へ戻る
-    bd.rotation.set(-pitch * f, dv.yaw, 0, 'YXZ');
-    const v = new V3(0, r.hips.position.y, 0).applyEuler(bd.rotation);
-    bd.position.set(hx - v.x, hipY - v.y - g.position.y, hz - v.z);
+    // 飛びこむ向きへは、飛び出す直前に見えていた向きから回す（1秒に約10ラジアン。90°で約0.16秒・最長0.25秒）
+    // なぜ：経験者 2026-12-06「治して」。走りながら回っている途中で飛びこむと、体の向きが1コマで最大約85°切りかわり、床の足が1コマ50〜70cm跳んでいた（味方ライトのスパイクのあと、届かないボールへの飛びこみ）
+    // 飛びこむ向きと滑る方向は、人全体の向き（g.rotation.y）に左右されないコートの上の向きで決める
+    // なぜ：同じ日の「治して」。味方ライトはスパイクの向きの処理が飛びこみの途中で終わり、人全体の向きが1コマで0.6ラジアンほど0へ戻る。前は飛びこみの向きにそれがそのまま足され、体が1コマで最大約85°回っていた
+    const old = window.__noDiveTurn, gy = old ? 0 : g.rotation.y;
+    const y0 = dv.y0 != null && !old ? Math.atan2(Math.sin(dv.y0 - dv.yaw), Math.cos(dv.y0 - dv.yaw)) : 0, yq = _smo(ds / clamp(Math.abs(y0) / 10, 0.08, 0.25));
+    bd.rotation.set(-pitch * f, dv.yaw + y0 * (1 - yq) - gy, 0, 'YXZ'); if (!old && g !== meBody) g.userData.diveYawEnd = dv.yaw + y0 * (1 - yq);
+    const v = new V3(0, r.hips.position.y, 0).applyEuler(bd.rotation), cy = Math.cos(gy), sy = Math.sin(gy), lx = hx * cy - hz * sy, lz = hx * sy + hz * cy; // 腰の動き（コートの上）を、人の向きから見た向きに直す
+    bd.position.set(lx - v.x, hipY - v.y - g.position.y, lz - v.z);
   } else if (bd.position.lengthSq() || bd.rotation.x || bd.rotation.y) { bd.position.set(0, 0, 0); bd.rotation.set(0, 0, 0); }
   landTurn(g, r, dt, flying);
 }
@@ -1642,6 +1791,9 @@ function runTimers() {
 
 // ================= 音 =================
 // 効果音はすべてプログラムで作る（音源ファイルなし）。体育館の残響と、位置に応じた左右の聞こえ方を付ける
+/* 音の乱数は、ゲームの乱数（Math.random）と分ける。ページを開いたときの Math.random をとっておいて使う。
+   なぜ：経験者 2026-12-06「順に全部」（同じバグを何度でも起こせる道具）。音を出せる状態かどうかで音の処理が使う乱数の数が変わり、同じ番号で回してもボールの軌道がずれていた */
+const arnd = Math.random, arand = (a, b) => a + (b - a) * arnd();
 let AC = null, MASTER = null, REVERB = null, CROWD = null;
 function ac() {
   if (AC) return AC;
@@ -1653,7 +1805,7 @@ function ac() {
   // 体育館の響き：減衰するノイズを「部屋の響き」として使う
   REVERB = AC.createConvolver();
   const len = Math.floor(AC.sampleRate * 1.8), ir = AC.createBuffer(2, len, AC.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (arnd() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
   REVERB.buffer = ir; const rg = AC.createGain(); rg.gain.value = 0.35; REVERB.connect(rg).connect(MASTER);
   return AC;
 }
@@ -1677,14 +1829,14 @@ function outNode(pos, wet = 0.25) {
   return g;
 }
 let NOISE_BUF = null;
-function noiseBuf() { const a = ac(); if (!NOISE_BUF) { NOISE_BUF = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = NOISE_BUF.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NOISE_BUF; }
+function noiseBuf() { const a = ac(); if (!NOISE_BUF) { NOISE_BUF = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = NOISE_BUF.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = arnd() * 2 - 1; } return NOISE_BUF; }
 // ノイズの一撃（打球音の「パン」「ボン」の芯）
 function burst({ dur = 0.08, vol = 0.5, type = 'bandpass', freq = 1000, q = 1, attack = 0.002, at = 0, pos = null, wet = 0.25 }) {
   try {
     const a = ac(), t = a.currentTime + at, src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
     src.buffer = noiseBuf(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(outNode(pos, wet)); src.start(t, Math.random()); src.stop(t + dur + 0.05);
+    src.connect(f).connect(g).connect(outNode(pos, wet)); src.start(t, arnd()); src.stop(t + dur + 0.05);
   } catch (e) {}
 }
 // 音程のある短い音（ボールの「胴鳴り」、笛、チャイム）
@@ -1715,9 +1867,9 @@ function crowdStop() { try { if (CROWD) { CROWD.src.stop(); CROWD.lfo.stop(); CR
 function applause(dur, vol, panSide = 0) {
   const n = Math.floor(dur * 90);
   for (let i = 0; i < n; i++) {
-    const at = Math.pow(Math.random(), 0.7) * dur, fade = 1 - at / dur;
-    const pos = new V3(me.pos.x + panSide * 6 + rand(-8, 8), 0, me.pos.z - 8 + rand(-6, 6));
-    burst({ dur: 0.03, vol: vol * fade * rand(0.4, 1), type: 'bandpass', freq: rand(1200, 2600), q: 1.2, at, pos, wet: 0.5 });
+    const at = Math.pow(arnd(), 0.7) * dur, fade = 1 - at / dur;
+    const pos = new V3(me.pos.x + panSide * 6 + arand(-8, 8), 0, me.pos.z - 8 + arand(-6, 6));
+    burst({ dur: 0.03, vol: vol * fade * arand(0.4, 1), type: 'bandpass', freq: arand(1200, 2600), q: 1.2, at, pos, wet: 0.5 });
   }
 }
 let chargeOsc = null;
@@ -1767,7 +1919,7 @@ const SND = {
   // ブロック（手に当たる「バチン」が2回重なる）
   block: (pos = bp()) => { burst({ dur: 0.04, vol: 0.9, freq: 1100, q: 1, pos, wet: 0.45 }); burst({ dur: 0.05, vol: 0.7, freq: 800, q: 1, at: 0.022, pos, wet: 0.45 }); tone(100, 0.12, 'sine', 0.5, 0.6, { pos }); },
   // シューズが床で鳴る「キュッ」
-  squeak: (pos = null, vol = 0.12) => { const f0 = rand(2300, 2800); tone(f0, 0.07, 'triangle', vol, 1.25, { pos, wet: 0.35, attack: 0.008 }); },
+  squeak: (pos = null, vol = 0.12) => { const f0 = arand(2300, 2800); tone(f0, 0.07, 'triangle', vol, 1.25, { pos, wet: 0.35, attack: 0.008 }); },
   // 踏み切りと着地
   jump: () => { SND.squeak(null, 0.1); burst({ dur: 0.06, vol: 0.18, type: 'lowpass', freq: 600, wet: 0.2 }); },
   land: () => { burst({ dur: 0.07, vol: 0.3, type: 'lowpass', freq: 300, wet: 0.3 }); tone(80, 0.09, 'sine', 0.25, 0.7, { wet: 0.2 }); },
@@ -1830,7 +1982,7 @@ function resetRally() {
   for (const k of ORDER) { const h = H[k]; h.pos.copy(h.home); h.y = 0; h.plan = null; h.mesh.userData.lean = 0; }
   for (const g of PEOPLE) g.userData.dive = null; // 前のラリーのフライングを打ち切る
   libero.userData.lean = 0;
-  for (const b of B) { b.x = b.home; b.y = 0; b.z = -0.45; b.jumpT = -99; b.reactAt = Infinity; }
+  for (const b of B) { b.x = b.home; b.y = 0; b.z = -0.45; b.jumpT = -99; b.reactAt = Infinity; b._air = null; }
   const lp = pick([[-2.4, 6.6], [0.2, 7.2], [2.6, 6.6]]);
   libero.position.set(lp[0], 0, lp[1]);
   server.position.set(rand(-3, 3), 0, -12.2); /* サーブの助走を始める位置で待つ（前は -10 で待ち、サーブの瞬間に後ろへ2.2m瞬間移動していた。2026-12-06「ワープしてる」） */ server.visible = game.serving === 'opp';
@@ -1895,7 +2047,7 @@ const SERVE_TYPES = {
 const SERVE_ORDER = Object.keys(SERVE_TYPES);
 const serveType = () => SERVE_TYPES[game.serveType] ? game.serveType : 'float';
 function setServeType(d) { const i = SERVE_ORDER.indexOf(serveType()); game.serveType = SERVE_ORDER[(i + d + SERVE_ORDER.length) % SERVE_ORDER.length]; SND.click && SND.click(); }
-const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.41; // だいたい標準偏差1のばらつき
+const gauss = () => (grnd() + grnd() + grnd() - 1.5) * 1.41; // だいたい標準偏差1のばらつき
 // 打つ位置・初速・飛び方をまとめて決める。noise＝打つときの狙いのぶれ・揺れの向き（狙いの表示では入れない）
 function serveShot(power, noise) {
   const k = serveType(), T = SERVE_TYPES[k], f = facing(), rx = -f.z >= 0 ? 1 : -1; // rx：右が +x なら 1
@@ -1962,7 +2114,7 @@ function aiServe() {
   if (game.state !== 'play') return;
   rally.phase = 'served'; SND.spike(H.pipe.pos.clone());
   const h = H.pipe, P = new V3(h.pos.x, 2.75, h.pos.z - 0.4);
-  if (Math.random() < (rally.pinch ? 0.12 : 0.07)) { // たまにミス（ピンチサーバーは強く打つぶん少し多い）
+  if (grnd() < (rally.pinch ? 0.12 : 0.07)) { // たまにミス（ピンチサーバーは強く打つぶん少し多い）
     const v = velTo(P, new V3(rand(-3, 3), BALL_R, rand(-11, -10)), 1.2);
     launch(P, v, 1.2, () => { SND.thud(); bounceOut(); rally.aiServer = null; pointTo('opp', 'サーブミス', '味方のサーブがアウト'); });
     return;
@@ -1981,12 +2133,12 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
     antennaHit(P, -1, () => { if (mine) game.stats.serveFaults++; pointTo('opp', 'アンテナ', mine ? 'サーブがアンテナの外を通った。もう少し内側を狙おう' : '味方のサーブがアンテナに当たった'); }, v, pr.netT, ex);
     return;
   }
-  if (pr.netT != null && pr.tape && Math.random() < 0.55) {
+  if (pr.netT != null && pr.tape && grnd() < 0.55) {
     // ネットイン：白帯に当たっても越えれば有効（FIVB 12.6）。ネット際にポトリと落ちるので取りにくい
     launch(P, v, pr.netT, () => {
       SND.net(); flashToss('ネットイン！', '#ffd84a'); if (mine) game.stats.netIns++;
       const Q = ball.pos.clone(), L = new V3(clamp(Q.x + rand(-0.5, 0.5), -4.3, 4.3), BALL_R, -rand(0.5, 2.2));
-      if (Math.random() < 0.45) toFloor(Q, L, 0.6, () => { if (mine) game.stats.aces++; pointTo('us', 'ネットインでエース！', pw); });
+      if (grnd() < 0.45) toFloor(Q, L, 0.6, () => { if (mine) game.stats.aces++; pointTo('us', 'ネットインでエース！', pw); });
       else {
         const D = new V3(L.x, 0.6, L.z);
         launch(Q, velTo(Q, D, 0.55), 0.55, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.4, -1.6), 1.3, 0.35, 'ネットインを拾われた', false); });
@@ -2017,16 +2169,16 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
   const pAce = Math.max(0.01, 0.03 + 0.12 * pwr + (edge < 0.8 ? 0.08 : 0) + (late ? 0.22 : 0) + (T ? T.ace + (T.aceP || 0) * power : 0));
   rally.serveRecv = { m: rc, b: rcc.b, to: L0, t: now + pr.tL };
   const rcMesh = rc || rcc.b.mesh, rcD = rcc.p.distanceTo(L0);
-  if (Math.random() < pAce) {
+  if (grnd() < pAce) {
     if (rcD > 1.1 && rcD < 4.5) { rally.serveRecv.to = new V3(L0.x - (L0.x - rcc.p.x) / rcD * 1.6, 0, L0.z - (L0.z - rcc.p.z) / rcD * 1.6); startDive(rcMesh, L0, now + pr.tL, true); }
     launch(P, v, pr.tL, () => { SND.thud(); bounceOut(); if (mine) game.stats.aces++; pointTo('us', 'サービスエース！', pw); }, ex);
   } else {
     const tR = ex ? tDown({ p0: P, v0: v, ex }, 0.8) : (v.y + Math.sqrt(v.y * v.y - 2 * G * (0.8 - P.y))) / G;
-    const press = T ? T.press + (T.pressP || 0) * power + (T.ceil && Math.random() < 0.25 ? 0.15 : 0) : 0; // 天井サーブは、ときどき落下点を読み違えて乱れる
+    const press = T ? T.press + (T.pressP || 0) * power + (T.ceil && grnd() < 0.25 ? 0.15 : 0) : 0; // 天井サーブは、ときどき落下点を読み違えて乱れる
     if (rcD > 2.4) { rally.serveRecv.to = new V3(L0.x - (L0.x - rcc.p.x) / rcD * 1.1, 0, L0.z - (L0.z - rcc.p.z) / rcD * 1.1); startDive(rcMesh, L0, now + tR); } else recvClip(rcMesh, new V3(L0.x, 0.8, L0.z), now + tR, 'recv', rally.serveRecv.to); // 遠いサーブはフライングで受ける
     launch(P, v, tR, () => {
       SND.bump(); rally.serveRecv = null;
-      if (Math.random() < 0.04 + 0.06 * pwr + press * 0.3) { oppShank(ball.pos.clone(), 'サーブで崩して、レシーブをはじかせた'); return; }
+      if (grnd() < 0.04 + 0.06 * pwr + press * 0.3) { oppShank(ball.pos.clone(), 'サーブで崩して、レシーブをはじかせた'); return; }
       const Q = ball.pos.clone(), S2 = new V3(rand(-1, 1), 2.6, -1.4);
       beginDefense();
       oppPassToSetter(Q, S2, 1.4, clamp(0.55 - 0.25 * pwr - press, 0.12, 0.65), press >= 0.12 ? 'レシーブは乱れたが、相手が攻撃してくる' : 'レシーブされた。相手の攻撃！');
@@ -2048,7 +2200,7 @@ function doServe() {
   // サーバーはサーブを打ったらコートへ入り、後衛のアウトサイドに戻る
   later(0.45, () => { if (!server.visible) return; const d = diggers[0]; d.position.set(server.position.x, 0, Math.max(server.position.z, -9.2)); d.visible = true; server.visible = false; });
   flashToss('リリース！', '#9dffcf'); // サーブが打たれた瞬間から動ける（レシーブ側はそれまでローテーションの順番を守る）
-  const r = Math.random(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
+  const r = grnd(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
   rally.receiver = k; const q = posOf(k), R = new V3(q.x + rand(-0.45, 0.45), rand(0.6, 1.1), q.z - 0.2); // 体の正面から少し左右・上下にずれて来る（レシーブの形が変わる）
   launch(P, velTo(P, R, 1.15), 1.15, () => doPass()); recvClip(meshOf(k), R, now + 1.15, 'recv', q);
 }
@@ -2065,24 +2217,24 @@ function updateServer() {
 }
 function doPass(w = [0.5, 0.35, 0.15], ace = 0.06) {
   SND.bump();
-  if (Math.random() < ace) {
+  if (grnd() < ace) {
     rally.phase = 'dead';
     const T = new V3(libero.position.x + pick([-1, 1]) * rand(4, 6), BALL_R, libero.position.z + rand(1, 3));
     toFloor(ball.pos.clone(), T, 1.0, () => pointTo('opp', 'サービスエース', 'レシーブが弾かれた'));
     rally.grade = '—'; updateInfo(); return;
   }
   const pShank = ace > 0 ? 0.05 + ace * 0.5 : w[2] >= 0.3 ? 0.07 : 0;
-  if (!game.tut && Math.random() < pShank) { shankPass(); return; } // レシーブがはじいて、コートの外や後ろへ高く飛ぶ
-  const r = Math.random(), grade = r < w[0] ? 'A' : r < w[0] + w[1] ? 'B' : 'C';
-  if (grade === 'C' && Math.random() < 0.18) { ourOverpass(); return; } // 乱れたパスがネットを越えそうになる
-  if (grade !== 'A' && Math.random() < (grade === 'C' ? 0.16 : 0.05)) { netPass(); return; } // 乱れたパスがネットに当たって跳ね返る
+  if (!game.tut && grnd() < pShank) { shankPass(); return; } // レシーブがはじいて、コートの外や後ろへ高く飛ぶ
+  const r = grnd(), grade = r < w[0] ? 'A' : r < w[0] + w[1] ? 'B' : 'C';
+  if (grade === 'C' && grnd() < 0.18) { ourOverpass(); return; } // 乱れたパスがネットを越えそうになる
+  if (grade !== 'A' && grnd() < (grade === 'C' ? 0.16 : 0.05)) { netPass(); return; } // 乱れたパスがネットに当たって跳ね返る
   rally.netBall = false;
   const errR = { A: 0.35, B: 1.4, C: 2.6 }[grade], ang = rand(0, Math.PI * 2), rr = errR * rand(0.4, 1);
   const T = new V3(clamp(1.0 + Math.cos(ang) * rr, -3.8, 4.0), TOUCH_LO, clamp(1.0 + Math.sin(ang) * rr * 0.9, 0.8, 5.0));
   if (grade === 'C') T.z = Math.max(T.z, 2.6);
   let tf = { A: 1.75, B: 1.55, C: 1.35 }[grade] / 1;
   // 乱れたパスの一部は低く速い（頭の上まで上がらない）→ アンダーで上げるしかない
-  const low = grade === 'C' && Math.random() < 0.4;
+  const low = grade === 'C' && grnd() < 0.4;
   if (low) { T.y = rand(1.0, 1.2); tf = 0.85; } // 速く低い弾道（頂点が頭より低い）
   const P = ball.pos.clone(), v = velTo(P, T, tf);
   launch(P, v, tFloor(P, v), () => { SND.thud(); bounceOut(); pointTo('opp', 'ボールが落ちた', '落下点に入って、頭の上でトスしよう'); });
@@ -2110,7 +2262,7 @@ function oppShank(from, why) {
   game.stats.oppShanks = (game.stats.oppShanks || 0) + 1;
   const side = pick([-1, 1]), T = new V3(clamp(from.x + side * rand(2.5, 5), -6, 6), BALL_R, clamp(from.z - rand(-1, 3), -11, -1.5)), tf = rand(1.6, 2.0);
   flashToss('相手がはじいた！', '#9dffcf');
-  if (Math.random() < 0.35) {
+  if (grnd() < 0.35) {
     // 相手が追いついて、こちらへ高く返してくる（チャンスボール）
     const K = new V3(T.x * 0.85, 1.0, T.z * 0.9), m = diggers.filter(d => d.visible).reduce((a, c) => a.position.distanceTo(K) < c.position.distanceTo(K) ? a : c);
     startDive(m, K, now + tf);
@@ -2347,7 +2499,7 @@ function performTwo(q, jump) {
   p = clamp(p * (0.6 + 0.4 * q), 0.05, 0.9);
   game.twoRead = game.twoRead + 1; game.stats.twoTries++;
   game.stats.twoTypes = game.stats.twoTypes || {}; game.stats.twoTypes[t] = (game.stats.twoTypes[t] || 0) + 1;
-  const r = Math.random(), pBlock = midClose ? ({ hit: 0.55, toss: 0.15, back: 0.25 }[t] ?? 0.45) : 0.1;
+  const r = grnd(), pBlock = midClose ? ({ hit: 0.55, toss: 0.15, back: 0.25 }[t] ?? 0.45) : 0.1;
   if (midClose && t !== 'toss') mid.jumpT = now + 0.15;
   const tips = [];
   if (!jump && t !== 'toss') tips.push('ジャンプしてから落とすと決まりやすい');
@@ -2387,8 +2539,8 @@ function shiftOppDef(t) {
 // 助走の予定：tStart から走り始め、tp の0.33秒前に踏み切って、tp に打つ（最高点）
 function setPlan(h, to, tp, tStart = null, rise = 0.33) { // rise＝踏み切ってから打つまで（ビックは前へ跳ぶので長い）
   // 走る速さの上限（VMAX）を超えないよう、遠い選手は早めに走り出す（経験者 2026-12-05：入るタイミングを自動で合わせる）
-  const dist = Math.hypot(to.x - h.pos.x, to.z - h.pos.z) * (h === H.left ? 1.15 : 1), t1 = tp - rise;
-  const t0 = Math.max(now, Math.min(tStart != null ? tStart : t1 - 0.7, t1 - dist / (VMAX * 0.92)));
+  const sdR = h === H.left ? -1 : h === H.right ? 1 : 0, dist = sdR && leftShifted(h.pos, sdR) ? leftRoutePts(h.pos, to, sdR).L : Math.hypot(to.x - h.pos.x, to.z - h.pos.z) * (h === H.left ? 1.15 : 1), t1 = tp - rise; // 右へ寄ったレフトは、3mラインの後ろを回る道のりで走り出す時刻を決める
+  const t0 = sdR && leftShifted(h.pos, sdR) ? now : Math.max(now, Math.min(tStart != null ? tStart : t1 - 0.7, t1 - dist / (VMAX * 0.92))); // 寄っていたレフト・ライトは、いつもの待ち位置（コートの外の後ろ）へ戻らず、その場から図の道すじで走り出す（経験者 2026-12-06「これが正しいルート」）
   h.plan = { from: h.pos.clone(), to: to.clone(), t0, t1: Math.max(t1, t0 + 0.05), tp, rise };
 }
 // A1・A2：パスが上がった時点でトスの瞬間を予測し、全員がトス前から助走を始める（囮）。
@@ -2416,7 +2568,7 @@ function schedulePreApproach() {
     // サインで全員が同じリズムで入ると、クイックの囮がより本物らしく見える
     const signBoost = game.sign !== 'free' && !rally.signLate && signOf(game.sign).main !== 'quick' ? 0.1 : 0;
     const qv = varDef('quick'), soloWary = qv.solo ? 0.15 * game.soloRead : 0; // 一人時間差を続けると、ミドルはクイックに先に跳ばなくなる
-    if (Math.random() < 0.2 + 0.5 * (game.quickShare ?? 0.25) + signBoost - soloWary) { rally.midCommit = true; rally.commitX = H.quick.plan ? H.quick.plan.to.x + (H.quick.plan.drift || 0) : rally.commitX; B[1].jumpT = tSet + (qv.fakeFt || qv.ft); }
+    if (grnd() < 0.2 + 0.5 * (game.quickShare ?? 0.25) + signBoost - soloWary) { rally.midCommit = true; rally.commitX = H.quick.plan ? H.quick.plan.to.x + (H.quick.plan.drift || 0) : rally.commitX; B[1].jumpT = tSet + (qv.fakeFt || qv.ft); }
   });
 }
 // A5：スパイクカバー（ブロックフォロー）。打つ人ごとに、誰がどこへ入るかを決める（経験者、2026-12-04）
@@ -2475,14 +2627,14 @@ function strayToss(id, jump, under) {
   const tip = 'ネット際では、ネットから離れる方へ高めに上げよう';
   if (ax >= 4.5 - BALL_R && ax < 4.8) { antennaHit(P, -1, () => pointTo('opp', 'アンテナ', 'トスがネット側へ流れて、アンテナに当たった。' + tip), velTo(P, new V3(sx * 4.5, NET_H + 0.5, 0), tf), tf); return; } // 流れた側のアンテナへ
   if (ax >= 4.8) { // アンテナの外へ流れる
-    if (Math.random() < 0.5) { // アタッカーが追いつき、3本目をアンテナの間へ通して打ち返す。トスがアンテナの外を通っても、3本目がアンテナの間を通ればよい（FIVB 10.1.2、経験者の指摘）
+    if (grnd() < 0.5) { // アタッカーが追いつき、3本目をアンテナの間へ通して打ち返す。トスがアンテナの外を通っても、3本目がアンテナの間を通ればよい（FIVB 10.1.2、経験者の指摘）
       flashToss('トスがアンテナの外へ… アタッカーが追う！', '#ffd84a');
       const hh = H[id], O = new V3(sx * rand(4.8, 5.1), 2.7, 1.2); // ネットから少し離れた所で打つと、クロスへの打球がアンテナの内側をはっきり通る
       setPlan(hh, new V3(O.x * 0.95, 0, 1.5), now + tf);
       launch(P, velTo(P, O, tf), tf, () => {
         const Q = ball.pos.clone(); SND.spike(Q); rally.keyT = now; rally.keyFocus = Q.clone();
         const L = new V3(-sx * rand(1, 3.5), BALL_R, -rand(2, 5)); // 内側へクロスに打って、アンテナの間を通す
-        if (Math.random() < 0.3) toFloor(Q, L, 0.6, () => pointTo('us', 'アンテナの外から決めた！', `アンテナの外へ流れたトスを、${hh.name}がアンテナの間へ打ち込んだ`));
+        if (grnd() < 0.3) toFloor(Q, L, 0.6, () => pointTo('us', 'アンテナの外から決めた！', `アンテナの外へ流れたトスを、${hh.name}がアンテナの間へ打ち込んだ`));
         else { const dg = diggers.reduce((a, c) => sx * a.position.x < sx * c.position.x ? a : c), D2 = new V3(dg.position.x, 0.8, dg.position.z + 0.3); launch(Q, velTo(Q, D2, 0.7), 0.7, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.6, -1.6), 1.3, 0.5, 'アンテナの外からの打ち返しを拾われた', false); }); }
       });
       updateInfo(); return;
@@ -2492,7 +2644,7 @@ function strayToss(id, jump, under) {
     return;
   }
   if (under || P.y < 1.7) { // 低い所（アンダー・しゃがんでオーバー）で触ったトスは、ネットの下を抜けることがある
-    if (Math.random() < 0.6) {
+    if (grnd() < 0.6) {
       flashToss('トスがネットの下を抜けた…', '#ffb0b0');
       const U = new V3(clamp(x, -4.2, 4.2), rand(0.35, 0.9), -0.4);
       launch(P, velTo(P, U, tf * 0.8), tf * 0.8, () => toFloor(ball.pos.clone(), new V3(U.x, BALL_R, -rand(1, 2)), 0.35, () => pointTo('opp', 'ネットの下を通過', 'トスがネットの下を抜けて相手コートへ入った（アウト）。低いボールは、ネットから離れる方へ上げよう')));
@@ -2509,14 +2661,14 @@ function strayToss(id, jump, under) {
   later(tf - 0.37, () => { const b = B.reduce((a, c) => Math.abs(a.x - N.x) < Math.abs(c.x - N.x) ? a : c); b.jumpT = now + 0.37; }); // 相手の前衛が跳んで叩きに来る
   launch(P, velTo(P, N, tf), tf, () => {
     const Q = ball.pos.clone();
-    if (Math.random() < 0.75) { SND.spike(Q); toFloor(Q, new V3(clamp(Q.x + rand(-2, 2), -4, 4), BALL_R, rand(1, 5)), 0.4, () => pointTo('opp', 'ダイレクトで叩かれた', 'トスがネットを越えて、相手に叩かれた。' + tip)); }
+    if (grnd() < 0.75) { SND.spike(Q); toFloor(Q, new V3(clamp(Q.x + rand(-2, 2), -4, 4), BALL_R, rand(1, 5)), 0.4, () => pointTo('opp', 'ダイレクトで叩かれた', 'トスがネットを越えて、相手に叩かれた。' + tip)); }
     else { SND.bump(); beginDefense(); oppPassToSetter(Q, new V3(rand(-1, 1), 2.6, -1.5), 1.2, 0.5, '越えたトスを相手が拾った', false); }
   });
   updateInfo();
 }
 function performSet(id, q, quickFail, note, jump = false, by = null, under = false) {
   const qD = (!by || by === 'リベロ') && QUICK_D != null && (id === 'quick' || varDef(id).quick) ? QUICK_D : null; QUICK_D = null; // クイックのときだけ、ネットからの距離を受け取る（途中で抜けても次のトスへ持ちこさない）
-  if (!by && !game.tut && Math.random() < strayChance(id, q)) { strayToss(id, jump, under); return; }
+  if (!by && !game.tut && grnd() < strayChance(id, q)) { strayToss(id, jump, under); return; }
   const h = H[id];
   if (rally.midCommit && id !== 'quick' && !by) note = (note ? note + '／' : '') + '囮が効いた！ 相手ミドルがクイックに跳んだ';
   if (!by) game.quickShare = (game.quickShare ?? 0.25) * 0.8 + (id === 'quick' ? 0.2 : 0);
@@ -2551,7 +2703,14 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
       else { setPlan(hh, takeoffOf(vd, T), now + tf, null, vd.rise); if (vd.fakeFt) hh.plan.fake = now + vd.fakeFt; }
       hh.plan.drift = vd.drift || 0;
       if (!vd.fakeFt) hh.plan.fake = null;
-    } else if (!(hh.plan && hh.plan.pre)) { const a2 = hh.atk(); setPlan(hh, new V3(a2.x, 0, a2.z + 0.35), k === 'quick' ? now + 0.30 : now + tf + rand(-0.15, 0.1)); }
+    } else if (!(hh.plan && hh.plan.pre)) {
+      const a2 = hh.atk(), to2 = new V3(a2.x, 0, a2.z + 0.35); let tp2 = k === 'quick' ? now + 0.30 : now + tf + rand(-0.15, 0.1);
+      /* おとりの跳びは、今いる所から走って間に合う時刻まで遅らせる（遅れたおとりになる）。
+         なぜ：経験者 2026-12-06「直して」。ミドルがネットから遠いと「0.3秒後に跳ぶ」に間に合わず、0.05秒で1.3m走る予定になって空中で1コマ131cm跳んでいた。
+         さらに踏み切りの時刻がもう過ぎているので、予定を作った瞬間に体が宙に浮いていた */
+      if (!window.__noDecoyLate) { const dist = Math.hypot(to2.x - hh.pos.x, to2.z - hh.pos.z) * (k === 'left' ? 1.15 : 1); tp2 = Math.max(tp2, now + 0.33 + 0.05 + dist / (VMAX * 0.92)); }
+      setPlan(hh, to2, tp2);
+    }
   }
   setupCoverage(id, T);
   // 体の向きのフェイク：体を向けていない方（横・後ろ）へ上げると、相手は体の向きで読んでいるので動き出しが遅れる。
@@ -2567,7 +2726,7 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
   if (!by) game.soloRead *= 0.8;
   if (id === 'quick' && vd.solo && !by && !quickFail) {
     const pf = rally.midCommit ? 1 : clamp(0.5 - 0.15 * game.soloRead, 0.1, 0.5);
-    rally.soloFooled = Math.random() < pf; game.soloRead += 1;
+    rally.soloFooled = grnd() < pf; game.soloRead += 1;
     if (rally.soloFooled) { B[1].jumpT = Math.min(B[1].jumpT > now ? B[1].jumpT : 1e9, h.plan.fake || now + 0.30); B[1].reactAt = B[1].jumpT + 0.45; }
     note = (note ? note + '／' : '') + (rally.soloFooled ? '一人時間差！ 相手ミドルがフェイクに跳んだ' : '一人時間差を読まれた（ミドルが待っていた）');
   }
@@ -2608,7 +2767,7 @@ function blockOutFly(P, blockSide, onEnd) {
   const K = new V3(P.x + rand(-0.25, 0.25), 2.7, 0.12 * blockSide); // ネット上の手
   launch(P, velTo(P, K, 0.08), 0.08, () => {
     SND.block();
-    const wide = Math.abs(P.x) > 2 ? Math.random() < 0.7 : Math.random() < 0.3;
+    const wide = Math.abs(P.x) > 2 ? grnd() < 0.7 : grnd() < 0.3;
     const sx = Math.sign(P.x) || pick([-1, 1]);
     const L = wide ? new V3(sx * rand(5.3, 7.5), BALL_R, blockSide * rand(0.5, 6))      // サイドラインの外へ
                    : new V3(clamp(P.x + rand(-2, 2), -6, 6), BALL_R, blockSide * rand(10, 12.5)); // エンドラインの奥へ
@@ -2662,19 +2821,19 @@ function planSpike(id, T, tf) {
   else if (blk === 0) why = 'ブロックが来ないので打ち切る';
   else if (T2.y > TOO_HIGH) { kind = 'spike_feint'; why = 'トスが高すぎて、手に十分に当たらない'; }
   else if (T2.y < TOO_LOW) { kind = 'spike_feint'; why = '低すぎて、打つとブロックされる'; }
-  else if (blk >= 2 && Math.random() < 0.12) { kind = Math.random() < 0.5 ? 'spike_feint' : 'spike_push'; why = 'ブロックが2枚そろったので、空いた所へ落とす'; }
+  else if (blk >= 2 && grnd() < 0.12) { kind = grnd() < 0.5 ? 'spike_feint' : 'spike_push'; why = 'ブロックが2枚そろったので、空いた所へ落とす'; }
   if (kind === 'spike' && id === 'left') {
-    const r = Math.random(); rally.course = r < 0.3 ? 'straight' : r < 0.8 ? 'cross' : 'inner';
+    const r = grnd(); rally.course = r < 0.3 ? 'straight' : r < 0.8 ? 'cross' : 'inner';
     if (rally.course !== 'cross') kind = 'spike_' + rally.course;
   }
   // 経験者（2026-12-05）：ライトはレフトと同じくらい角度をつけて助走に入るので、ストレート＝レフトのクロスの打ち方（spike）、クロス＝手首だけ左へ20°、インナー＝体をレフト側へ向けて左腕を巻き込む
   if (kind === 'spike' && id === 'right' && spikeYaw(p)) {
-    const r = Math.random(); rally.course = r < 0.3 ? 'straight' : r < 0.8 ? 'cross' : 'inner';
+    const r = grnd(); rally.course = r < 0.3 ? 'straight' : r < 0.8 ? 'cross' : 'inner';
     kind = { straight: 'spike', cross: 'spike_rcross', inner: 'spike_rinner' }[rally.course];
   }
   // ブロード・バックブロード（経験者 2026-12-06）：片足で踏み切り、体の横で打つ形。打点3.30m。コートの左（クロス）へ打つときは体をレフト側へ向ける（35°）
   if (kind === 'spike' && ((id === 'quick' && varDef('quick').id === 'broad') || (id === 'pipe' && varDef('pipe').id === 'bbroad'))) {
-    kind = 'spike_broad'; rally.course = Math.random() < 0.4 ? 'straight' : 'cross'; p.yawFix = rally.course === 'cross' ? BROAD_YAW : 0;
+    kind = 'spike_broad'; rally.course = grnd() < 0.4 ? 'straight' : 'cross'; p.yawFix = rally.course === 'cross' ? BROAD_YAW : 0;
   }
   // バックアタック（パイプ・後衛のライト）は、コースにかかわらずバックアタックの形（前へ跳び、体の前で打つ）
   if (/^spike(_straight|_inner|_rcross|_rinner)?$/.test(kind) && (id === 'pipe' || (id === 'right' && setterFront()))) { kind = 'spike_back'; rally.course = null; }
@@ -2713,7 +2872,7 @@ function resolveSoft(P, id, n) {
   const L = push ? new V3(clamp(P.x + rand(-2.5, 2.5), -4.2, 4.2), BALL_R, -rand(5, 8.2)) : new V3(clamp(P.x + rand(-2, 2), -4.2, 4.2), BALL_R, -rand(0.8, 2.6));
   const pK = clamp((push ? 0.32 : 0.36) - n * 0.04 + (rally.late > 0 ? -0.08 : 0), 0.1, 0.5);
   const tL = overNet(P, L, push ? 0.85 : 0.95, 0.15);
-  if (Math.random() < pK) {
+  if (grnd() < pK) {
     oppDiveMiss(L, now + tL);
     toFloor(P, L, tL, () => { game.stats.kills[id]++; pointTo('us', nm + '！', `${H[id].name}の${nm}${why}`); });
   } else {
@@ -2745,7 +2904,7 @@ function resolveAttack() {
     return;
   }
   // アンテナ：サイドへのトスが外へ流れすぎると、スパイクがアンテナに当たってアウト（FIVB 8.4.3）
-  if (Math.abs(P.x) > 4.3 && Math.random() < clamp((Math.abs(P.x) - 4.3) / 0.5, 0.3, 0.9)) {
+  if (Math.abs(P.x) > 4.3 && grnd() < clamp((Math.abs(P.x) - 4.3) / 0.5, 0.3, 0.9)) {
     SND.spike(); antennaHit(P, -1, () => pointTo('opp', 'アンテナ', `${H[id].name}へのトスが外へ流れて、スパイクがアンテナに当たった。サイドへのトスは少し内側へ`));
     return;
   }
@@ -2755,9 +2914,9 @@ function resolveAttack() {
   const keep = [1, 0.6, 0.32, 0.15], ni = Math.min(3, n), lo = Math.floor(ni), fr = ni - lo;
   const kk = keep[lo] * (1 - fr) + keep[Math.min(3, lo + 1)] * fr;
   const pKill = power * kk * (rally.late > 0 ? 1 - rally.late * 2 : 1), pBlock = clamp(n * 0.17 * (1.25 - q * 0.5), 0, 0.6);
-  const r = Math.random(), bt = blockText(Math.round(n * 2) / 2 >= 0.5 ? Math.ceil(n) : 0);
+  const r = grnd(), bt = blockText(Math.round(n * 2) / 2 >= 0.5 ? Math.ceil(n) : 0);
   const detail = `${H[id].name}・${bt}・トス精度${Math.round(q * 100)}%` + (rally.course ? `・${COURSE_NAME[rally.course]}` : '') + (rally.late > 0.02 ? '・助走が遅れて低い打点' : '') + (rally.kindWhy && !rally.course ? `・${rally.kindWhy}` : '');
-  if (Math.random() < blockOutChance(n, power, P.x)) {
+  if (grnd() < blockOutChance(n, power, P.x)) {
     blockOutFly(P, -1, () => { game.stats.kills[id]++; game.stats.blockOuts++; pointTo('us', 'ブロックアウト！', `${H[id].name}が${bt}に当てて外へ出した`); });
   } else if (r < pKill) {
     const L = courseSpot(rally.course, P) || gapSpot(); if (P.z > 1.5 && L.z > -4.5) L.z = -rand(4.5, 7.5); const tK = overNet(P, L, 0.42);
@@ -2778,10 +2937,10 @@ function resolveAttack() {
     later(0.15, beginDefense); // 拾われた瞬間から守備の陣形へ
     const dig = (from, t, why) => { if (oppFly) startDive(dg, D, now + t); launch(from, velTo(from, D, t), t, () => {
       SND.bump(); rally.oppDigRun = null;
-      if (Math.random() < 0.07) { oppShank(D, `スパイクの勢いで、レシーブをはじかせた（${detail}）`); return; }
+      if (grnd() < 0.07) { oppShank(D, `スパイクの勢いで、レシーブをはじかせた（${detail}）`); return; }
       oppPassToSetter(D, new V3(D.x * 0.5, 2.6, -1.8), 1.3, oppFly ? 0.55 : 0.5, oppFly ? 'フライングで拾われた（' + why + '）' : why);
     }); };
-    if (n > 0 && Math.random() < 0.45) {
+    if (n > 0 && grnd() < 0.45) {
       // 相手のワンタッチ：手に当たって勢いが落ち、後ろで拾われる
       const K = new V3(P.x + rand(-0.2, 0.2), 2.75, -0.12);
       launch(P, velTo(P, K, 0.08), 0.08, () => { SND.block(); flashToss('相手のワンタッチ', '#ffe9a8'); dig(ball.pos.clone(), 0.8, `ワンタッチで拾われた（${detail}）`); });
@@ -2868,7 +3027,12 @@ function runTo(s, p, t, step, dt, rush, chase) {
   const dx = t.x - p.x, dz = t.z - p.z, L = Math.hypot(dx, dz), sg = s.opp ? -1 : 1;
   s.used = true;
   if (L < 0.02) { s.mode = null; s.running = false; s.v = 0; s.yaw = Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)) * Math.max(0, 1 - 8 * dt); return; } // 着いたらネットの方へ向き直る
-  if (s.mode === 'run' && s.running && !rush && s.hx * dx + s.hz * dz < -0.17 * L) { s.mode = null; s.running = false; s.pivot = true; } // 走っている途中で行き先が後ろ側（100°以上）へ変わったら、輪を描いて回り込まず、止まって向きを決め直す
+  if (s.mode === 'run' && s.running && !rush && s.hx * dx + s.hz * dz < -0.17 * L) {
+    /* 速く走っているときは、まず今の向きのまま減速してから向き直す（秒速18mずつ落とす。秒速4mなら約0.4m先で止まる）。
+       なぜ：経験者 2026-12-06「全て直して」。速さを残したまま向き直していたので、秒速4.3mで走っていた人が次のコマで逆向きに走り出し、床の足が1コマ16〜27cm流れていた */
+    if (!window.__noBrake && (s.v || 0) > 1.2) { s.v = Math.max(0, s.v - 18 * dt); p.x += s.hx * s.v * dt; p.z += s.hz * s.v * dt; return; }
+    s.mode = null; s.running = false; s.pivot = true;
+  } // 走っている途中で行き先が後ろ側（100°以上）へ変わったら、輪を描いて回り込まず、止まって向きを決め直す
   const away = (s.opp ? -dz : dz) / L; // ネットから離れる向きの割合（1＝真後ろ）
   // 後ろへ下がるときはバック走：ネットを向いたまま後ろへ走る（経験者 2026-12-06「後ろに下がる動きは基本的にバック走」）
   // 真後ろから60°より横寄りの斜め後ろは、3m以上遠いときだけ体を回して走る（経験者 2026-12-06「2B」）
@@ -2895,12 +3059,14 @@ function runTo(s, p, t, step, dt, rush, chase) {
 // 走りの状態を、その人の体の向きに当てる（走っていないときは、ネットの方へ戻る）
 function runFace(s, mesh, dt) {
   if (!s.used) { s.mode = null; s.running = false; let y = Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)); s.yaw = y * Math.max(0, 1 - 6 * dt); }
+  if (diving(mesh) && !window.__noDiveTurn) { s.used = false; return; } /* 飛びこみ中は人の向きを触らない：飛びこみの向きは体の土台の側で、人の向きを差し引いて決めている。前は0に固定していて、スパイクの向きの処理と1コマずつ取り合い、向きが0と0.5ラジアンの間でちらついて足がずれていた（2026-12-06「治して」） */
   if (diving(mesh)) s.yaw = 0; // フライング中は体の向きをフライングの動きに任せる（向きが二重にかかるため）
   mesh.rotation.y = s.yaw; s.used = false;
 }
 const diving = g => { const v = g.userData.dive; return !!v && now >= v.t0 && now - v.t0 < v.end; };
 // 相手コートの人用：走りで向きを変えたときだけ体の向きを動かす（打つ・跳ぶときの向きは別のところで決めているので、触らない）
 function runFaceOpp(s, mesh, dt) {
+  if (diving(mesh) && !window.__noDiveTurn) { s.used = false; return; } // 飛びこみ中は人の向きを触らない（runFace と同じ）
   if (s.used && !diving(mesh)) { mesh.rotation.y = s.yaw; s.was = true; }
   else if (s.was) { s.mode = null; s.running = false; s.yaw = diving(mesh) ? 0 : Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)) * Math.max(0, 1 - 6 * dt); mesh.rotation.y = s.yaw; if (Math.abs(s.yaw) < 0.01) { s.was = false; mesh.rotation.y = 0; } }
   else s.yaw = mesh.rotation.y;
@@ -2909,6 +3075,27 @@ function runFaceOpp(s, mesh, dt) {
 // カーブで走ると少し遠回り（約15%）になる。それでボールの時刻（tB）に間に合わないなら、まっすぐ走る
 const needRush = (p, t, speed, tB) => tB != null && isFinite(tB) && Math.hypot(t.x - p.x, t.z - p.z) > 0.3 && Math.hypot(t.x - p.x, t.z - p.z) * 1.15 / speed > tB - now - 0.5;
 const runOf = g =>g.userData.run || (g.userData.run = { yaw: 0, mode: null, opp: true });
+/* レフトが右へ寄っていたとき（レシーブ・3枚ブロックのあと）の助走の道すじ。
+   なぜ：経験者 2026-12-06（作戦ボードの図）「これはレフトがレシーブや3枚ブロックでライトに寄った時の助走のルート」→「これが正しいルート」。
+   前は今いる所から外へふくらむカーブ1本で、コートの中をななめに横切っていた。
+   正しい図では、3mラインより前（ネットから約2.3m）を左へ走り、左のサイドラインの近くで向きを変えて、ネットへまっすぐ向かって踏み切る（外を回りこまない）。
+   1本のカーブ（3次ベジェ）：はじめは横へ（今いる所より少しネットから離れる）、終わりはネットへまっすぐ。走った道のりで進み具合を割りふる（速さが急に変わらないように） */
+/* ライトも左右反対で同じ（経験者 2026-12-06「ライトも同様」）：左へ寄っていたライトは、3mラインより前を右へ走り、右のサイドラインの近くでネットへ向かう。sd＝−1 がレフト、＋1 がライト */
+const LEFT_SHIFT_X = -2.0;
+const leftShifted = (F, sd = -1) => !window.__noLeftRoute && sd * F.x < -LEFT_SHIFT_X; // 自分の側のサイドラインから2.5m以上、内側（反対側）へ寄っている
+function leftRoutePts(F, T, sd = -1) {
+  const Dd = F.z + 0.65, D = clamp((Dd - 0.125 * (F.z + T.z)) / 0.75, T.z + 1.0, 3.3); // いちばん深いところが今いる所より0.65m後ろになるように（図では1.7m→2.35m）。3次ベジェは制御点の深さの約3/4までしか届かないので逆算する
+  const p1x = F.x + (T.x - F.x) * 0.6, p2x = T.x + (T.x > F.x ? 0.8 : -0.8); // はじめは横向き。曲がるのはサイドラインの近く（踏み切り位置より0.8m外）で、そこからネットへ向かう（図ではサイドライン沿いに上がる）
+  const pts = [], N = 40, bz = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
+  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([bz(F.x, p1x, p2x, T.x, t), bz(F.z, D, D, T.z, t)]); }
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, L: cum[cum.length - 1] };
+}
+function leftRouteAt(out, F, T, a, sd = -1) {
+  const R = leftRoutePts(F, T, sd), s = clamp(a, 0, 1) * R.L; let i = 1; while (i < R.cum.length - 1 && R.cum[i] < s) i++;
+  const f = (s - R.cum[i - 1]) / Math.max(1e-6, R.cum[i] - R.cum[i - 1]), p0 = R.pts[i - 1], p1 = R.pts[i];
+  out.set(p0[0] + (p1[0] - p0[0]) * f, 0, p0[1] + (p1[1] - p0[1]) * f); return out;
+}
 // 経由地を通る道筋を、折れ線ではなくカーブにする（a＝0〜1。a＝0.5で経由地を通る2次ベジェ曲線）
 function viaCurve(out, F, Vv, T, a) {
   const cx = 2 * Vv.x - (F.x + T.x) / 2, cz = 2 * Vv.z - (F.z + T.z) / 2, b = 1 - a;
@@ -2947,9 +3134,9 @@ function resolveJoust() {
   }
   if (contest) {
     SND.block(); game.stats.jousts++;
-    if (Math.random() < 0.55 + (me.y >= JUMP_H * 0.8 ? 0.1 : 0)) { game.stats.joustWins++; toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4), BALL_R, -rand(0.8, 2.5)), 0.5, () => pointTo('us', '押し合いに勝った！', 'ネット上の押し合いを制した')); }
+    if (grnd() < 0.55 + (me.y >= JUMP_H * 0.8 ? 0.1 : 0)) { game.stats.joustWins++; toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4), BALL_R, -rand(0.8, 2.5)), 0.5, () => pointTo('us', '押し合いに勝った！', 'ネット上の押し合いを制した')); }
     else toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4), BALL_R, rand(0.8, 2.5)), 0.5, () => pointTo('opp', '押し合いに負けた', 'ジャンプの頂点で押し込もう'));
-  } else if (Math.random() < 0.75) {
+  } else if (grnd() < 0.75) {
     SND.spike(); toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, rand(1, 5)), 0.4, () => pointTo('opp', 'ダイレクトで叩かれた', 'オーバーパスは、ネット際で跳んで押し合おう'));
   } else { SND.bump(); beginDefense(); oppPassToSetter(P, new V3(rand(-1, 1), 2.6, -1.5), 1.2, 0.5, '相手に拾われた', false); }
 }
@@ -2977,10 +3164,10 @@ function tryDirect() {
   game.stats.directPush = (game.stats.directPush || 0) + (hit ? 0 : 1);
   if (hit) {
     const pK = (me.y > 0.2 ? 0.85 : 0.55) - (high ? 0 : 0.15) - (faced ? 0.2 : 0) - (far ? 0 : 0.1); // 叩くのに不利な条件が1つ混じると、少し決まりにくい
-    if (Math.random() < pK) { toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, -rand(1, 5)), 0.35, () => { game.stats.directKills++; pointTo('us', 'ダイレクト（叩いた）！', why); }); return; }
+    if (grnd() < pK) { toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, -rand(1, 5)), 0.35, () => { game.stats.directKills++; pointTo('us', 'ダイレクト（叩いた）！', why); }); return; }
   } else { // 押し込む：ネットの向こうへ押し出して、ネット際かブロックの横へ落とす。叩くより遅いが、目の前の相手とぶつかっても通しやすい
     const pK = (me.y > 0.2 ? 0.7 : 0.5) + (faced ? 0 : 0.1);
-    if (Math.random() < pK) { toFloor(P, new V3(clamp(P.x + rand(-1.5, 1.5), -4.2, 4.2), BALL_R, -rand(0.4, 2.2)), 0.5, () => { game.stats.directKills++; pointTo('us', 'ダイレクト（押し込んだ）！', why); }); return; }
+    if (grnd() < pK) { toFloor(P, new V3(clamp(P.x + rand(-1.5, 1.5), -4.2, 4.2), BALL_R, -rand(0.4, 2.2)), 0.5, () => { game.stats.directKills++; pointTo('us', 'ダイレクト（押し込んだ）！', why); }); return; }
   }
   {
     const dg = pick(diggers), D2 = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
@@ -2992,7 +3179,7 @@ function directByMate() {
   if (rally.phase !== 'direct') return;
   rally.phase = 'dead'; const P = ball.pos.clone();
   const mate = H[(rally.direct && rally.direct.mate) || 'quick'];
-  if (Math.random() < 0.6) { SND.spike(P); toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, -rand(1, 5)), 0.35, () => pointTo('us', 'ダイレクト（味方）', `${mate.name}がオーバーパスを叩いた`)); }
+  if (grnd() < 0.6) { SND.spike(P); toFloor(P, new V3(clamp(P.x + rand(-2, 2), -4, 4), BALL_R, -rand(1, 5)), 0.35, () => pointTo('us', 'ダイレクト（味方）', `${mate.name}がオーバーパスを叩いた`)); }
   else { SND.bump(); for (const k of ORDER) H[k].plan = null; doPass([0.2, 0.45, 0.35], 0); }
 }
 
@@ -3021,7 +3208,7 @@ function startBlockCover(L, tf, why) {
     const meD = Math.hypot(me.pos.x - L.x, me.pos.z - L.z), meFly = meDiving(), meNear = c.who.includes('me') && meD < (meFly ? 1.8 : 1.0); // フライング中は手が遠くまで届く
     const near = meNear ? meD : Math.min(...c.who.filter(k => k !== 'me').map(k => { const q = posOf(k); return Math.hypot(q.x - L.x, q.z - L.z); }));
     const pSave = meNear ? (meFly ? (meD < 1.1 ? 0.6 : 0.45) : meD < 0.6 ? 0.45 : 0.3) : near < 0.7 ? 0.3 : near < 1.4 ? 0.15 : 0.04;
-    if (Math.random() < pSave) {
+    if (grnd() < pSave) {
       SND.bump(); rally.cover = null;
       const saver = meNear ? 'me' : c.who.find(k => k !== 'me' && Math.hypot(posOf(k).x - L.x, posOf(k).z - L.z) <= near + 0.01);
       game.stats.covers++;
@@ -3073,7 +3260,7 @@ function liberoSecondSet() {
     rally.liberoSet = { to: S };
     const Q = ball.pos.clone(), tgt = new V3(S.x, 2.3, S.z), tf = 1.4;
     // 経験者 2026-12-06「リベロもクイック上げる」：4本に1本くらいはクイックへ。ミドルはリベロが触る時刻に合わせて、自分のクイックと同じように先に助走に入る
-    const qv = ['A', 'B', 'C', 'D'].includes(varDef('quick').id) ? varDef('quick').id : 'A', libQ = Math.random() < 0.25;
+    const qv = ['A', 'B', 'C', 'D'].includes(varDef('quick').id) ? varDef('quick').id : 'A', libQ = grnd() < 0.25;
     rally.libQ = libQ ? qv : null;
     if (libQ) { const vq = varDef('quick', qv), tS = now + tf; setPlan(H.quick, takeoffOf(vq, vq.pos(S)), tS + vq.ft, tS - vq.lead, vq.rise); H.quick.plan.pre = true; H.quick.plan.drift = 0; }
     if (setterFront() && game.guide) later(0.5, () => { if (rally.phase === 'liberoSet') flashToss('前衛なら打てる：ネットから3mほど下がって助走に入ると、リベロがあなたへ上げる', '#8fd8ff'); });
@@ -3089,7 +3276,7 @@ function liberoSecondSet() {
         rally.setFrom = null; rally.libQ = null; return;
       }
       rally.libQ = null;
-      const id = Math.random() < 0.2 ? 'pipe' : Math.random() < 0.5 ? front.reduce((a, k) => thick(k) < thick(a) ? k : a) : pick(front);
+      const id = grnd() < 0.2 ? 'pipe' : grnd() < 0.5 ? front.reduce((a, k) => thick(k) < thick(a) ? k : a) : pick(front);
       performSet(id, rand(0.55, 0.85), false, '', false, 'リベロ');
     });
   }
@@ -3147,7 +3334,7 @@ function trySpike() {
   const blockers = B.filter(b => Math.abs(b.x - P.x) < 1.0).length; // 目の前の相手ブロック
   const pK = clamp(0.62 - d * 0.3 + (me.y > SPIKE_JUMP_H * 0.7 ? 0.1 : 0) - blockers * 0.12, 0.1, 0.8);
   const pB = clamp(0.08 + blockers * 0.08 - (me.y > SPIKE_JUMP_H * 0.7 ? 0.04 : 0), 0.03, 0.3);
-  const r = Math.random(), how = `打点のずれ ${Math.round(d * 100)}cm・目の前のブロック ${blockers}枚`;
+  const r = grnd(), how = `打点のずれ ${Math.round(d * 100)}cm・目の前のブロック ${blockers}枚`;
   if (r < pK) {
     toFloor(P, new V3(clamp(P.x + rand(-3.5, 1), -4.2, 4.2), BALL_R, -rand(1.5, 8)), 0.4, () => { game.stats.mySpikeKills = (game.stats.mySpikeKills || 0) + 1; pointTo('us', 'あなたのスパイク！', how); });
   } else if (r < pK + pB) {
@@ -3159,7 +3346,7 @@ function trySpike() {
   }
 }
 function oppPassToSetter(from, S2, tf, pLose, why, allowOver = true) {
-  if (allowOver && Math.random() < 0.07) { oppOverpass(from); return; } // 相手のパスが乱れてネットを越えてくる
+  if (allowOver && grnd() < 0.07) { oppOverpass(from); return; } // 相手のパスが乱れてネットを越えてくる
   rally.oppSet = { to: new V3(S2.x, 0, S2.z - 0.12), tBall: now + tf, tSet: null };
   const two = oppTwoKind(S2, pLose);
   if (two) {
@@ -3172,7 +3359,11 @@ function oppPassToSetter(from, S2, tf, pLose, why, allowOver = true) {
   addSetEvent(oppSetter, 'set', now + tf);
   const S3 = new V3(S2.x, TOUCH_LO, S2.z); // 相手セッターも額の前で触れる（経験者 2026-12-05）
   // トスの種類はパスの時点で決める（こちらと同じく、移動攻撃・ブロード・バックアタックの人はトスの前から動き出す）
-  const K = pickOppSet(pLose), ax = clamp(K.x(S3), -4.0, 4.0);
+  let K = pickOppSet(pLose), ax = clamp(K.x(S3), -4.0, 4.0);
+  // ミドルが速攻の助走に間に合わないときは、相手セッターは速攻を使わない（ほかのトスを選び直す）
+  // なぜ：経験者 2026-12-06「進めて」。間に合わないまま速攻を上げると、ミドルが空中で約2m横へ移って打っていた
+  for (let i = 0; i < 8 && oppQuickLate(K, ax, tf); i++) { K = pickOppSet(pLose); ax = clamp(K.x(S3), -4.0, 4.0); }
+  if (oppQuickLate(K, ax, tf)) { K = OPP_SETS.find(k => !k.quick && k.who !== 'back' && !k.via) || K; ax = clamp(K.x(S3), -4.0, 4.0); }
   rally.oppPlan = { K, ax, S: S3.clone(), tExp: now + tf + 0.3, early: K.via ? K.via(S3, ax) : K.early ? K.early(S3) : K.who === 'back' ? new V3(ax, 0, -6.4) : null };
   launch(from, velTo(from, S3, tf), tf, () => oppCounter(pLose, why));
 }
@@ -3184,9 +3375,9 @@ function oppTwoKind(S2, pLose) {
   const o = game.oppTwo;
   if (o.n >= 2 || pLose < 0.45 || S2.z < -2.0 || Math.abs(S2.x) > 2.2) return null;
   const late = game.score.us + game.score.opp > setTarget() * 1.1;
-  if (Math.random() > (o.n === 0 && late ? 0.5 : 0.2)) return null;
+  if (grnd() > (o.n === 0 && late ? 0.5 : 0.2)) return null;
   o.n++;
-  return Math.random() < 0.7 ? 'feint' : 'hit'; // フェイント多め、ときどき強打（記録でも片手フェイントが6割強）
+  return grnd() < 0.7 ? 'feint' : 'hit'; // フェイント多め、ときどき強打（記録でも片手フェイントが6割強）
 }
 function oppTwo(kind, pLose, why) {
   if (rally.oppSet) rally.oppSet.tSet = now;
@@ -3197,7 +3388,7 @@ function oppTwo(kind, pLose, why) {
   flashToss(`相手セッターのツー（${name}）！`, '#ff9090');
   // 自分のブロック：前衛で、ネット際・相手セッターの正面・ジャンプの頂点付近なら止められる。フェイントは手の上を越されることもある
   const atNet = me.pos.z < 1.3, front = Math.abs(me.pos.x - S.x) < 1.0, high = me.y >= (me.jh || JUMP_H) * 0.4;
-  if (setterFront() && atNet && front && high && Math.random() < (kind === 'hit' ? 0.85 : 0.65)) {
+  if (setterFront() && atNet && front && high && grnd() < (kind === 'hit' ? 0.85 : 0.65)) {
     const L = new V3(clamp(S.x + rand(-1, 1), -4.2, 4.2), BALL_R, rand(-2.5, -0.6));
     launch(S, velTo(S, new V3(S.x * 0.7 + me.pos.x * 0.3, 2.6, 0.1), 0.12), 0.12, () => {
       SND.block(); game.stats.myBlocks++; game.stats.myTwoBlocks = (game.stats.myTwoBlocks || 0) + 1;
@@ -3236,7 +3427,7 @@ function oppTwo(kind, pLose, why) {
     rally.def = { ...rally.def, libero: { p: to.clone(), block: false } };
     if (nearK) rally.def[nearK] = { p: to.clone().add(new V3(Math.sign(L.x - H[nearK].pos.x) * -0.4, 0, 0)), block: false };
   }
-  if (Math.random() < pSave) {
+  if (grnd() < pSave) {
     const D = new V3(L.x, 0.5, L.z);
     if (dist > 1.0) startDive(c.g, D, now + tf); else recvClip(c.g, D, now + tf, 'dig', new V3(L.x, 0, Math.max(0.6, L.z + 0.3)));
     launch(S, velTo(S, D, tf), tf, () => {
@@ -3286,16 +3477,29 @@ const OPP_SETS = [
   { id: 'bickC', name: 'Cビック（後衛のファーストテンポ）', who: 'back', x: S => S.x - 0.8, tSet: 0.42, rise: 0.45, z: -3.3, y: 3.32, dL: 0.09, fast: true, w: p => 0.4 * p * p },
   { id: 'bbroad', name: 'バックブロード（後衛が横へ流れながら打つ）', who: 'back', x: S => S.x - 1.2, tSet: 0.75, rise: 0.45, z: -3.3, y: 3.20, dL: 0.07, fast: true, drift: -1.0, w: p => 0.4 * p * p },
 ];
+// 速攻の助走に間に合わないか：今の位置から踏み切り位置まで、踏み切りの時刻までに秒速6mで着けないとき
+function oppQuickLate(K, ax, tf) {
+  if (window.__noOppQuickPlan || !K.quick || K.drift || K.solo || K.who === 'back') return false;
+  const b = B[K.who], m = b.lefty ? -1 : 1, kb = SPIKE_BALL.spike, Tx = clamp(ax - m * kb[0], -4.4, 4.4), Tz = K.z - kb[1];
+  return Math.hypot(Tx - b.x, Tz - (b.z ?? -0.45)) > 6 * Math.max(0, tf + K.tSet - 0.37) - 0.2;
+}
+// 相手の速攻で、トスの前から助走する人か（ブロード・一人時間差は別の動き）
+function oppQuickPlan(b) {
+  const pl = rally.oppPlan; if (window.__noOppQuickPlan || !pl || now >= pl.tExp || (rally.oppAtk && rally.oppAtk.kind) || !rally.oppSet || !isFinite(rally.oppSet.tBall)) return false;
+  const K = pl.K; return !!(K.quick && !K.drift && !K.solo && K.who !== 'back' && B[K.who] === b);
+}
 function pickOppSet(pLose) {
   const q = clamp((pLose - 0.3) / 0.4, 0.1, 1), ws = OPP_SETS.map(k => k.who === 'back' && !diggers[0].visible ? 0 : k.w(q)), sum = ws.reduce((a, b) => a + b, 0);
-  let r = Math.random() * sum; for (let i = 0; i < OPP_SETS.length; i++) { r -= ws[i]; if (r <= 0) return OPP_SETS[i]; }
+  let r = grnd() * sum; for (let i = 0; i < OPP_SETS.length; i++) { r -= ws[i]; if (r <= 0) return OPP_SETS[i]; }
   return OPP_SETS[0];
 }
 function oppCounter(pLose, why) {
   if (rally.oppSet) rally.oppSet.tSet = now; // ここで相手セッターがトスを上げる
   beginDefense();
   const pl = rally.oppPlan && now < rally.oppPlan.tExp ? rally.oppPlan : null; rally.oppPlan = null;
-  const K = pl ? pl.K : pickOppSet(pLose), ax = pl ? pl.ax : clamp(K.x(ball.pos), -4.0, 4.0), back = K.who === 'back';
+  let K = pl ? pl.K : pickOppSet(pLose), ax = pl ? pl.ax : clamp(K.x(ball.pos), -4.0, 4.0);
+  if (!pl) { for (let i = 0; i < 8 && oppQuickLate(K, ax, 0); i++) { K = pickOppSet(pLose); ax = clamp(K.x(ball.pos), -4.0, 4.0); } if (oppQuickLate(K, ax, 0)) { K = OPP_SETS.find(k => !k.quick && k.who !== 'back' && !k.via) || K; ax = clamp(K.x(ball.pos), -4.0, 4.0); } } // パスの時点で決めていないとき（その場でトス）も、間に合わない速攻は使わない
+  const back = K.who === 'back';
   const atk = back ? { mesh: diggers[0], back: true, lefty: false } : B[K.who];
   rally.oppAtk = { x: ax, t: Infinity, b: atk, kind: K, y: K.y || 3.42, back, t0: now, S: pl ? pl.S : ball.pos.clone() }; rally.def = defenseSpots(ax); // こちらはトスを見てから守る位置を決め直す
   for (const b of B) b.decoy = false;
@@ -3310,10 +3514,10 @@ function oppCounter(pLose, why) {
   oa.wing = !K.quick && !back && !K.via; oa.out = Math.sign(ax) || 1; oa.yaw = 0; oa.course = null;
   if (back) kn = 'spike_back'; // 後衛はバックアタックの形
   if (K.id === 'broad' || K.id === 'bbroad') { // ブロード・バックブロード：片足踏み切りで体の横で打つ形。コートの左（クロス）へは体をレフト側へ向ける
-    kn = 'spike_broad'; oa.broad = true; oa.course = Math.random() < 0.4 ? 'straight' : 'cross'; if (oa.course === 'cross') oa.yaw = m * BROAD_YAW;
+    kn = 'spike_broad'; oa.broad = true; oa.course = grnd() < 0.4 ? 'straight' : 'cross'; if (oa.course === 'cross') oa.yaw = m * BROAD_YAW;
   }
   if (oa.wing) {
-    const roleL = (ax > 0) === !atk.lefty, r = Math.random();
+    const roleL = (ax > 0) === !atk.lefty, r = grnd();
     oa.course = r < 0.3 ? 'straight' : r < 0.8 ? 'cross' : 'inner';
     kn = roleL ? { straight: 'spike_straight', cross: 'spike', inner: 'spike_inner' }[oa.course] : { straight: 'spike', cross: 'spike_rcross', inner: 'spike_rinner' }[oa.course];
     if (!roleL) oa.yaw = m * RIGHT_YAW; // 体の左（+）へ。左利きは右（−）へ
@@ -3347,14 +3551,14 @@ function resolveOppSpike(pLose, why) {
   // 後衛のセッターがブロックに触れたら反則（FIVB 14.6.2）
   if (!setterFront() && me.pos.z < 1.3 && Math.abs(me.pos.x - P.x) < 0.9 && me.y >= JUMP_H * 0.5) { backRowBlockFault(P); return; }
   // 相手もまれにアンテナに当てる
-  if (Math.abs(P.x) > 3 && Math.random() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
+  if (Math.abs(P.x) > 3 && grnd() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
   const pBlock = n * 0.11 + (meBlock ? 0.08 : 0);
   const pL = clamp(pLose + (inPos ? -0.12 : 0.08) - n * 0.05, 0.1, 0.9);
-  const r = Math.random();
+  const r = grnd();
   const pOneTouch = n > 0 ? 0.12 + 0.06 * n + (meBlock ? 0.05 : 0) : 0;
-  if (Math.random() < blockOutChance(n, 0.6, P.x)) {
+  if (grnd() < blockOutChance(n, 0.6, P.x)) {
     blockOutFly(P, 1, () => pointTo('opp', 'ブロックアウト', meBlock ? 'あなたのブロックに当たって外へ出た。外側の手は内側へ向けよう' : `${n}枚ブロックに当たって外へ出た`));
-  } else if (Math.random() < pOneTouch) {
+  } else if (grnd() < pOneTouch) {
     // ワンタッチ：ブロックの接触は打数に数えない（FIVB 14.4.1）。勢いが落ちて高く上がり、後衛が拾う
     rally.track = true;
     const K = new V3(P.x + rand(-0.2, 0.2), 2.75, 0.12);
@@ -3385,11 +3589,11 @@ function resolveOppSpike(pLose, why) {
     });
   } else {
     // 後衛で守備位置にいれば、ときどき自分が拾う。2本目はリベロがトス
-    if (!setterFront() && inPos && Math.random() < 0.3) { myDig(P); return; }
+    if (!setterFront() && inPos && grnd() < 0.3) { myDig(P); return; }
     // 拾うのは後衛か、ブロックに跳ばなかった前衛
     const cands = [{ p: libero.position, name: 'リベロ', g: libero }, { p: H.pipe.pos, name: H.pipe.name, g: H.pipe.mesh }];
     for (const k of ['left', 'right']) if (!def[k].block) cands.push({ p: H[k].pos, name: H[k].name, g: H[k].mesh });
-    const c = pick(cands), fly = Math.random() < 0.35; // ときどき、少し離れたコースをフライングで拾う
+    const c = pick(cands), fly = grnd() < 0.35; // ときどき、少し離れたコースをフライングで拾う
     let D = new V3(c.p.x + rand(-0.4, 0.4), rand(0.45, 1.1), c.p.z - 0.2); // 強打は体の正面から少しずれて来る（ディグの形が変わる）
     if (fly) { const a = rand(0, Math.PI * 2); D = new V3(clamp(c.p.x + Math.cos(a) * 1.7, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * 1.7, 0.8, 8.6)); startDive(c.g, D, now + 0.45); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
     launch(P, velTo(P, D, 0.45), 0.45, () => {
@@ -4294,8 +4498,8 @@ function update(dt) {
   for (const k of ORDER) {
     const h = H[k], arms = h.mesh.userData.arms;
     if (h._spk != null && (!h.plan || !isFinite(h.plan.tp)) && now < h._spk) { stopSpikeClip(h.mesh); h._spk = null; } /* 踏み切りの時刻が決め直されただけなら止めない（下の spikeClip が今の動きのまま時刻を合わせ直す。2026-12-06 切りかわりの1歩目） */
-    const airborne = h.plan && now < h.plan.tp + 0.33; // スパイクの空中にいる間はフォローに入れない
-    const cov = rally.coverage && rally.coverage.assign[k] && (rally.phase === 'set' || rally.phase === 'dead') && (!h.plan || now > h.plan.tp + 0.3);
+    const airborne = h.plan && now < h.plan.tp + (window.__noDecoyLate ? 0.33 : Math.max(0.33, h.plan.rise || 0.33)); // スパイクの空中にいる間はフォローに入れない（跳びの長さ rise はトスの種類で変わるので、それに合わせる。2026-12-06「直して」）
+    const cov = rally.coverage && rally.coverage.assign[k] && (rally.phase === 'set' || rally.phase === 'dead') && (!h.plan || now > h.plan.tp + (window.__noDecoyLate ? 0.3 : Math.max(0.3, h.plan.rise || 0.33))); /* 跳びが終わる（打ってから rise 秒）まではフォローへ回らない。なぜ：経験者 2026-12-06「直して」。0.3秒で切りかえていたので、おとりで跳んだミドルが空中（高さ31cm）から1コマで床へ落ちていた */
     const prepTarget = () => rally.aiServer === k ? h.pos : (game.serving === 'us' && serveNetWait() && frontMates().includes(k)) ? new V3(NET_WAIT[k], 0, 0.6) : (rally.recvSpots && rally.recvSpots[k] && (rally.phase === 'prep' || rally.phase === 'serve')) ? rally.recvSpots[k] : rally.phase === 'prep' ? h.home : h.prep();
     // B7：切り返しは後ろ向きに下がらず、振り返って走る（離れているほど速く）
     const R_ = h._run || (h._run = { yaw: 0, mode: null }); h._pf = false;
@@ -4308,9 +4512,17 @@ function update(dt) {
       arms[0].rotation.x = arms[1].rotation.x = 1.4; // 腕を前へ伸ばす
     } else if (rally.phase === 'defense' && rally.def) {
       const sp = rally.def[k], tA = rally.oppAtk.t, px0 = h.pos.x, tx = blockTargetX(sp);
-      if (sp.block && isFinite(tA) && h._clipT !== tA) { h._clipT = tA; h._blk = blockClip(h.mesh, tx - h.pos.x, tA + 0.05); h._blk.x0 = h.pos.x; h._blk.dx = tx - h.pos.x; h._jumpH = BLOCK_JUMP_H; }
+      let preRun = false;
+      if (sp.block && isFinite(tA) && h._clipT !== tA) {
+        /* トスへの反応が遅れて、ブロックの動きの「横へ動く部分」が短すぎるときは、先にふつうに横へ走ってから動きを始める。
+           なぜ：経験者 2026-12-06「直して」（ブロックの最後に足が跳ぶ）。動きを途中から流すと、足はもう床に着いた形なのに体は秒速7.5mで横へ動き続け、床の足が1コマ25〜29cmすべっていた */
+        const left = tA + 0.05 - now - blockLatRest(), need = Math.abs(tx - h.pos.x) / (BLOCK_VMAX * 0.8);
+        if (need <= left || left < 0.12 || h.pos.z > 1.3) { h._clipT = tA; h._blk = blockClip(h.mesh, tx - h.pos.x, tA + 0.05); h._blk.x0 = h.pos.x; h._blk.dx = tx - h.pos.x; h._jumpH = BLOCK_JUMP_H; }
+        else { preRun = true; moveTo(h.pos, new V3(tx, 0, sp.p.z), BLOCK_VMAX * dt); } /* 横と前後を合わせて秒速7.5mまで（別々に上限をかけると、ななめで秒速10mになっていた） */
+      }
       if (sp.followMe && h._blk && h.y === 0) h._blk.dx = tx - h._blk.x0; // 跳ぶまでは、自分の動きに合わせて行き先を直す（空中では横へ動けない）
       if (sp.block && h._blk && h._clipT === tA) { { const xT = h._blk.x0 + h._blk.dx * blockFrac(h._blk, now), mx = BLOCK_VMAX * dt; h.pos.x += clamp(xT - h.pos.x, -mx, mx); } /* 横の速さは秒速 BLOCK_VMAX m まで（トスが速くて間に合わないときに、1コマで最大1m跳んでいた。2026-12-06「ワープしてる」）。間に合わなければ遅れたブロックになる */ h.pos.z += clamp((sp.p.z - h.pos.z) * Math.min(1, 6 * dt), -4.8 * dt, 4.8 * dt); } /* 前後も秒速4.8mまで（離れているほど速く寄せていたので、遠いと1コマ25cm跳んでいた） */ // 横は動きの足の運びどおり、前後はネットへ寄る
+      else if (preRun) { /* 先に横へ走っている（上で動かした） */ }
       else if (sp.block && !isFinite(tA)) moveTo(h.pos, new V3(h.pos.x, 0, sp.p.z), 4.8 * dt); // トスが上がるまでは、横へは動かずネット際で待つ
       else if (sp.block) moveTo(h.pos, sp.p, 4.8 * dt);
       else runTo(R_, h.pos, sp.p, 4.8 * dt, dt); // 拾う位置へ：走る向きへ体を向け、斜めはカーブ
@@ -4319,6 +4531,7 @@ function update(dt) {
         if (setterFront() && me.pos.z < 1.3) { if (yieldMe) h.pos.x = Math.min(h.pos.x, me.pos.x - BLOCK_GAP); else keepSide(h.pos, px0, me.pos.x); }
         for (const o of FRONT3) if (o !== k && rally.def[o].block && H[o].pos.z < 1.3) keepSide(h.pos, px0, H[o].pos.x);
       }
+      if (sp.block) { const mx = BLOCK_VMAX * dt; h.pos.x = px0 + clamp(h.pos.x - px0, -mx, mx); } /* 自分に押される・ほかのブロッカーをよけるときも、横の速さは秒速 BLOCK_VMAX m まで（1コマ20cm跳んでいた。2026-12-06「直して」） */
       const u = (now - tA - 0.05) / 0.33;
       h.y = sp.block && Math.abs(u) < 1 ? (h._jumpH || BLOCK_JUMP_H) * (1 - u * u) : 0;
       // ブロッカーは両手をネットの上へ、拾う人は腕を前に出して構える
@@ -4336,13 +4549,17 @@ function update(dt) {
           /* 走っている途中で助走をやり直すとき（トスが上がって踏み切り位置が決め直されたなど）は、今の走る向きのまま入るカーブにする。
              なぜ：レフト・ライトの「コートの外から回りこむカーブ」を途中から描き直すと、外へ急にふくらみ、体が1コマで最大60cm跳んでいた（2026-12-06 切りかわりの1歩目） */
           const sp = Math.hypot(rg.svx || 0, rg.svz || 0); p.cv = null;
-          if (sp > 1.5 && now - p.t0 < 0.05) { const dist = Math.hypot(p.to.x - p.from.x, p.to.z - p.from.z); p.cv = new V3(p.from.x + rg.svx / sp * Math.min(0.45 * dist, sp * (tEnd - p.t0) * 0.35), 0, p.from.z + rg.svz / sp * Math.min(0.45 * dist, sp * (tEnd - p.t0) * 0.35)); } }
+          if (sp > 1.5 && now - p.t0 < 0.05 && !(k === 'left' && leftShifted(p.from)) && !(k === 'right' && !p.via && leftShifted(p.from, 1))) { const dist = Math.hypot(p.to.x - p.from.x, p.to.z - p.from.z); p.cv = new V3(p.from.x + rg.svx / sp * Math.min(0.45 * dist, sp * (tEnd - p.t0) * 0.35), 0, p.from.z + rg.svz / sp * Math.min(0.45 * dist, sp * (tEnd - p.t0) * 0.35)); } }
         const a = approachA(p.t0, tEnd, now, p.r0); // 進み具合：最後の約0.35秒で減速して沈む（スパイクの動きの踏み込みに合わせる。ステップ合わせ）
         const pathAt = (out, to) => {
           if (p.via && a < 1) { // 経由地を通る道筋（前半で経由地へ、後半で踏み切り位置へ）
             viaCurve(out, p.from, p.via, to, a); // 経験者 2026-12-06「折れ曲がる2本の直線はすべてカーブにして」：経由地を通るカーブ
           } else if (p.cv && a < 1) { // 走っている途中からのやり直し：今の走る向きのまま入るカーブ
             const b = 1 - a; out.set(b * b * p.from.x + 2 * a * b * p.cv.x + a * a * to.x, 0, b * b * p.from.z + 2 * a * b * p.cv.z + a * a * to.z);
+          } else if (k === 'left' && a < 1 && leftShifted(p.from)) { // 右へ寄っていたレフト：3mラインの後ろを左の角まで回ってから、いつもの助走（経験者 2026-12-06 作戦ボードの図）
+            leftRouteAt(out, p.from, to, a);
+          } else if (k === 'right' && a < 1 && !p.via && leftShifted(p.from, 1)) { // 左へ寄っていたライト：3mラインの後ろを右の角まで回ってから、外から入る（経験者 2026-12-06「ライトも同様」）
+            leftRouteAt(out, p.from, to, a, 1);
           } else if (k === 'left' && a < 1) { // 経験者（2026-12-05）：レフトはコートの外から、カーブを描いて助走に入る（外側をネットへ向かって走り、最後に内へ曲がって踏み切る）
             const cx = Math.min(p.from.x, -4.9), cz = to.z + (p.from.z - to.z) * 0.45, b = 1 - a;
             out.set(b * b * p.from.x + 2 * a * b * cx + a * a * to.x, 0, b * b * p.from.z + 2 * a * b * cz + a * a * to.z);
@@ -4383,14 +4600,25 @@ function update(dt) {
     const nw = game.serving === 'us' && serveNetWait() && frontMates().includes(k) && !h.plan;
     h.mesh.userData.ready = nw && !serveOverNet();
     if (nw) { h.y = 0; arms[0].rotation.x = arms[1].rotation.x = serveOverNet() ? 3.0 : 1.4; } // ネットを越えたら両手を上げてブロックの構え
+    { // 1コマに動ける量：空中は秒速6m・地上は秒速9.5mまで。速攻で空中のまま跳ぶ位置が決め直されると、体が1コマ50cm（秒速30m）飛んでいた（2026-12-06「直して」）
+      const pp = h._pp || (h._pp = { x: h.pos.x, z: h.pos.z, y: h.y, t: now });
+      if (!window.__noMateCap && now - pp.t < 0.05 && now > pp.t) { const dx = h.pos.x - pp.x, dz = h.pos.z - pp.z, L = Math.hypot(dx, dz), mx = (h.y > 0.02 && pp.y > 0.02 ? 6 : 9.5) * (now - pp.t); if (L > mx && L < 1.0) { h.pos.x = pp.x + dx / L * mx; h.pos.z = pp.z + dz / L * mx; } } /* 1m以上は点の間の並び直し（瞬間移動）なのでそのまま */
+      /* 空中から1コマで床へ落とさない：跳んでいる途中で場面が切りかわる（相手の守りへ移って助走の予定が消える・フォローへ回る）と、高さ1.15mから1コマで0になっていた。
+         なぜ：経験者 2026-12-06「直して」（味方ミドルのワープ）。落ちる速さを、跳びの終わりの速さ（毎秒約7m）から重力のように増やして、そこまでで抑える */
+      const fdt = now - pp.t;
+      if (!window.__noDecoyLate && fdt > 0 && fdt < 0.05 && pp.y > 0.02 && (h._fv > 0 || h.y < pp.y - 0.13)) { const fv = h._fv = Math.max(h._fv || 0, 4) + 22 * fdt; h.y = Math.max(h.y, pp.y - fv * fdt); if (h.y <= 0.005) { h.y = 0; h._fv = 0; } }
+      else h._fv = 0;
+      pp.x = h.pos.x; pp.z = h.pos.z; pp.y = h.y; pp.t = now;
+    }
     // 自分（セッター）と体が重ならないよう、見た目の位置だけ押し出す
     let ox = h.pos.x - me.pos.x, oz = h.pos.z - me.pos.z; if (Math.hypot(ox, oz) < 0.05) ox = me.pos.x > 0 ? -0.05 : 0.05; // 真上に重なったら横へ
     const od = Math.hypot(ox, oz);
     const push = od < 0.8 ? (0.8 - od) / Math.max(od, 0.01) : 0;
     h.pos.z = Math.max(h.pos.z, 0.45); // ネットタッチ・センターラインの反則を起こさないよう、ネットから45cmより近づかない
     { // 押し出す量は少しずつ変える（秒速5mまで）。自分が近くを通り抜けると押し出す向きが一瞬で反対になり、体が1コマで最大30cm跳んでいた（2026-12-06「ワープしてる」）
-      const tx = ox * push, tz = oz * push, q = h._push || (h._push = { x: tx, z: tz }), m = 5 * dt;
-      q.x += clamp(tx - q.x, -m, m); q.z += clamp(tz - q.z, -m, m);
+      const tx = ox * push, tz = oz * push, q = h._push || (h._push = { x: tx, z: tz }), m = 2.5 * dt; /* 秒速2.5mまで：5mだと走る速さに足されて、速攻のミドルが自分の横を通るとき秒速10mで床を流れていた（2026-12-06「直して」） */
+      if (!isFinite(q.x) || !isFinite(q.z)) { q.x = isFinite(tx) ? tx : 0; q.z = isFinite(tz) ? tz : 0; } /* 一度でも数でない値になると、ずっと位置が消えたままになるので戻す */
+      if (isFinite(tx) && isFinite(tz)) { q.x += clamp(tx - q.x, -m, m); q.z += clamp(tz - q.z, -m, m); }
       h.mesh.position.set(h.pos.x + q.x, h.y, Math.max(0.45, h.pos.z + q.z));
     }
     diveLean(h.mesh, h.pos, k);
@@ -4447,6 +4675,17 @@ function update(dt) {
     else if (game.oppF && game.oppF.recv) { const R = [[-3.4, -2.0], [0.8, -1.1], [2.7, -5.5]][bi]; goal = R[0]; zGoal = R[1]; sp = zSp = 3; run = true; } // 受ける並び：アウトサイドは下がって受け、オポジットとミドルはネット寄りで待つ
     else if (rally.phase === 'joust' && rally.joust) { goal = b === rally.joust.b ? rally.joust.x : b.home; sp = 3; }
     else if (!(rally.oppAtk && rally.oppAtk.kind) && rally.oppPlan && now < rally.oppPlan.tExp && rally.oppPlan.early && B[rally.oppPlan.K.who] === b) { goal = rally.oppPlan.early.x; zGoal = rally.oppPlan.early.z; sp = zSp = 5; run = true; } // 移動攻撃・ブロード：トスの前から回り込み始める（進む向きを向いて走る。経験者 2026-12-06「5案」）
+    else if (oppQuickPlan(b)) {
+      // 相手の速攻：トスの前から、打つ場所の1.5m後ろへ回り、跳ぶ時刻に合わせて地上で助走して跳ぶ
+      // なぜ：経験者 2026-12-06「進めて」。今まではトスが上がった瞬間に打つ場所が決まり、もう空中にいるミドルが空中で約2m横へ移って打っていた。
+      //   トスの種類と打つ場所は相手のパスの時点で決まっている（rally.oppPlan）ので、それに合わせて先に動く
+      const pl = rally.oppPlan, K = pl.K, tH = rally.oppSet.tBall + K.tSet, tk = tH - 0.37, m = b.lefty ? -1 : 1, kb = SPIKE_BALL.spike;
+      const Tx = clamp(pl.ax - m * kb[0], -4.4, 4.4), Tz = K.z - kb[1], tR = tk - 0.45; // 踏み切り位置（トスのあとに向かう位置と同じ）と、助走を始める時刻
+      if (now < tR) { goal = Tx; zGoal = Tz - 1.5; sp = zSp = 5; run = true; }
+      else { const dd = Math.hypot(Tx - b.x, Tz - b.z); goal = Tx; zGoal = Tz; sp = zSp = Math.min(8, dd / Math.max(0.03, tk - now)); run = true; approaching = true; }
+      if (b.jumpT !== tH) { b.jumpT = tH; b._clipT = tH; b._jumpH = spikeJump(K.y || 3.42); } // 跳ぶ時刻（打つ時刻）を先に決める。ブロックの動きにはしない
+      if (!pl._clip) { pl._clip = true; spikeClip(b.mesh, tH, false, b.lefty ? lefthand('spike') : 'spike', 0.37); }
+    }
     else if (rally.phase === 'defense' && rally.oppAtk) {
       goal = b === rally.oppAtk.b ? clamp(rally.oppAtk.x - (rally.oppAtk.off ? rally.oppAtk.off.x : (b.lefty ? 0.3 : -0.3)), -4.4, 4.4) : b.home; sp = b === rally.oppAtk.b && rally.oppAtk.kind && rally.oppAtk.kind.quick ? 9 : 4; // クイックはトスの前から打つ場所へ走り込んでいる（トスが0.3秒しかないので横へ速く） // 右利きは腕が体のこちらから見て左（-x）側
       if (b === rally.oppAtk.b) {
@@ -4481,15 +4720,18 @@ function update(dt) {
     else { goal = clamp(b.home + game.tend * 0.2, b.min, b.max); sp = 1.0; }
     if (b.z == null) b.z = -0.45;
     const d = goal - b.x;
+    const bx0 = b.x, bz0 = b.z;
     if (run) runTo(runOf(b.mesh), b, { x: goal, z: zGoal }, Math.max(sp, zSp) * dt, dt, rush);
     else { b.x += Math.sign(d) * Math.min(Math.abs(d), sp * dt); const dz = zGoal - b.z; b.z += Math.sign(dz) * Math.min(Math.abs(dz), zSp * dt); } // ブロックの横移動・助走はこれまでどおり
+    { const dx = b.x - bx0, dz = b.z - bz0, L = Math.hypot(dx, dz), oq = rally.oppAtk && rally.oppAtk.b === b && rally.oppAtk.kind && rally.oppAtk.kind.quick && !rally.oppAtk.kind.drift, mx = ((b.y || 0) > 0.02 && !oq ? 5 : 9) * dt; if (L > mx && !window.__noOppCap) { b.x = bx0 + dx / L * mx; b.z = bz0 + dz / L * mx; } } /* 横と前後を合わせて、地上は秒速9m・空中は秒速5mまで。別々に上限をかけていたので、ななめで秒速12m、遅れた跳び（ブロード）では空中を秒速12mで流れていた（2026-12-06「直して」）。ただし相手の速攻（A・C など）は空中で約2m横へ移りながら打つ作りなので、空中の上限はかけない（かけると手がボールに届かない） */
     { // 相手の移動攻撃（囮の後ろを回る）：経由地で折れ曲がらず、経由地を通るカーブで踏み切り位置へ（経験者 2026-12-06「折れ曲がる2本の直線はすべてカーブにして」）
       const oa = rally.oppAtk, K = oa && oa.b === b && rally.phase === 'defense' ? oa.kind : null;
       if (K && K.via && isFinite(oa.t) && now < oa.t - 0.33) {
         if (!oa._vF) { oa._vF = { x: b.x, z: b.z }; oa._vT0 = now; }
         const vp = K.via(oa.S || ball.pos, oa.x), T = { x: clamp(oa.x - (oa.off ? oa.off.x : 0) - (K.drift || 0), -4.4, 4.4), z: K.z - (oa.off ? oa.off.z : 0.3) };
         const F = oa._vF, V = Math.hypot(vp.x - F.x, vp.z - F.z) < 0.8 || (vp.z - F.z) < -0.05 ? { x: (F.x + T.x) / 2, z: (F.z + T.z) / 2 } : vp; // トスの前にもう経由地まで回り込んでいたら、後ろへ戻らず踏み切り位置へ向かう
-        viaCurve(b, F, V, T, clamp((now - oa._vT0) / Math.max(0.05, oa.t - 0.33 - oa._vT0), 0, 1));
+        const bx0 = b.x, bz0 = b.z; viaCurve(b, F, V, T, clamp((now - oa._vT0) / Math.max(0.05, oa.t - 0.33 - oa._vT0), 0, 1));
+        { const dx = b.x - bx0, dz = b.z - bz0, L = Math.hypot(dx, dz), mx = 8.5 * dt; if (L > mx) { b.x = bx0 + dx / L * mx; b.z = bz0 + dz / L * mx; } } /* 秒速8.5mまで：トスまでの時間が短いと、カーブを走り切るために秒速10m以上になっていた（2026-12-06「直して」） */
       }
     }
     if (Math.abs(d) < 0.01) b._xRest = b.x; // 止まっている位置（ここから動いた量で、助走つきかを決める）
@@ -4500,6 +4742,13 @@ function update(dt) {
       if (b.jumpT > now - 0.05 && !atkJump) { blockClip(b.mesh, goal - (b._xRest ?? b.x), b.jumpT); b._jumpH = BLOCK_JUMP_H; }
     }
     const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? (b._jumpH || 0.87) * (1 - u * u) : 0;
+    /* 跳んでいる途中で跳ぶ予定（jumpT）が差しかわっても、今の跳びは着地するまで続ける（高さは2つの跳びの高いほう）。
+       なぜ：経験者 2026-12-06「直して」。頂点を過ぎて下りている途中に「跳び直し」や点の後の片づけ（jumpT = -99）が入ると、高さの計算が新しい予定だけを見て、空中（約1m）から1コマで床へ落ちていた（3試合で12回） */
+    if (!window.__noAirKeep) {
+      const A = b._air;
+      if (A && A.t0 !== b.jumpT) { const ua = (now - A.t0) / 0.37; if (ua > -1 && ua < 1) b.y = Math.max(b.y, A.h * (1 - ua * ua)); else b._air = null; }
+      if (b.y > 0 && (!b._air || b._air.t0 === b.jumpT) && Math.abs(u) < 1) b._air = { t0: b.jumpT, h: b._jumpH || 0.87 };
+    }
     const oaK = rally.phase === 'defense' && rally.oppAtk && rally.oppAtk.b === b && rally.oppAtk.kind;
     if (oaK && oaK.solo && b.y === 0) { const uf = (now - rally.oppAtk.t0 - oaK.fakeFt) / 0.2; if (Math.abs(uf) < 1) b.y = 0.28 * (1 - uf * uf); } // 一人時間差：Aのタイミングで小さく跳ぶふり
     const arms = b.mesh.userData.arms;
@@ -4519,7 +4768,7 @@ function update(dt) {
     if (Math.abs(a.z + 0.45) > 0.5 || Math.abs(c.z + 0.45) > 0.5) continue; // 助走で下がっている相手アタッカーは除く
     if (rally.oppAtk && rally.oppAtk.kind && (a === rally.oppAtk.b || c === rally.oppAtk.b)) continue; // 打つ人も除く（移動攻撃でミドルの向こうへ回り込むと並び順が入れかわり、押し分けで元の側へはじき返されるため）
     const gap = c.x - a.x;
-    if (gap < BLOCK_GAP) { const push = (BLOCK_GAP - gap) / 2; a.x = clamp(a.x - push, -4.4, 4.4); c.x = clamp(c.x + push, -4.4, 4.4); }
+    if (gap < BLOCK_GAP) { const push = Math.min((BLOCK_GAP - gap) / 2, window.__noPushCap ? 9 : 3 * dt / 2); /* 押し分けは秒速3mまで（2回くり返すので1回あたり半分）。上限がなく、重なっていた2人が1コマで最大47cm離されていた（2026-12-06「全て直して」） */ a.x = clamp(a.x - push, -4.4, 4.4); c.x = clamp(c.x + push, -4.4, 4.4); }
   }
   for (const b of B) b.mesh.position.set(b.x, b.y, b.z);
   // 相手のアタッカーの体の向き：助走中は走る向き、踏み切りまでに打つ向き（レフトの打ち方＝ネット、ライトの打ち方＝コートの内側へ35°）へそろえ、着地したら戻す
@@ -4622,7 +4871,12 @@ loadBody().catch(e => { console.warn('体を読み込めませんでした（部
 
 // 動作確認用
 window.__vb = { renderer, scene, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+  setRandom(f) { grnd = f || Math.random; }, leftRoutePts, leftShifted, VAR_ORDER, varsOf,
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
+// 点検用：アドレスの最後に ?check=1 を付けて開いたときだけ、足のすべり・ワープをまとめて測る道具を読みこむ（ふつうに遊ぶときは何もしない）
+// なぜ：経験者 2026-12-06「効率的な直し方ってある？」→「順に全部」。1つの操作で全部測って、直す前とくらべられるようにした
+if (/[?&]toss=1/.test(location.search)) import('./tools/toss_late_check_v1.js?' + Date.now()).then(m => m.autorun()).catch(e => { document.title = 'トス点検の道具を読みこめません ' + e; }); // 点検用：?toss=1 でトスの種類ごとの遅れと助走の道すじを数える（経験者 2026-12-06「他に助走が間に合わなくなりがちなトスはある？」）
+if (/[?&]check=1/.test(location.search)) import('./tools/check_all_v1.js?' + Date.now()).then(m => m.autorun()).catch(e => { document.title = '点検の道具を読みこめません ' + e; });
 </script>
 </body>
 </html>
