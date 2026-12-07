@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>セッターズ・アイ</title>
+<title>俺たちのバレー道</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:"Meiryo UI","Hiragino Sans",sans-serif;color:#fff;user-select:none}
   html{height:100%;height:100dvh}
@@ -108,6 +108,48 @@
   button{font-family:inherit;font-size:17px;font-weight:bold;padding:10px 22px;border-radius:10px;border:none;cursor:pointer;background:#f5c542;color:#222}
   button.sub{background:#3d4a6b;color:#fff}
   .hidden{display:none!important}
+  /* 試合以外の画面（2026-12-08） */
+  .menu{background:radial-gradient(ellipse at 50% 40%,rgba(10,14,24,.55),rgba(6,8,14,.9))}
+  .boot{cursor:pointer;flex-direction:column}
+  .bootIn{text-align:center}
+  .logo{font-size:64px;font-weight:900;letter-spacing:6px;text-shadow:0 4px 24px #000;line-height:1.2}
+  .logo span{color:#f5c542;display:block;font-size:84px}
+  .tap{margin-top:34px;font-size:18px;color:#dfe6f5;animation:blink 1.6s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .card.wide{width:min(760px,94vw)}
+  .scr{margin:0 0 10px;font-size:26px;letter-spacing:2px}
+  .scr small{font-size:15px;color:#9fb4dd;letter-spacing:0}
+  .posGrid,.menuGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:8px 0}
+  .posGrid button,.menuGrid button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px 18px;background:#2a344d;color:#fff;border:2px solid #3d4a6b}
+  .posGrid button b,.menuGrid button b{font-size:22px}
+  .posGrid button small,.menuGrid button small{font-size:13px;font-weight:normal;color:#b9c4dc}
+  .posGrid button:not(:disabled):hover,.menuGrid button:hover{border-color:#f5c542}
+  #posSetter{border-color:#f5c542;background:#33405e}
+  .pos.lock{opacity:.5;cursor:default}
+  .pos em{font-style:normal;font-size:12px;color:#f5c542}
+  .chap h3{margin:12px 0 6px}
+  .lessons{display:flex;flex-wrap:wrap;gap:8px}
+  button.lesson{font-size:14px;padding:8px 14px;background:#2a344d;color:#fff;display:flex;gap:6px;align-items:center}
+  button.lesson b{color:#f5c542}
+  button.lesson:disabled{opacity:.45;cursor:default}
+  button.lesson em{font-style:normal;font-size:11px;color:#9fb4dd}
+  #btnTut{background:#f5c542;color:#222} #btnTut b{color:#222}
+  #btnEasy,#btnNormal{display:flex;flex-direction:column;align-items:center;line-height:1.3}
+  #btnEasy small{font-size:11px;font-weight:normal}
+  .setTbl td{padding:6px 14px 6px 0!important;vertical-align:middle!important}
+  .setTbl input[type=range]{width:200px;vertical-align:middle}
+  .recSum{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 10px}
+  .recSum div{background:#2a344d;border-radius:10px;padding:8px 14px;font-size:13px;color:#b9c4dc}
+  .recSum b{display:block;font-size:22px;color:#fff}
+  #pause .btns{justify-content:center}
+  body.touch .logo{font-size:40px} body.touch .logo span{font-size:54px}
+  body.touch .posGrid button,body.touch .menuGrid button{padding:10px 12px}
+  body.touch .posGrid button b,body.touch .menuGrid button b{font-size:17px}
+  body.touch .scr{font-size:20px}
+  @media (max-height:450px){ /* 横向きのスマホ（高さ390px前後）でも、ホームとメニューがスクロールなしで収まるように */
+    .card.wide{padding:12px 18px} .scr{font-size:20px;margin-bottom:6px} .card .lead{margin-bottom:6px}
+    .posGrid,.menuGrid{gap:8px;margin:4px 0} .posGrid button,.menuGrid button{padding:8px 12px;gap:2px}
+    .posGrid button b,.menuGrid button b{font-size:17px} .btns{margin-top:8px} .logo{font-size:40px} .logo span{font-size:54px} .tap{margin-top:18px} }
   /* ===== スマホ（タッチ操作） ===== */
   .touch-only{display:none}
   body.touch .touch-only{display:revert}
@@ -145,6 +187,67 @@
   #title .card{display:flex;flex-direction:column}
   #title .card h1{order:-3} #title .card .lead{order:-2} #title .card .btns{order:-1;margin:0 0 6px}
 
+  /* ===== 和の意匠（経験者 2026-12-08「全体的にbgmの雰囲気にあったデザインにして」）=====
+     BGM（和×ヒップホップの侍シネマティック）に合わせ、墨の黒・和紙の白・朱・くすんだ金。見出しは明朝体。紙のざらつきは SVG のノイズで描く（画像ファイルを増やさない） */
+  :root{--sumi:#0c0c0e;--washi:#efe6d2;--washi2:#c9bfa8;--shu:#c8361f;--shu2:#e0533a;--kin:#c9a45c;--kin2:#e2c487}
+  .scr,.logo,.card h1,.card h3,.posGrid b,.menuGrid b,.recSum b,.tap,.tag{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","HGS明朝E","MS PMincho",serif}
+  .overlay{background:rgba(8,8,10,.82)}
+  .overlay.menu,#pause,#over{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .94  0 0 0 0 .9  0 0 0 0 .82  0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),radial-gradient(ellipse at 50% 42%,rgba(14,13,12,.45),rgba(5,5,6,.93) 72%)}
+  .card{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .94  0 0 0 0 .9  0 0 0 0 .82  0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),linear-gradient(180deg,rgba(24,23,22,.95),rgba(11,11,12,.97));border:1px solid rgba(201,164,92,.38);border-radius:3px;color:var(--washi);
+    box-shadow:0 24px 70px rgba(0,0,0,.7),inset 0 0 0 5px rgba(11,11,12,.9),inset 0 0 0 6px rgba(201,164,92,.16)}
+  .card .lead{color:var(--washi2)}
+  .card h1{letter-spacing:.2em}
+  .card h1 span{color:var(--shu2)}
+  .card h3{color:var(--kin);letter-spacing:.12em;font-weight:700}
+  .card td:first-child{color:var(--kin2)}
+  .modeRow .lbl{color:var(--washi2)} #modeInfo{color:#8a826f!important}
+  .card b{color:var(--washi)}
+  .scr{display:flex;align-items:center;gap:12px;color:var(--washi);font-weight:800;letter-spacing:.3em}
+  .scr::before{content:"";width:5px;height:1.05em;background:var(--shu);flex:none}
+  .scr small{color:var(--kin);letter-spacing:.15em;font-weight:600}
+  button{background:var(--shu);color:#fbf3ea;border-radius:2px;letter-spacing:.1em;box-shadow:0 2px 0 rgba(0,0,0,.4)}
+  .card button:not(:disabled):hover{background:var(--shu2)}
+  button.sub{background:transparent;color:var(--washi);border:1px solid rgba(239,230,210,.32);box-shadow:none}
+  .card button.sub:hover{border-color:var(--kin);color:var(--kin2);background:transparent}
+  button.mode{background:rgba(255,255,255,.035);color:var(--washi2);border:1px solid rgba(239,230,210,.18);box-shadow:none}
+  .card button.mode:hover{background:rgba(255,255,255,.06)}
+  button.mode small{color:#948a76}
+  button.mode.on{border-color:var(--kin);color:var(--washi);background:rgba(201,164,92,.13)}
+  .posGrid button,.menuGrid button{position:relative;overflow:hidden;background:rgba(255,255,255,.03);border:1px solid rgba(239,230,210,.16);border-radius:2px;color:var(--washi);box-shadow:none}
+  .posGrid button::after,.menuGrid button::after{content:attr(data-k);position:absolute;right:12px;bottom:-14px;font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","HGS明朝E","MS PMincho",serif;font-weight:800;font-size:96px;line-height:1;color:rgba(239,230,210,.06);pointer-events:none}
+  .posGrid button b,.menuGrid button b{letter-spacing:.2em;font-weight:800}
+  .posGrid button small,.menuGrid button small{color:var(--washi2)}
+  .card .posGrid button:not(:disabled):hover,.card .menuGrid button:hover{border-color:var(--kin);background:rgba(201,164,92,.07)}
+  #posSetter{border-color:var(--shu);background:linear-gradient(120deg,rgba(200,54,31,.26),rgba(200,54,31,.04) 70%)}
+  #posSetter::after{color:rgba(224,83,58,.22)}
+  .pos.lock{opacity:.42}
+  .pos em{color:var(--kin)}
+  .chap h3{border-bottom:1px solid rgba(201,164,92,.22);padding-bottom:3px}
+  button.lesson{background:rgba(255,255,255,.035);border:1px solid rgba(239,230,210,.14);color:var(--washi);box-shadow:none}
+  button.lesson b{color:var(--kin)}
+  .card button.lesson:not(:disabled):hover{background:rgba(255,255,255,.08)} .card #btnTut:hover{background:var(--shu2)}
+  button.lesson em{color:#948a76}
+  #btnTut{background:var(--shu);border-color:var(--shu);color:#fbf3ea} #btnTut b{color:#fbf3ea}
+  .recSum div{background:rgba(255,255,255,.035);border:1px solid rgba(239,230,210,.14);border-radius:2px;color:var(--washi2)}
+  .recSum b{color:var(--washi)}
+  .setTbl input[type=range]{accent-color:var(--shu)}
+  #iosHint{background:rgba(200,54,31,.12);border-color:rgba(200,54,31,.5)}
+  #tutBox{background:rgba(12,12,14,.92);border:1px solid var(--kin);border-radius:3px}
+  #tutBox .st{color:var(--kin)} #tutBox .tx b{color:var(--kin2)}
+  #tutBox button.main{background:var(--shu);border-color:var(--shu);color:#fbf3ea}
+  /* 起動画面：明朝の大きな題字、朱の筆のはらい、落款（一球入魂） */
+  .overlay.menu.boot{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .94  0 0 0 0 .9  0 0 0 0 .82  0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),radial-gradient(ellipse at 50% 46%,rgba(10,9,8,.6),rgba(4,4,5,.96) 70%)}
+  .logo{color:var(--washi);text-shadow:0 0 34px rgba(0,0,0,.95);line-height:1.15;display:flex;flex-direction:column;align-items:center}
+  .logo .lsub{font-size:26px;letter-spacing:.7em;color:var(--washi2);font-weight:600;margin-left:.7em}
+  .logo .lmain{font-size:104px;letter-spacing:.14em;font-weight:800;position:relative;margin-left:.14em}
+  .logo .brush{width:560px;max-width:80vw;height:30px;margin-top:-14px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 60' preserveAspectRatio='none'><path d='M8 38 C 90 20, 200 22, 300 26 S 520 30, 592 18 L 596 26 C 520 40, 420 44, 300 42 S 110 46, 14 50 Z' fill='%23c8361f'/><path d='M40 47 C 160 40, 300 41, 470 37' stroke='%23c8361f' stroke-width='2' fill='none' opacity='.6'/></svg>") center/100% 100% no-repeat;opacity:.95}
+  .logo .tag{margin-top:12px;font-size:17px;letter-spacing:.5em;color:var(--kin2);font-weight:600}
+  .hanko{position:absolute;right:-70px;top:14px;width:50px;height:50px;box-sizing:border-box;padding:3px;background:var(--shu);color:#f6e7dc;font-style:normal;font-size:19px;
+    font-weight:800;letter-spacing:0;line-height:1.1;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;border-radius:3px;transform:rotate(5deg);
+    box-shadow:inset 0 0 0 2px rgba(246,231,220,.55);text-shadow:none;opacity:.92}
+  .tap{margin-top:40px;font-size:15px;letter-spacing:.6em;color:var(--washi2)}
+  @media (max-height:450px){ .logo .lsub{font-size:18px} .logo .lmain{font-size:62px} .hanko{width:36px;height:36px;font-size:13px;right:-48px;top:8px} .logo .brush{height:20px;margin-top:-8px;width:380px} .logo .tag{font-size:13px;margin-top:6px} .tap{margin-top:16px}
+    .posGrid button::after,.menuGrid button::after{font-size:64px;bottom:-10px} }
 </style>
 <script src="assets/player_body_v2.js"></script>
 <script src="assets/setter_anims_v1.js?v=20261206c"></script>
@@ -183,39 +286,76 @@
 <div id="tutBox" class="hidden"></div>
 <div id="tutOver"></div>
 <div id="rotate" class="overlay hidden"><div>スマホを<b>横向き</b>にしてください<br><span style="font-size:14px;color:#bbb">（縦向きだと画面が狭すぎます）</span></div></div>
-<div id="title" class="overlay">
-  <div class="card">
-    <h1>SETTER'S <span>EYE</span></h1>
-    <p class="lead">セッターの目線でトスを上げる、一人称バレーボール。パスの下に入り、相手ブロックの薄いところへ配球して試合に勝つ。</p>
+<!-- 試合以外の画面（経験者 2026-12-08「アプリの試合以外の部分を作ろう」）。画面の分け方は 20261208_試合以外の画面の整理_v1.md -->
+<div id="title" class="overlay menu boot">
+  <div class="bootIn">
+    <div class="logo"><div class="lsub">俺たちの</div><div class="lmain">バレー道<i class="hanko">一球入魂</i></div><div class="brush"></div><div class="tag">一球に、魂を。</div></div>
+    <div class="tap" id="bootTap">タップしてはじめる</div>
+  </div>
+</div>
+<div id="home" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">ポジションを選ぶ</h2>
     <div id="modeInfo" class="touch-only" style="font-size:11px;color:#8a93a8;margin:0 0 6px;order:-1"></div>
     <div id="iosHint" class="hidden"><b>iPhoneで全画面にするには：</b>Safari下の共有ボタン（□↑）→「ホーム画面に追加」→ ホーム画面にできた<b>アイコンから開く</b>。Safariのままでは全画面になりません。</div>
-    <h3>操作</h3>
-    <table class="touch-only">
-      <tr><td>画面の左半分をなぞる</td><td>移動（指を置いた所にスティックが出る）。床の黄色い円に入ればOK</td></tr>
-      <tr><td>画面の右半分をなぞる</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている。落下点の円に入ると視線が自動でボールへ向く</td></tr>
-      <tr><td>右上のパネル</td><td>トス先と種類を選ぶ。ボタンに指を置いてはじく（フリック）。レフト・ライトは 上＝オープン／そのまま＝平行／下＝セミ（レフトはAセミ、ライトはCセミ）／レフトは←でBセミ（Bクイックと平行の間）、パイプは 上＝オープン／そのまま＝平行／←＝バックレフト／↓＝Aビック／↙＝Bビック／→＝Cビック／↘＝バックブロード（ビック＝後衛のファーストテンポ。クイックと同時に跳ぶ）、クイックは ←＝B／そのまま＝A／→＝C／↘＝D／↑＝ブロード（移動攻撃）／↓＝一人時間差。下の「サイン」で作戦を選ぶと、4人の種類がまとめて決まる</td></tr>
-      <tr><td>トス（黄）</td><td>ボールが頭の上に来た瞬間にタップ。自分のサーブは長押し→離すと打つ</td></tr>
-      <tr><td>ジャンプ（青）</td><td>ジャンプトス・前衛のときのブロック</td></tr>
-      <tr><td>ダイブ（緑）</td><td>フライング。動いている方向へ低く飛び込み、遠いボールに手を伸ばす（ブロックフォロー・切り返されたボール）。起き上がるまで約1.4秒動けない</td></tr>
-      <tr><td>Ⅱ ／ 🔊</td><td>一時停止 ／ 効果音のオン・オフ</td></tr>
-      <tr><td>TO ／ PS</td><td>タイムアウト ／ ピンチサーバー</td></tr>
-    </table>
-    <table class="pc-only">
-      <tr><td>マウス</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている</td></tr>
-      <tr><td>W A S D</td><td>移動。床の黄色い円に入ればOK（中に入ると自動で真下へ寄る）</td></tr>
-      <tr><td>1〜5 ／ ホイール</td><td>トス先を選ぶ（1 レフト・2 クイック・3 ライト・4 パイプ・5 ツー＝自分で落とす。後衛のときは跳ばずに）</td></tr>
-      <tr><td>Q ／ E</td><td>トスの種類を切り替え（右上のパネルに表示。マウスが自由なとき（一時停止中など）はパネルをマウスでフリックしても選べる。レフト・ライト：オープン／平行／セミ（時間差）／反対側のセミ（移動。ライト前衛のとき）、レフトはBクイック・ライトはCクイック（ライト前衛のとき。ミドルは別のクイックで囮）、パイプ：オープン／平行／バックレフト、クイック：A／B／C／D／ブロード／一人時間差）。Z でサイン（作戦）を切り替え。味方は選んだ種類に合わせて助走する</td></tr>
-      <tr><td>スペース ／ 左クリック</td><td>トス（ボールが頭の上に来た瞬間に押す）。自分のサーブのときは長押し→離すと打つ</td></tr>
-      <tr><td>Shift ／ 右クリック</td><td>ジャンプ。空中の頂点でトスすると「ジャンプトス」（トスが速くなり、ブロックが遅れる）。前衛のときは相手の攻撃でブロック</td></tr>
-      <tr><td>F</td><td>フライング。動いている方向（止まっていれば向いている方向）へ低く飛び込み、遠いボールに手を伸ばす。ブロックフォローや切り返されたボールを拾える。起き上がるまで約1.4秒動けない</td></tr>
-      <tr><td>T</td><td>タイムアウト（1セット2回。ボールが止まっているとき）。相手ミドルの読みがリセットされる</td></tr>
-      <tr><td>P</td><td>ピンチサーバー（味方がサーブする前に、サーブの強い選手へ交代）</td></tr>
-      <tr><td>R</td><td>ダイジェストのオン・オフ（いいプレーで得点すると、中継カメラのリプレイが流れる。どのキーでもスキップ）</td></tr>
-      <tr><td>V</td><td>視線アシストのオン・オフ（落下点の円に入ったとき・ブロックのあとに、視線が自動でボールへ向く）</td></tr>
-      <tr><td>M</td><td>効果音のオン・オフ</td></tr>
-      <tr><td>G</td><td>ガイド表示の切り替え（落下点の輪・照準の色・サーブの落下予測）</td></tr>
-      <tr><td>Esc</td><td>一時停止</td></tr>
-    </table>
+    
+    <div class="posGrid">
+      <button data-k="司" class="pos" id="posSetter"><b>セッター</b><small>コートの司令塔。誰に上げるかを決める</small></button>
+      <button data-k="撃" class="pos lock" disabled><b>エース</b><small>OH・OP。助走して打ち抜く</small><em>🔒 準備中</em></button>
+      <button data-k="壁" class="pos lock" disabled><b>ミドル</b><small>ブロックの要と、速いクイック</small><em>🔒 準備中</em></button>
+      <button data-k="守" class="pos lock" disabled><b>リベロ</b><small>守備の専門家。サーブとスパイクを拾う</small><em>🔒 準備中</em></button>
+    </div>
+    <div class="btns"><button class="sub" data-go="howto">遊び方</button><button class="sub" data-go="settings">設定</button></div>
+  </div>
+</div>
+<div id="posMenu" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">セッター</h2>
+    <p class="lead">パスの下に入り、相手ブロックの薄いところへ配球して試合に勝つ。</p>
+    <div class="menuGrid">
+      <button data-k="鍛" data-go="training"><b>鍛錬</b><small>動きの「なぜ」を学び、1つの技術をくり返す</small></button>
+      <button data-k="戦" data-go="prep"><b>実践</b><small>試合をする</small></button>
+      <button data-k="録" data-go="records"><b>記録</b><small>試合の成績</small></button>
+      <button data-k="鑑" data-go="zukan"><b>図鑑</b><small>用語とコツ</small></button>
+    </div>
+    <div class="btns"><button class="sub back" data-go="home">← ポジション選び</button><button class="sub" data-go="howto">遊び方</button><button class="sub" data-go="settings">設定</button></div>
+  </div>
+</div>
+<div id="training" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">鍛錬　<small>セッター</small></h2>
+    <p class="lead">1つのレッスンは「なぜ → 手本 → ドリル → ★評価」。いまは第1章の1つめ（チュートリアル）だけ遊べる。</p>
+    <div class="chap"><h3>第1章　位置どり</h3><div class="lessons"><button id="btnTut" class="lesson"><b>1-1</b> はじめての1ラリー（チュートリアル）</button><button class="lesson" disabled><b>1-2</b> 落下点ダッシュ<em>準備中</em></button><button class="lesson" disabled><b>1-3</b> リリース（サーブの瞬間に走り出す）<em>準備中</em></button><button class="lesson" disabled><b>1-4</b> 止まってから上げる<em>準備中</em></button></div></div><div class="chap"><h3>第2章　ボールさばき</h3><div class="lessons"><button class="lesson" disabled><b>2-1</b> オーバー・アンダー・ジャンプトス<em>準備中</em></button><button class="lesson" disabled><b>2-2</b> 上げる方へ体を向ける<em>準備中</em></button><button class="lesson" disabled><b>2-3</b> しゃがんでオーバー<em>準備中</em></button></div></div><div class="chap"><h3>第3章　配球の判断</h3><div class="lessons"><button class="lesson" disabled><b>3-1</b> 相手ミドルを見る<em>準備中</em></button><button class="lesson" disabled><b>3-2</b> ブロックの薄い方へ<em>準備中</em></button><button class="lesson" disabled><b>3-3</b> 散らす<em>準備中</em></button></div></div><div class="chap"><h3>第4章　コンビ</h3><div class="lessons"><button class="lesson" disabled><b>4-1</b> クイックのタイミング<em>準備中</em></button><button class="lesson" disabled><b>4-2</b> 時間差<em>準備中</em></button><button class="lesson" disabled><b>4-3</b> ブロード<em>準備中</em></button><button class="lesson" disabled><b>4-4</b> 一人時間差<em>準備中</em></button><button class="lesson" disabled><b>4-5</b> サイン<em>準備中</em></button></div></div><div class="chap"><h3>第5章　ルール</h3><div class="lessons"><button class="lesson" disabled><b>5-1</b> 後衛のツー<em>準備中</em></button><button class="lesson" disabled><b>5-2</b> ドリブル・8秒・アタックライン<em>準備中</em></button></div></div><div class="chap"><h3>第6章　守り</h3><div class="lessons"><button class="lesson" disabled><b>6-1</b> ブロック<em>準備中</em></button><button class="lesson" disabled><b>6-2</b> スパイクカバー<em>準備中</em></button><button class="lesson" disabled><b>6-3</b> フライング<em>準備中</em></button></div></div>
+    <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
+  </div>
+</div>
+<div id="prep" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">実践　<small>試合の準備</small></h2>
+    <div class="btns modeRow"><span class="lbl">試合の長さ</span>
+      <button id="modeFull" class="mode">3セットマッチ<small>2セット先取・25点（第3セット15点）</small></button>
+      <button id="modeShort" class="mode">短い試合<small>1セット・15点</small></button>
+    </div>
+    <div class="btns modeRow"><span class="lbl">演出</span>
+      <button id="btnDigest" class="mode"></button>
+    </div>
+    <div class="btns modeRow"><span class="lbl">難しさを選んで開始</span>
+      <button id="btnEasy">かんたん<small>少しスロー＋ガイド</small></button>
+      <button id="btnNormal">ふつう</button>
+    </div>
+    <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
+  </div>
+</div>
+<div id="records" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">記録　<small>セッター</small></h2>
+    <div id="recBody"></div>
+    <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
+  </div>
+</div>
+<div id="zukan" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">図鑑　<small>用語とコツ</small></h2>
     <h3>勝つコツ</h3>
     <ul>
       <li>相手のミドルブロッカーは <b>あなたの体の向き</b> と <b>これまでの配球のクセ</b> を読んで動く</li>
@@ -251,24 +391,58 @@
       <li>サーブは11種類（フローター・ジャンプフローター・ランニングフローター・ジャンプサーブ・カーブ左右・ジャンプカーブ左右・ハイブリッド・天井サーブ・サイドハンド/アンダー）。打つ前に Q / E（スマホはサーブのパネルをタップ）で選ぶ。速く崩しやすいサーブほど狙いがぶれてミスが多い。狙いの印は、曲がり・落ちを入れた着地点を示す（無回転の揺れは入らない）</li>
       <li>相手の攻撃になると味方は守備の陣形に動く。あなたは右後ろの青い円に戻ると拾える確率が上がる</li>
     </ul>
-    <div class="btns modeRow"><span class="lbl">試合の長さ</span>
-      <button id="modeFull" class="mode">3セットマッチ<small>2セット先取・25点（第3セット15点）</small></button>
-      <button id="modeShort" class="mode">短い試合<small>1セット・15点</small></button>
-    </div>
-    <div class="btns modeRow"><span class="lbl">演出</span>
-      <button id="btnDigest" class="mode"></button>
-    </div>
-    <div class="btns">
-      <button id="btnTut">チュートリアル（はじめての人）</button>
-      <button id="btnEasy">かんたん（少しスロー＋ガイド）</button>
-      <button id="btnNormal" class="sub">ふつう</button>
-    </div>
-    <p style="font-size:11px;color:#8a93a8;margin:8px 0 0">選手の体：Meshy で作成したものを加工（CC BY 4.0）</p>
+    <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
+  </div>
+</div>
+<div id="howto" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">遊び方</h2>
+    <h3>操作</h3>
+    <table class="touch-only">
+      <tr><td>画面の左半分をなぞる</td><td>移動（指を置いた所にスティックが出る）。床の黄色い円に入ればOK</td></tr>
+      <tr><td>画面の右半分をなぞる</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている。落下点の円に入ると視線が自動でボールへ向く</td></tr>
+      <tr><td>右上のパネル</td><td>トス先と種類を選ぶ。ボタンに指を置いてはじく（フリック）。レフト・ライトは 上＝オープン／そのまま＝平行／下＝セミ（レフトはAセミ、ライトはCセミ）／レフトは←でBセミ（Bクイックと平行の間）、パイプは 上＝オープン／そのまま＝平行／←＝バックレフト／↓＝Aビック／↙＝Bビック／→＝Cビック／↘＝バックブロード（ビック＝後衛のファーストテンポ。クイックと同時に跳ぶ）、クイックは ←＝B／そのまま＝A／→＝C／↘＝D／↑＝ブロード（移動攻撃）／↓＝一人時間差。下の「サイン」で作戦を選ぶと、4人の種類がまとめて決まる</td></tr>
+      <tr><td>トス（黄）</td><td>ボールが頭の上に来た瞬間にタップ。自分のサーブは長押し→離すと打つ</td></tr>
+      <tr><td>ジャンプ（青）</td><td>ジャンプトス・前衛のときのブロック</td></tr>
+      <tr><td>ダイブ（緑）</td><td>フライング。動いている方向へ低く飛び込み、遠いボールに手を伸ばす（ブロックフォロー・切り返されたボール）。起き上がるまで約1.4秒動けない</td></tr>
+      <tr><td>Ⅱ ／ 🔊</td><td>一時停止 ／ 効果音のオン・オフ</td></tr>
+      <tr><td>TO ／ PS</td><td>タイムアウト ／ ピンチサーバー</td></tr>
+    </table>
+    <table class="pc-only">
+      <tr><td>マウス</td><td>視線（＝体の向き）。ラリー開始時は相手ミドルを向いている</td></tr>
+      <tr><td>W A S D</td><td>移動。床の黄色い円に入ればOK（中に入ると自動で真下へ寄る）</td></tr>
+      <tr><td>1〜5 ／ ホイール</td><td>トス先を選ぶ（1 レフト・2 クイック・3 ライト・4 パイプ・5 ツー＝自分で落とす。後衛のときは跳ばずに）</td></tr>
+      <tr><td>Q ／ E</td><td>トスの種類を切り替え（右上のパネルに表示。マウスが自由なとき（一時停止中など）はパネルをマウスでフリックしても選べる。レフト・ライト：オープン／平行／セミ（時間差）／反対側のセミ（移動。ライト前衛のとき）、レフトはBクイック・ライトはCクイック（ライト前衛のとき。ミドルは別のクイックで囮）、パイプ：オープン／平行／バックレフト、クイック：A／B／C／D／ブロード／一人時間差）。Z でサイン（作戦）を切り替え。味方は選んだ種類に合わせて助走する</td></tr>
+      <tr><td>スペース ／ 左クリック</td><td>トス（ボールが頭の上に来た瞬間に押す）。自分のサーブのときは長押し→離すと打つ</td></tr>
+      <tr><td>Shift ／ 右クリック</td><td>ジャンプ。空中の頂点でトスすると「ジャンプトス」（トスが速くなり、ブロックが遅れる）。前衛のときは相手の攻撃でブロック</td></tr>
+      <tr><td>F</td><td>フライング。動いている方向（止まっていれば向いている方向）へ低く飛び込み、遠いボールに手を伸ばす。ブロックフォローや切り返されたボールを拾える。起き上がるまで約1.4秒動けない</td></tr>
+      <tr><td>T</td><td>タイムアウト（1セット2回。ボールが止まっているとき）。相手ミドルの読みがリセットされる</td></tr>
+      <tr><td>P</td><td>ピンチサーバー（味方がサーブする前に、サーブの強い選手へ交代）</td></tr>
+      <tr><td>R</td><td>ダイジェストのオン・オフ（いいプレーで得点すると、中継カメラのリプレイが流れる。どのキーでもスキップ）</td></tr>
+      <tr><td>V</td><td>視線アシストのオン・オフ（落下点の円に入ったとき・ブロックのあとに、視線が自動でボールへ向く）</td></tr>
+      <tr><td>M</td><td>効果音のオン・オフ</td></tr>
+      <tr><td>G</td><td>ガイド表示の切り替え（落下点の輪・照準の色・サーブの落下予測）</td></tr>
+      <tr><td>Esc</td><td>一時停止</td></tr>
+    </table>
+    <div class="btns"><button class="sub back" data-go="back">← もどる</button></div>
+  </div>
+</div>
+<div id="settings" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">設定</h2>
+    <table class="setTbl">
+      <tr><td>BGM の音量</td><td><input type="range" id="setBgm" min="0" max="100" step="5"> <span id="setBgmV"></span></td></tr>
+      <tr><td>効果音</td><td><button id="setSe" class="mode"></button></td></tr>
+      <tr><td>記録</td><td><button id="setClear" class="mode">記録を消す</button></td></tr>
+    </table>
+    <h3>クレジット</h3>
+    <p style="font-size:13px;margin:0">BGM：オリジナル曲（GarageBand で制作）<br>選手の体：Meshy で作成したものを加工（CC BY 4.0）</p>
+    <div class="btns"><button class="sub back" data-go="back">← もどる</button></div>
   </div>
 </div>
 
 <div id="pause" class="overlay hidden">
-  <div class="card" style="text-align:center"><h1 style="font-size:30px">一時停止中</h1><p class="lead">画面をクリック（スマホはタップ）で再開</p></div>
+  <div class="card" style="text-align:center"><h1 style="font-size:30px">一時停止中</h1><p class="lead">画面をクリック（スマホはタップ）で再開</p><div class="btns"><button id="pzRestart" class="sub">はじめから</button><button id="pzMenu" class="sub">メニューへ</button></div></div>
 </div>
 
 <div id="over" class="overlay hidden">
@@ -2085,6 +2259,41 @@ function ac() {
 function unlockAudio() { try { const a = ac(); if (a.state === 'suspended') a.resume(); const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(); } catch (e) {} }
 function pauseAudio(p) { try { if (AC) p ? AC.suspend() : AC.resume(); } catch (e) {} }
 function setMuted(m) { game.muted = m; try { localStorage.setItem('sv_muted', m ? '1' : '0'); } catch (e) {} if (MASTER) MASTER.gain.value = m ? 0 : 0.9; }
+// ================= BGM（経験者 2026-12-08。GarageBand で作った4曲） =================
+// 割り当て（経験者）：起動・ホーム・メニュー＝一閃、試合前＝気合、プレイバック＝疾風、試合結果＝残心。試合中は流さない
+// どの曲も頭に0.02秒の無音があるので、そこを飛ばして始める。一閃は尺八のイントロ（約10.9秒）を最初の1回だけ流し、本体（10.93〜98.20秒）をくり返す
+// 4曲とも小節の区切りぴったりで書き出されている（BPMと小節数から計算した長さと0.02秒以内で合う）。効果音とは別の音量（設定画面）で、効果音のオン・オフの影響は受けない
+const BGM = { issen: { f: '一閃', ls: 10.929, le: 98.202 }, kiai: { f: '気合', ls: 0.02, le: 83.498 }, shippu: { f: '疾風', ls: 0.02, le: 43.656 }, zanshin: { f: '残心', ls: 0.02, le: 33.02 } };
+const BGM_LEVEL = 0.32; // 4曲とも音が大きめ（いちばん大きい所で割れかけている）ので下げて流す
+let bgmVol = (() => { try { const v = parseFloat(localStorage.getItem('ovd_bgm')); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7; } catch (e) { return 0.7; } })();
+let bgmNow = null, bgmWant = null; const bgmBufs = {};
+function bgmLoad(k) {
+  if (!bgmBufs[k]) bgmBufs[k] = fetch('assets/bgm/20261208_BGM_' + BGM[k].f + '_v1.m4a').then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac().decodeAudioData(b, ok, ng))).then(buf => bgmSmooth(buf, BGM[k]));
+  return bgmBufs[k];
+}
+// くり返しのつなぎ目で「プツッ」と鳴らないよう、終わりの0.005秒を、くり返しの始まりの直前の音へなめらかに寄せる（波の形がつながる）
+function bgmSmooth(buf, t) {
+  const sr = buf.sampleRate, n = Math.round(0.005 * sr), e = Math.min(buf.length, Math.round(t.le * sr)), st = Math.round(t.ls * sr);
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) { const u = (i + 1) / n, j = e - n + i, k = st - n + i; d[j] = d[j] * (1 - u) + (k >= 0 ? d[k] : 0) * u; } }
+  return buf;
+}
+function bgmPlay(k, fade = 0.8) {
+  if (bgmWant === k) return;
+  bgmWant = k; bgmStopNode(fade);
+  bgmLoad(k).then(buf => {
+    if (bgmWant !== k || bgmNow) return;
+    const a = ac(), src = a.createBufferSource(), g = a.createGain(), t = BGM[k];
+    src.buffer = buf; src.loop = true; src.loopStart = t.ls; src.loopEnd = Math.min(t.le, buf.duration);
+    g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(BGM_LEVEL * bgmVol, a.currentTime + 0.4);
+    src.connect(g).connect(a.destination); src.start(0, 0.02); bgmNow = { k, src, g };
+  }).catch(e => console.warn('BGMを読み込めませんでした', e));
+}
+function bgmStopNode(fade) {
+  const n = bgmNow; bgmNow = null; if (!n) return;
+  try { const a = ac(), g = n.g.gain; g.cancelScheduledValues(a.currentTime); g.setValueAtTime(g.value, a.currentTime); g.linearRampToValueAtTime(0, a.currentTime + fade); n.src.stop(a.currentTime + fade + 0.05); } catch (e) {}
+}
+function bgmStop(fade = 0.8) { bgmWant = null; bgmStopNode(fade); }
+function setBgmVol(v) { bgmVol = v; try { localStorage.setItem('ovd_bgm', String(v)); } catch (e) {} if (bgmNow) { const g = bgmNow.g.gain; g.cancelScheduledValues(0); g.value = BGM_LEVEL * v; } }
 // 出口：位置があれば左右と距離で音量を変え、残響へも少し送る
 function outNode(pos, wet = 0.25) {
   const a = ac(), g = a.createGain();
@@ -4644,7 +4853,7 @@ function gameOver() {
     : avgQ < 60 ? 'トス精度が低め。落下点に早めに入り、ボールが頭の真上に来た瞬間に押すと精度が上がる。'
     : '配球も精度も良好。次は「ふつう」や、向きで騙すバックトスを増やしてみよう。';
   document.getElementById('overCard').innerHTML = `
-    <h1 style="color:${win ? '#7fffb0' : '#ff9090'}">${win ? 'WIN' : 'LOSE'}　${game.matchMode === 'short' ? `${game.setScores[0].us} - ${game.setScores[0].opp}` : `セット ${game.sets.us} - ${game.sets.opp}`}</h1>
+    <h1 style="color:${win ? '#e2c487' : '#e0533a'}">${win ? '勝利' : '敗北'}　${game.matchMode === 'short' ? `${game.setScores[0].us} - ${game.setScores[0].opp}` : `セット ${game.sets.us} - ${game.sets.opp}`}</h1>
     <p style="margin:0;color:#cfd6e6">${game.setScores.map((x, i) => `第${i + 1}セット ${x.us}-${x.opp}`).join('　')}</p>
     <h3>トス配分</h3><table>${rows}</table>
     <h3>成績</h3><table>
@@ -4664,10 +4873,12 @@ function gameOver() {
       <tr><td>アタック決定率</td><td>${s.attacks ? Math.round(ORDER.reduce((a, k) => a + s.kills[k], 0) / s.attacks * 100) : 0}%</td></tr>
     </table>
     <h3>ひとこと</h3><p style="margin:0">${tip}</p>
-    <div class="btns"><button id="again">もう一度</button><button id="toTitle" class="sub">タイトルへ</button></div>`;
+    <div class="btns"><button id="again">もう一試合</button><button id="toTitle" class="sub">メニューへ</button></div>`;
   show('over'); hide('hud'); hide('touch'); resetTouches();
   document.getElementById('again').onclick = () => newGame(game.timeScale, game.guide);
-  document.getElementById('toTitle').onclick = () => { hide('over'); show('title'); game.state = 'title'; };
+  document.getElementById('toTitle').onclick = () => goScreen('posMenu');
+  if (!game.tut) saveRecord(win, avgQ);
+  setTimeout(() => { if (game.state === 'over') bgmPlay('zanshin', 0.3); }, 1800); // 勝ち・負けの音のあとで、試合結果の曲（残心）
 }
 
 function newGame(timeScale, guide) {
@@ -4675,7 +4886,7 @@ function newGame(timeScale, guide) {
   game.setNo = 1; game.sets = { us: 0, opp: 0 }; game.setScores = []; game.runM = 0;
   game.timeouts = { us: 2, opp: 2 }; game.subs = { us: 0, opp: 0 }; game.streak = 0;
   game.stats = { sets: { left: 0, quick: 0, right: 0, pipe: 0 }, kills: { left: 0, quick: 0, right: 0, pipe: 0 }, qSum: 0, qN: 0, attacks: 0, jumpSets: 0, aces: 0, serveFaults: 0, myBlocks: 0, myBlockTouches: 0, twoTries: 0, twoKills: 0, varSets: {}, covers: 0, blockOuts: 0, oneTouch: 0, myOneTouch: 0, myDigs: 0, myCovers: 0, underSets: 0, directs: 0, directKills: 0, jousts: 0, joustWins: 0, netIns: 0, timeouts: 0, pinch: 0 };
-  hide('title'); hide('over'); show('hud'); $('hud').style.opacity = '';
+  hideMenus(); hide('over'); hide('pause'); show('hud'); $('hud').style.opacity = ''; bgmStop(1.2); // 試合中は BGM を流さない（ボールの音・観客の声を聞かせる）
   if (IS_TOUCH) { resetTouches(); show('touch'); goFullscreen(); }
   updateScore(); updateSel(); startRally();
   unlockAudio(); crowdStart();
@@ -4834,7 +5045,7 @@ function tutRender(okText = '') {
   const st = TUT[t.i];
   $('tutBox').innerHTML = `<div class="st">チュートリアル ${t.i + 1} / ${TUT.length}</div><div class="tt">${st.title}</div><div class="tx">${st.text()}</div>${okText ? `<div class="ok">✔ ${okText}</div>` : ''}<div class="bt"><button id="tutSkip">スキップ${IS_TOUCH ? '' : '（N）'}</button><button id="tutQuit">やめる</button></div>`;
   $('tutSkip').onclick = () => tutNext(true);
-  $('tutQuit').onclick = () => { tutEnd(); location.reload(); };
+  $('tutQuit').onclick = () => { tutEnd(); tutQuitToMenu(); };
 }
 function tutDone(okText) {
   const t = game.tut; if (!t || t.busy) return;
@@ -4863,6 +5074,8 @@ function tutRallyEnd(side, main, sub) {
   later(2.2, () => { if (game.tut && !game.tut.busy) tutSetup(); });
 }
 function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $('tutOver').innerHTML = ''; }
+// チュートリアルをやめるときはページを読み直す（試合の状態を確実に消すため）。読み直したあとは鍛錬の画面へもどす
+function tutQuitToMenu() { try { sessionStorage.setItem('ovd_ret', 'training'); } catch (e) {} location.reload(); }
 
 // ================= ダイジェスト（いいプレーのリプレイ） =================
 // 動画を撮るのではなく、全員の位置・関節の角度とボールの位置を毎秒30回記録しておき、
@@ -4993,6 +5206,7 @@ let replay = null, pendingReplay = null;
 const HIDE_IN_REPLAY = () => [selRing, oppSetRing, guideRing, serveMark, defRing, zoneRing, zoneFill, tutRing];
 function startReplay(info) {
   if (replay || rec.frames.length < 40) return;
+  bgmPlay('shippu', 0.3); // プレイバックの曲（経験者 2026-12-08）
   const fr = rec.frames.slice(), tEnd = fr[fr.length - 1][0];
   const tKey = Math.min(info.tKey, tEnd - 0.5);
   const tA = Math.max(fr[0][0], tKey - 3.0), tS0 = Math.max(tA, tKey - 0.6), tS1 = tKey + 1.0;
@@ -5037,6 +5251,7 @@ function endReplay() {
   for (const h of hands) h.visible = true;
   camera.fov = r.save.fov; camera.updateProjectionMatrix();
   document.body.classList.remove('replaying'); hide('replayUI');
+  bgmStop(0.8);
 }
 function setDigest(on) { game.digest = on; try { localStorage.setItem('sv_digest', on ? '1' : '0'); } catch (e) {} const b = document.getElementById('btnDigest'); if (b) b.innerHTML = `ダイジェスト：${on ? 'ON' : 'OFF'}<small>いいプレーをリプレイ</small>`; if (b) b.classList.toggle('on', on); }
 
@@ -5087,7 +5302,7 @@ document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) { game.lockedOnce = true; game.paused = false; hide('pause'); pauseAudio(false); }
   else if (game.state === 'play' && game.lockedOnce) { game.paused = true; show('pause'); pauseAudio(true); }
 });
-$('pause').addEventListener('click', () => { lockMouse(); game.paused = false; hide('pause'); });
+$('pause').addEventListener('click', e => { if (e.target.closest('#pzRestart, #pzMenu')) return; lockMouse(); game.paused = false; hide('pause'); });
 // ================= 全画面 =================
 // Android などは画面全体を使う命令がある。iPhone の Safari には無いので、ホーム画面から開いてもらう
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5260,7 +5475,7 @@ if (IS_TOUCH) {
   updateMuteBtn();
   $('btnFull').addEventListener('click', goFullscreen);
   updateFullBtn();
-  $('pause').addEventListener('touchend', e => { e.preventDefault(); setPaused(false); }, { passive: false });
+  $('pause').addEventListener('touchend', e => { if (e.target.closest('#pzRestart, #pzMenu')) return; e.preventDefault(); setPaused(false); }, { passive: false }); // ボタンの上で指を離したときは、ボタンの方を動かす
   // 縦向きなら横向きにするよう案内
   const checkOrient = () => $('rotate').classList.toggle('hidden', innerWidth >= innerHeight);
   addEventListener('resize', checkOrient); checkOrient();
@@ -5268,6 +5483,63 @@ if (IS_TOUCH) {
   document.addEventListener('visibilitychange', () => { resetTouches(); if (document.hidden) setPaused(true); });
   addEventListener('blur', resetTouches); addEventListener('pagehide', resetTouches);
 }
+// ================= 試合以外の画面の切り替え（2026-12-08） =================
+// 起動 → ホーム（ポジション選び）→ ポジションのメニュー → 鍛錬／実践（試合の準備）／記録／図鑑。遊び方・設定はどこからでも開け、「もどる」で開いた画面へ帰る
+const SCREENS = ['title', 'home', 'posMenu', 'training', 'prep', 'records', 'zukan', 'howto', 'settings'];
+let screenNow = 'title', screenBack = 'home';
+function hideMenus() { for (const id of SCREENS) hide(id); }
+function goScreen(id) {
+  if ((id === 'howto' || id === 'settings') && screenNow !== 'howto' && screenNow !== 'settings') screenBack = screenNow;
+  screenNow = id; hideMenus(); show(id); hide('over'); hide('pause'); hide('hud'); hide('touch');
+  game.state = 'title'; // 後ろでコートをゆっくり回して映す
+  if (id === 'prep') bgmPlay('kiai'); else if (id !== 'title') bgmPlay('issen');
+  if (id === 'records') renderRecords();
+  if (id === 'settings') renderSettings();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go]'); if (b) goScreen(b.dataset.go === 'back' ? screenBack : b.dataset.go); });
+// 起動画面：iPhone は画面に一度さわるまで音を出せないので、ここでのタップで音を使えるようにしてから BGM を始める
+let booted = false;
+function boot() {
+  if (booted) return; booted = true; unlockAudio(); if (IS_TOUCH) goFullscreen();
+  let ret = null; try { ret = sessionStorage.getItem('ovd_ret'); sessionStorage.removeItem('ovd_ret'); } catch (e) {}
+  goScreen(ret && SCREENS.includes(ret) ? ret : 'home');
+}
+$('title').addEventListener('click', boot);
+$('title').addEventListener('touchend', e => { e.preventDefault(); boot(); }, { passive: false });
+try { if (sessionStorage.getItem('ovd_ret')) $('bootTap').textContent = 'タップしてもどる'; } catch (e) {}
+hide('hud'); // 起動画面では点数などを出さない
+$('posSetter').onclick = () => goScreen('posMenu');
+// 試合をやめる（一時停止から）。タイマー・リプレイ・チュートリアルを止めて、メニューへ
+function quitMatch() {
+  if (replay) endReplay(); if (game.tut) tutEnd();
+  timers = []; crowdStop(); SND.chargeStop(); game.paused = false; pauseAudio(false); resetTouches();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+$('pzMenu').onclick = e => { e.stopPropagation(); const tut = !!game.tut; quitMatch(); if (tut) tutQuitToMenu(); else goScreen('posMenu'); };
+$('pzRestart').onclick = e => { e.stopPropagation(); const tut = !!game.tut; quitMatch(); if (tut) startTutorial(); else newGame(game.timeScale, game.guide); };
+// 記録（その端末の中だけに残す。経験者 2026-12-08）
+function loadRecords() { try { return JSON.parse(localStorage.getItem('ovd_records') || '[]'); } catch (e) { return []; } }
+function saveRecord(win, q) {
+  if (/[?&]check=1/.test(location.search) || window.__reproUsed) return; // 点検の試合は残さない
+  const a = loadRecords();
+  a.unshift({ d: Date.now(), m: game.matchMode, lv: game.guide ? 'かんたん' : 'ふつう', win, sets: [game.sets.us, game.sets.opp], sc: game.setScores.map(x => x.us + '-' + x.opp).join('　'), q, run: game.setScores.reduce((t, x) => t + (x.run || 0), 0) });
+  try { localStorage.setItem('ovd_records', JSON.stringify(a.slice(0, 20))); } catch (e) {}
+}
+function renderRecords() {
+  const a = loadRecords();
+  if (!a.length) { $('recBody').innerHTML = '<p class="lead">まだ試合の記録がない。「実践」で試合をすると、ここに残る（この端末の中だけ）。</p>'; return; }
+  const w = a.filter(r => r.win).length, qa = Math.round(a.reduce((t, r) => t + (r.q || 0), 0) / a.length), run = a.reduce((t, r) => t + (r.run || 0), 0);
+  const d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+  $('recBody').innerHTML = `<div class="recSum"><div>試合<b>${a.length}</b></div><div>勝ち<b>${w}</b></div><div>平均トス精度<b>${qa}%</b></div><div>走った距離<b>${run}m</b></div></div>
+    <h3>最近の試合（新しい順・最大20）</h3><table>${a.map(r => `<tr><td>${d(r.d)}</td><td style="color:${r.win ? '#e2c487' : '#e0533a'}">${r.win ? '勝ち' : '負け'}</td><td>${r.m === 'short' ? '短い試合' : '3セットマッチ'}・${r.lv}</td><td>${r.sc}</td><td>精度 ${r.q}%</td></tr>`).join('')}</table>`;
+}
+function renderSettings() {
+  $('setBgm').value = Math.round(bgmVol * 100); $('setBgmV').textContent = Math.round(bgmVol * 100);
+  $('setSe').textContent = game.muted ? 'オフ' : 'オン'; $('setSe').classList.toggle('on', !game.muted);
+}
+$('setBgm').oninput = () => { setBgmVol($('setBgm').value / 100); $('setBgmV').textContent = $('setBgm').value; };
+$('setSe').onclick = () => { setMuted(!game.muted); if (typeof updateMuteBtn === 'function') updateMuteBtn(); renderSettings(); };
+$('setClear').onclick = () => { if (confirm('試合の記録をすべて消します。元にもどせません。よろしいですか？')) { try { localStorage.removeItem('ovd_records'); } catch (e) {} } };
 $('btnEasy').onclick = () => newGame(0.8, true);
 $('btnTut').onclick = () => startTutorial();
 $('btnNormal').onclick = () => newGame(1.0, false);
@@ -5844,7 +6116,7 @@ updateSel(); resetRally(); requestAnimationFrame(frame);
 loadBody().catch(e => { console.warn('体を読み込めませんでした（部品の人形で表示します）', e); });
 
 // 動作確認用
-window.__vb = { bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   setRandom(f) { grnd = f || Math.random; }, leftRoutePts, leftShifted, quickCurveAt, VAR_ORDER, varsOf,
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
 // 点検用：アドレスの最後に ?check=1 を付けて開いたときだけ、足のすべり・ワープをまとめて測る道具を読みこむ（ふつうに遊ぶときは何もしない）
