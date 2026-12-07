@@ -150,6 +150,7 @@
 <script src="assets/setter_anims_v1.js?v=20261206c"></script>
 <script src="assets/toss_grid_v1.js?v=20261205a"></script>
 <script src="assets/recv_anims_v1.js?v=20261205"></script>
+<script src="assets/sounds_v1.js?v=20261208"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -2014,6 +2015,7 @@ function ac() {
   const len = Math.floor(AC.sampleRate * 1.8), ir = AC.createBuffer(2, len, AC.sampleRate);
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (arnd() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
   REVERB.buffer = ir; const rg = AC.createGain(); rg.gain.value = 0.35; REVERB.connect(rg).connect(MASTER);
+  loadClips(AC);
   return AC;
 }
 function unlockAudio() { try { const a = ac(); if (a.state === 'suspended') a.resume(); const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(); } catch (e) {} }
@@ -2034,6 +2036,62 @@ function outNode(pos, wet = 0.25) {
   last.connect(MASTER);
   if (wet > 0) { const w = a.createGain(); w.gain.value = wet; last.connect(w).connect(REVERB); }
   return g;
+}
+/* 録音した効果音（assets/sounds_v1.js、tools/make_sounds_v1.py が作る）。
+   なぜ：経験者 2026-12-08「音もリアルにしたい」→ 無料の録音を探して、経験者が耳で選んだ音（スパイク・レシーブ・キュッ・笛、床はスパイク26の弾む音）。
+   読み込みが終わる前や、読めなかったときは、今までの合成の音で鳴らす。どれを鳴らすかの乱数は音用（arnd）なので、ラリーの流れは変わらない */
+const CLIP = {}; let clipLoading = false;
+function loadClips(a) {
+  if (clipLoading || !window.SOUND_CLIPS) return; clipLoading = true;
+  for (const [k, arr] of Object.entries(window.SOUND_CLIPS)) {
+    CLIP[k] = [];
+    arr.forEach((b64, i) => {
+      try {
+        const bin = atob(b64), u = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);
+        a.decodeAudioData(u.buffer, buf => { CLIP[k][i] = buf; }, () => {});
+      } catch (e) {}
+    });
+  }
+}
+// 録音を1つ鳴らす。len を付けるとその長さで切る（笛の短い「ピッ」用）。鳴らせなかったら false
+function clip(k, { vol = 1, pos = null, wet = 0.25, rate = 1, at = 0, len = 0 } = {}) {
+  const L = (CLIP[k] || []).filter(Boolean); if (!L.length) return false;
+  try {
+    const a = ac(), b = L[Math.floor(arnd() * L.length)], s = a.createBufferSource(), g = a.createGain(), t = a.currentTime + at;
+    const d = len || b.duration / rate;
+    s.buffer = b; s.playbackRate.value = rate;
+    g.gain.setValueAtTime(vol, t);
+    if (len) { g.gain.setValueAtTime(vol, t + len - 0.04); g.gain.linearRampToValueAtTime(0.0001, t + len); }
+    s.connect(g).connect(outNode(pos, wet)); s.start(t); s.stop(t + d + 0.02);
+    return true;
+  } catch (e) { return false; }
+}
+/* ド派手な打球音。
+   なぜ：経験者 2026-12-08「強いスパイクやサーブ、ドシャットはもっとド派手な音にしてほしい」。
+   録音を低く重く鳴らし、①腹に響く低い「ドン」②乾いた破裂音 ③体育館の壁から返ってくるこだま ④観客の「おおっ」を重ねる */
+// 強い球とみなす速さ。最初は両方とも秒速21m（約76km/h）にしたが、段5でスパイクをトップ男子の速さ（拾われる強打108km/h・決まる強打119km/h）にしたら
+// すべてのスパイクが当てはまってしまったので、サーブとスパイクで分けた（2026-12-08）
+const BIG_SPEED = 32; // スパイク：秒速32m（約115km/h）以上＝決まる強打
+const BIG_SERVE = 23; // サーブ：秒速23m（約83km/h）以上＝トップ男子のジャンプサーブの平均より上
+function bigHit(kind, pos) {
+  const k = kind === 'block' ? 'block' : 'spike';
+  if (!clip(k, { pos, vol: 1.45, rate: kind === 'block' ? arand(0.82, 0.88) : arand(0.88, 0.93), wet: 0.8 })) return false;
+  tone(68, 0.4, 'sine', 0.95, 0.55, { pos, wet: 0.6, attack: 0.004 });          // ① 腹に響く「ドン」
+  burst({ dur: 0.035, vol: 0.9, type: 'highpass', freq: 2600, pos, wet: 0.6 });   // ② 乾いた「パァン」
+  clip(k, { pos, vol: 0.4, rate: 0.85, wet: 0.9, at: 0.12 });                       // ③ 壁からのこだま
+  clip(k, { pos, vol: 0.18, rate: 0.8, wet: 1.0, at: 0.25 });
+  burst({ dur: kind === 'block' ? 1.3 : 0.9, vol: kind === 'block' ? 0.45 : 0.3, freq: 750, q: 0.6, attack: 0.12, at: 0.15, wet: 0.7 }); // ④ 観客の「おおっ」
+  return true;
+}
+// 打った直後のボールの速さを測って fn に渡す。
+// 打球音は打った瞬間に呼ばれるが、ボールの新しい軌道はその直後（同じ処理の中）で作られるので、処理が終わるのを待ってから測る
+function hitPower(fn) {
+  queueMicrotask(() => {
+    let sp = 0;
+    try { const s = ball.seg; if (s) { const w = velAt(s, Math.max(0, now - s.t0)); sp = Math.hypot(w.x, w.y, w.z); } } catch (e) {}
+    fn(sp);
+  });
 }
 let NOISE_BUF = null;
 function noiseBuf() { const a = ac(); if (!NOISE_BUF) { NOISE_BUF = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = NOISE_BUF.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = arnd() * 2 - 1; } return NOISE_BUF; }
@@ -2084,21 +2142,31 @@ const SND = {
   // セッターのトス（指で弾く柔らかい「ポン」）
   touch: (pos = bp()) => { burst({ dur: 0.035, vol: 0.35, freq: 1900, q: 1.4, pos }); tone(430, 0.07, 'sine', 0.3, 0.7, { pos }); },
   // レシーブ（腕で受ける鈍い「ボン」）
-  bump: (pos = bp()) => { burst({ dur: 0.06, vol: 0.6, type: 'lowpass', freq: 900, pos }); tone(210, 0.1, 'sine', 0.5, 0.7, { pos }); },
+  bump: (pos = bp()) => { if (clip('recv', { pos, vol: 0.85, rate: arand(0.95, 1.05), wet: 0.3 })) return; burst({ dur: 0.06, vol: 0.6, type: 'lowpass', freq: 900, pos }); tone(210, 0.1, 'sine', 0.5, 0.7, { pos }); },
   // スパイク（乾いた「バシッ」と胴鳴り）
-  spike: (pos = bp()) => { burst({ dur: 0.025, vol: 1.0, type: 'highpass', freq: 1400, pos, wet: 0.45 }); burst({ dur: 0.09, vol: 0.7, freq: 650, q: 0.9, pos, wet: 0.45 }); tone(170, 0.13, 'sine', 0.6, 0.45, { pos, wet: 0.4 }); },
+  // k を渡さないときは、打った直後のボールの速さで強さを決める（下の hitPower）。強い球（秒速21m以上）はド派手な音にする
+  spike: (pos = bp(), k) => {
+    if (k === undefined) { const sv = rally.phase === 'serve' || rally.phase === 'served'; hitPower(sp => SND.spike(pos, sp >= (sv ? BIG_SERVE : BIG_SPEED) ? 2 : 1)); return; }
+    if (k >= 2 && bigHit('spike', pos)) return;
+    if (clip('spike', { pos, vol: 1.0, rate: arand(0.96, 1.04), wet: 0.4 })) return; burst({ dur: 0.025, vol: 1.0, type: 'highpass', freq: 1400, pos, wet: 0.45 }); burst({ dur: 0.09, vol: 0.7, freq: 650, q: 0.9, pos, wet: 0.45 }); tone(170, 0.13, 'sine', 0.6, 0.45, { pos, wet: 0.4 }); },
   // 床に落ちる「ドンッ」（強さで音量を変える）
-  thud: (k = 1, pos = bp()) => { burst({ dur: 0.09, vol: 0.8 * k, type: 'lowpass', freq: 420, pos, wet: 0.55 }); tone(115, 0.16, 'sine', 0.7 * k, 0.55, { pos, wet: 0.5 }); },
+  // 強さ k を渡さないときは、床に落ちた瞬間の上下の速さで決める（段4。前はいつも同じ大きさだった）
+  thud: (k, pos = bp()) => {
+    if (k === undefined) { k = 1; try { const s = ball.last; if (s) { const w = velAt(s, s.dur); k = Math.min(1.2, Math.max(0.3, Math.abs(w.y) / 9)); } } catch (e) {} } if (clip('floor', { pos, vol: 0.9 * k, rate: arand(0.95, 1.05), wet: 0.5 })) return; burst({ dur: 0.09, vol: 0.8 * k, type: 'lowpass', freq: 420, pos, wet: 0.55 }); tone(115, 0.16, 'sine', 0.7 * k, 0.55, { pos, wet: 0.5 }); },
   // 審判の笛（細かく震える高い音）。n回吹く
   whistle: (n = 1) => {
+    // 録音の笛があればそれを吹く。続けて吹くとき（n>1）は短く切る
+    if (CLIP.whistle && CLIP.whistle.some(Boolean)) { for (let i = 0; i < n; i++) clip('whistle', { at: i * 0.32, len: n > 1 ? 0.22 : 0, vol: 0.8, wet: 0.4 }); return; }
     for (let i = 0; i < n; i++) {
       try {
         const a = ac(), t = a.currentTime + i * 0.32, len = n > 1 ? 0.22 : 0.5;
+        // 審判の笛はどこにいてもはっきり聞こえるように、位置なし（左右なし）で鳴らす。
+        // なぜ：2026-12-08 音の整理中に、この説明が鳴らす命令ごとコメントに飲みこんでいて笛が無音だったのを見つけた
         const o = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), f = a.createBiquadFilter(), g = a.createGain();
         o.type = 'triangle'; o.frequency.value = 2950; lfo.frequency.value = 32; lg.gain.value = 140; lfo.connect(lg).connect(o.frequency);
         f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 3;
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.02); g.gain.setValueAtTime(0.9, t + len - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-        o.connect(f).connect(g).connect(outNode(null, 0.4)); // 審判の笛はどこにいてもはっきり聞こえるように o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+        o.connect(f).connect(g).connect(outNode(null, 0.4)); o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
       } catch (e) {}
     }
   },
@@ -2124,9 +2192,10 @@ const SND = {
   // 空振り（「フッ」と風を切る音）
   whiff: () => burst({ dur: 0.12, vol: 0.25, type: 'highpass', freq: 2500, attack: 0.03, wet: 0.1 }),
   // ブロック（手に当たる「バチン」が2回重なる）
-  block: (pos = bp()) => { burst({ dur: 0.04, vol: 0.9, freq: 1100, q: 1, pos, wet: 0.45 }); burst({ dur: 0.05, vol: 0.7, freq: 800, q: 1, at: 0.022, pos, wet: 0.45 }); tone(100, 0.12, 'sine', 0.5, 0.6, { pos }); },
+  // k が小さい（0.7未満）ときはワンタッチ：指先に触れただけの軽い音。録音はスパイクの音から作ったもの（経験者 2026-12-08 A）
+  block: (pos = bp(), k = 1) => { if (k >= 2 && bigHit('block', pos)) return; if (clip(k < 0.7 ? 'blocktouch' : 'block', { pos, vol: k < 0.7 ? 0.6 : 1.0, rate: arand(0.96, 1.04), wet: 0.45 })) return; burst({ dur: 0.04, vol: 0.9, freq: 1100, q: 1, pos, wet: 0.45 }); burst({ dur: 0.05, vol: 0.7, freq: 800, q: 1, at: 0.022, pos, wet: 0.45 }); tone(100, 0.12, 'sine', 0.5, 0.6, { pos }); },
   // シューズが床で鳴る「キュッ」
-  squeak: (pos = null, vol = 0.12) => { const f0 = arand(2300, 2800); tone(f0, 0.07, 'triangle', vol, 1.25, { pos, wet: 0.35, attack: 0.008 }); },
+  squeak: (pos = null, vol = 0.12) => { if (clip('squeak', { pos, vol: vol * 2.2, rate: arand(0.93, 1.07), wet: 0.35 })) return; const f0 = arand(2300, 2800); tone(f0, 0.07, 'triangle', vol, 1.25, { pos, wet: 0.35, attack: 0.008 }); },
   // 踏み切りと着地
   jump: () => { SND.squeak(null, 0.1); burst({ dur: 0.06, vol: 0.18, type: 'lowpass', freq: 600, wet: 0.2 }); },
   land: () => { burst({ dur: 0.07, vol: 0.3, type: 'lowpass', freq: 300, wet: 0.3 }); tone(80, 0.09, 'sine', 0.25, 0.7, { wet: 0.2 }); },
@@ -2153,20 +2222,29 @@ const SND = {
    空気の抵抗や回転を入れると予測がずれる所がたくさんあった。ここだけを本物の飛び方に変えれば、予測も一緒に変わる。
    段2：空気の抵抗を入れた。通り道は、出てから 1/240 秒ごとに計算して表にしておき（必要な所まで少しずつのばす）、どこからでもその表を読む。
    s＝通り道（p0：出た所、v0：出た速さ、ex：サーブの変化）。t は出てからの秒。window.__noDrag で前の放物線（真空）に戻せる（点検でくらべる用） */
+const _bq = new THREE.Quaternion(), _bw = new V3();
 const RHO = 1.2, BALL_M = 0.27, BALL_A = Math.PI * BALL_R * BALL_R, DRAG_DT = 1 / 240; // 空気の密度・ボールの重さ（FIVB 260〜280g）・断面積
 // 抗力係数：遅い球（12m/秒まで）は0.45、速い球（18m/秒から）は0.22。その間で急に下がる（抗力の急変。風洞実験で0.16〜0.5、変わり目は秒速14〜20m）
 const cdOf = sp => { const u = clamp((sp - 12) / 6, 0, 1); return 0.45 - 0.23 * u * u * (3 - 2 * u); };
 const DRAG_C = 0.5 * RHO * BALL_A / BALL_M; // 空気の抵抗による減速＝DRAG_C×抗力係数×速さ²
 const noDrag = () => !!window.__noDrag;
-function accel(vx, vy, vz, o) { const sp = Math.hypot(vx, vy, vz), k = DRAG_C * cdOf(sp) * sp; o[0] = -k * vx; o[1] = -G - k * vy; o[2] = -k * vz; }
+// 段3：回転で曲がる力（マグヌス効果）。前回転なら沈み、横回転なら曲がる。力の大きさ＝DRAG_C×揚力係数×速さ²。揚力係数は回転の強さ（ボールの表面の速さ÷飛ぶ速さ）にほぼ比例し、0.35で頭打ち
+const LIFT_MAX = 0.35;
+function accel(vx, vy, vz, o, w) {
+  const sp = Math.hypot(vx, vy, vz), k = DRAG_C * cdOf(sp) * sp; o[0] = -k * vx; o[1] = -G - k * vy; o[2] = -k * vz;
+  if (w && sp > 0.5) {
+    const wl = Math.hypot(w.x, w.y, w.z), S = BALL_R * wl / sp, f = DRAG_C * BALL_R * (S > LIFT_MAX ? LIFT_MAX / S : 1); // f×(ω×v)
+    o[0] += f * (w.y * vz - w.z * vy); o[1] += f * (w.z * vx - w.x * vz); o[2] += f * (w.x * vy - w.y * vx);
+  }
+}
 const _a1 = [0, 0, 0], _a2 = [0, 0, 0], _a3 = [0, 0, 0], _a4 = [0, 0, 0];
 // 1こま（DRAG_DT 秒）すすめる（4段のルンゲ・クッタ。速さで抵抗が変わるので、ふつうの足し算より正確）
-function dragStep(x, h) {
+function dragStep(x, h, w) {
   const [px, py, pz, vx, vy, vz] = x;
-  accel(vx, vy, vz, _a1);
-  accel(vx + _a1[0] * h / 2, vy + _a1[1] * h / 2, vz + _a1[2] * h / 2, _a2);
-  accel(vx + _a2[0] * h / 2, vy + _a2[1] * h / 2, vz + _a2[2] * h / 2, _a3);
-  accel(vx + _a3[0] * h, vy + _a3[1] * h, vz + _a3[2] * h, _a4);
+  accel(vx, vy, vz, _a1, w);
+  accel(vx + _a1[0] * h / 2, vy + _a1[1] * h / 2, vz + _a1[2] * h / 2, _a2, w);
+  accel(vx + _a2[0] * h / 2, vy + _a2[1] * h / 2, vz + _a2[2] * h / 2, _a3, w);
+  accel(vx + _a3[0] * h, vy + _a3[1] * h, vz + _a3[2] * h, _a4, w);
   const dvx = (_a1[0] + 2 * _a2[0] + 2 * _a3[0] + _a4[0]) / 6, dvy = (_a1[1] + 2 * _a2[1] + 2 * _a3[1] + _a4[1]) / 6, dvz = (_a1[2] + 2 * _a2[2] + 2 * _a3[2] + _a4[2]) / 6;
   x[0] = px + h * (vx + h * (_a1[0] + _a2[0] + _a3[0]) / 6); x[1] = py + h * (vy + h * (_a1[1] + _a2[1] + _a3[1]) / 6); x[2] = pz + h * (vz + h * (_a1[2] + _a2[2] + _a3[2]) / 6);
   x[3] = vx + h * dvx; x[4] = vy + h * dvy; x[5] = vz + h * dvz;
@@ -2174,7 +2252,7 @@ function dragStep(x, h) {
 // 通り道の表を、i 番目のこままでのばす（表は s.tab。位置と速さを6つずつ）
 function segTab(s, i) {
   let T = s.tab; if (!T) { T = s.tab = { a: [s.p0.x, s.p0.y, s.p0.z, s.v0.x, s.v0.y, s.v0.z], n: 1 }; }
-  if (i >= T.n) { const x = T.a.slice((T.n - 1) * 6, T.n * 6); while (T.n <= i && T.n < 2400) { dragStep(x, DRAG_DT); T.a.push(...x); T.n++; } } // 10秒まで
+  if (i >= T.n) { const x = T.a.slice((T.n - 1) * 6, T.n * 6), w = spinOf(s); while (T.n <= i && T.n < 2400) { dragStep(x, DRAG_DT, w); T.a.push(...x); T.n++; } } // 10秒まで
   return T;
 }
 // 真空の放物線（段1までの飛び方）
@@ -2187,21 +2265,41 @@ function posBase(s, t) {
   const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
   return new V3(h00 * a[k] + h10 * h * a[k + 3] + h01 * a[m] + h11 * h * a[m + 3], h00 * a[k + 1] + h10 * h * a[k + 4] + h01 * a[m + 1] + h11 * h * a[m + 4], h00 * a[k + 2] + h10 * h * a[k + 5] + h01 * a[m + 2] + h11 * h * a[m + 5]);
 }
+const spinOf = s => noDrag() ? null : s.w || (s.ex && s.ex.w) || null; // その通り道の回転（ラジアン/秒の向きつきの量）
 const posAt = (s, t) => {
   const p = posBase(s, t), e = s.ex;
   if (e) { // サーブの種類ごとの飛び方：ax＝横へ曲がる（カーブ）、ay＝回転で落ちる（ドライブ）、wob＝無回転で揺れる。前後（z）はまっすぐのまま
-    p.x += 0.5 * (e.ax || 0) * t * t; p.y += 0.5 * (e.ay || 0) * t * t;
-    if (e.wob) { const r = Math.min(1, t / 0.9), k = r * r * e.wob; p.x += k * Math.sin(7.5 * t + e.ph); p.y += 0.5 * k * Math.sin(6.1 * t + e.ph2); } // 揺れは飛ぶほど大きくなる
+    if (!spinOf(s)) { p.x += 0.5 * (e.ax || 0) * t * t; p.y += 0.5 * (e.ay || 0) * t * t; } // 段3から、曲がり・落ちは回転（e.w）で物理として計算する。真空に戻したときだけ前の足し方
+    // 揺れ：無回転の球は、空気の流れが左右・上下で不規則にはがれて揺れる。2つの速さの揺れを混ぜて、毎回ちがう揺れ方にする（段3。前は1つの波で規則的だった）
+    if (e.wob) { const r = Math.min(1, t / 0.9), k = r * r * e.wob, f1 = e.f1 || 7.5, f2 = e.f2 || 0; p.x += k * (f2 ? 0.7 * Math.sin(f1 * t + e.ph) + 0.3 * Math.sin(f2 * t + e.ph2 * 1.7) : Math.sin(f1 * t + e.ph)); p.y += 0.5 * k * (f2 ? 0.7 * Math.sin((f1 * 0.8) * t + e.ph2) + 0.3 * Math.sin((f2 * 1.1) * t + e.ph) : Math.sin(6.1 * t + e.ph2)); }
   }
   return p;
 };
 const mkSeg = (p0, v0, ex = null) => ({ p0, v0, ex, t0: 0 });
 const velVac = (P, T, t) => new V3((T.x - P.x) / t, (T.y - P.y + 0.5 * G * t * t) / t, (T.z - P.z) / t);
+// 打ち方から回転を決める（段3）。高い所（2.3m以上）から、下向きに速く（秒速14m以上）打つ球＝スパイク・ダイレクト → 前回転 約7回転/秒
+// （スパイクは手首を返して前回転をかける。回転で沈むので、同じ所へ落とすなら少し上向きに速く出る）。それ以外は、曲がるほどの回転はかけない
+const TOP_SPIN = 45;
+function autoSpin(P, v) {
+  const sp = Math.hypot(v.x, v.y, v.z), hz = Math.hypot(v.x, v.z);
+  if (P.y < 2.3 || sp < 14 || v.y > 0 || hz < 1) return null;
+  return new V3(v.z / hz * TOP_SPIN, 0, -v.x / hz * TOP_SPIN); // 前回転の軸＝上向き×進む向き（ω×v が下を向く）
+}
+// P から速さ v で出して、t 秒後の位置（表を作らずに計算する。逆算の試し打ち用で速い）
+const _sx = [0, 0, 0, 0, 0, 0];
+function simTo(P, v, t, w) {
+  const x = _sx; x[0] = P.x; x[1] = P.y; x[2] = P.z; x[3] = v.x; x[4] = v.y; x[5] = v.z;
+  const n = Math.floor(t / DRAG_DT + 1e-9); for (let i = 0; i < n; i++) dragStep(x, DRAG_DT, w);
+  const r = t - n * DRAG_DT; if (r > 1e-9) dragStep(x, r, w);
+  return x;
+}
 // P から T へ t 秒で届く、出す速さ。空気の抵抗があるので、真空の答えから始めて、試し打ちのずれを足していく（6〜10回でずれ1mm以下）
-function velTo(P, T, t) {
+// w：回転（省くと、打ち方から決める：高い所から下へ強く打つ球＝スパイクは前回転）。決めた回転は返す速さに .spin として付け、launch がそれを使う
+function velTo(P, T, t, w) {
   const v = velVac(P, T, t); if (noDrag() || !(t > 0)) return v;
+  if (w === undefined) w = autoSpin(P, v); v.spin = w;
   for (let it = 0; it < 14; it++) {
-    const q = posBase(mkSeg(P, v), t), ex = T.x - q.x, ey = T.y - q.y, ez = T.z - q.z;
+    const q = simTo(P, v, t, w), ex = T.x - q[0], ey = T.y - q[1], ez = T.z - q[2];
     if (ex * ex + ey * ey + ez * ez < 1e-6) break;
     const sp = Math.hypot(v.x, v.y, v.z), g = 1 + 0.5 * DRAG_C * cdOf(sp) * sp * t; // 抵抗が強いほど、速さを足しても届く距離はのびにくい。その分だけ多めに足す
     v.x += ex / t * g; v.y += ey / t * g; v.z += ez / t * g;
@@ -2242,6 +2340,17 @@ function segZ(s, z) {
   return null;
 }
 // P から T へ tf 秒で飛ばすと、ネット（z=0）の真上で白帯より低くなるなら、越えるまで飛ぶ時間を延ばす（山なりになる）
+/* スパイクの速さ（ボールの動きの段5）。
+   なぜ：経験者 2026-12-08 段5「トップの男子」。前は「0.42秒で落ちる」「0.45秒で拾う」のように飛ぶ時間を決めていて、打ち出しの速さは秒速10〜34m（中心は約21m＝76km/h）だった。
+   トップ男子の強打は110〜130km/h台なので、打ち出しの速さを決めて、そこから飛ぶ時間を逆算する */
+const SPIKE_KILL_V = 33; // 決まる強打：秒速33m（約119km/h）
+const SPIKE_DIG_V = 30;  // 拾われる強打：秒速30m（約108km/h）。拾える所へ来る球は、少し力が落ちたものとみなす
+function spikeT(P, T, v0) {
+  if (window.__spikeOldT) return window.__spikeOldT; // 点検用：前の決め方（飛ぶ時間を固定）とくらべるための切りかえ
+  let t = Math.hypot(T.x - P.x, T.y - P.y, T.z - P.z) / (v0 * 0.85); // 空気の抵抗で平均の速さは打ち出しの約85%
+  for (let i = 0; i < 4; i++) { const sp = velTo(P, T, t).length(); if (sp > 0) t *= sp / v0; }
+  return t;
+}
 function overNet(P, T, tf, margin = 0.12) {
   if (Math.sign(P.z) === Math.sign(T.z) || P.z === 0) return tf;
   for (let t = tf; t < tf + 1.2; t += 0.02) {
@@ -2251,16 +2360,93 @@ function overNet(P, T, tf, margin = 0.12) {
   return tf + 1.2;
 }
 const tFloor = (p, v) => segH(mkSeg(p, v), Math.min(BALL_R, p.y), true); // 床（ボールの半径の高さ）に落ちるまでの秒
-function launch(p0, v0, dur, onEnd, ex = null) { ball.seg = { p0: p0.clone(), v0: v0.clone(), t0: now, dur, onEnd, ex }; ball.pos.copy(p0); }
+function launch(p0, v0, dur, onEnd, ex = null) {
+  const w = v0.spin !== undefined ? v0.spin : (ex ? null : autoSpin(p0, v0)); // velTo が決めた回転を受けつぐ（同じ回転で逆算してあるので、狙った所・時刻に届く）
+  ball.seg = { p0: p0.clone(), v0: v0.clone(), t0: now, dur, onEnd, ex, w };
+  ball.seg.vis = ballSpinVis(p0, v0, w || (ex && ex.w), ex); ball.pos.copy(p0);
+}
+// 見た目の回り方（段3。前はどの球も同じ速さで回っていた）：回転をかけた球はその回転、無回転のサーブは回らない、
+// トス（肩より上から上へ出す球）はほとんど回らない（ハンドリングの反則にならないきれいなトスは回転が少ない）、レシーブなどは軽い逆回転
+function ballSpinVis(p0, v0, w, ex) {
+  if (w) return w.clone();
+  if (ex && ex.wob) return new V3(0, 0, 0);
+  const hz = Math.hypot(v0.x, v0.z) || 1, back = new V3(-v0.z / hz, 0, v0.x / hz); // 逆回転の軸（前回転の逆）
+  const vr = (a, b) => a + (window.__visGrnd ? grnd() : Math.random()) * (b - a); // 見た目だけの乱数。ゲームの乱数（grnd）を使うと、ラリーの流れが変わってしまう
+  if (p0.y > 1.7 && v0.y > 2) return back.multiplyScalar(vr(0.5, 2.5));
+  return back.multiplyScalar(vr(5, 14)).add(new V3(0, vr(-3, 3), 0));
+}
 function updateBall() {
   const s = ball.seg; if (!s) return;
   const t = now - s.t0;
-  if (t >= s.dur) { ball.pos.copy(posAt(s, s.dur)); ball.seg = null; s.onEnd && s.onEnd(); }
+  if (t >= s.dur) { ball.pos.copy(posAt(s, s.dur)); ball.seg = null; ball.last = s; s.onEnd && s.onEnd(); } // ball.last：床で弾むとき、入ってきた速さ・回転を知るため
   else ball.pos.copy(posAt(s, t));
 }
-function bounceOut() {
-  const p = ball.pos.clone(); p.y = BALL_R; const v = new V3(rand(-1, 1), 2.4, rand(-1, 1));
-  launch(p, v, tFloor(p, v), () => SND.thud(0.3)); // 2回目の小さな跳ね返り
+/* 床での弾み方（ボールの動きの段4）。
+   なぜ：経験者 2026-12-08「ボールの動きをリアルにする」→ 段1〜5。前は落ち方に関係なく、ランダムな向きへ秒速2.4mで1回跳ねるだけだった。
+   入ってきた速さ・角度・回転から決める：
+   ・上下：はね返り係数は、ゆっくり落ちた球で 0.74（規定の空気圧のボールを木の床に落とすと、落とした高さの半分強まで上がる）。
+     強く叩きつけた球でもほとんど下がらず、縦の速さ秒速16mで約0.68。
+     経験者 2026-12-08「強いスパイク後には角度によっては6mくらいはねる」：6m上がるには床を離れるとき上向き秒速11m要る。
+     角度のある強打（約100km/h）は床へ向かう縦の速さが秒速16mほどなので、係数は約0.68（一度、強打ほど大きく下げる案にしたが、それでは弾まなすぎた）
+   ・前後左右：床との摩擦で 65%に落ちる
+   ・回転：前回転（ドライブ）の球は床をつかんで前へ加速し、低く伸びる。逆回転は手前で止まりぎみ
+   ・弾むたびに小さくなり、上下の速さが秒速0.9mを切ったら止める（最大4回） */
+const FLOOR_KEEP = 0.65, SPIN_GRIP = 0.3;
+const floorE = vy => Math.min(0.74, Math.max(0.66, 0.74 - 0.004 * Math.abs(vy)));
+function bounceOut(n = 0) {
+  const s = ball.last, p = ball.pos.clone(); p.y = BALL_R;
+  // 前と同じ回数（1回目だけ2回）ゲームの乱数を使う。回数が変わるとラリーの流れが変わるため。床のでこぼこ・縫い目による小さなぶれに使う
+  const j1 = n === 0 ? rand(-1, 1) : 0, j2 = n === 0 ? rand(-1, 1) : 0;
+  let vin = null; try { if (s) vin = velAt(s, s.dur); } catch (e) {}
+  let v;
+  if (!vin) v = new V3(j1, 2.4, j2); // 入ってきた球がわからないとき（念のため）は前と同じ
+  else {
+    v = new V3(vin.x * FLOOR_KEEP + j1 * 0.15, Math.abs(vin.y) * floorE(vin.y), vin.z * FLOOR_KEEP + j2 * 0.15);
+    const w = s.w || (s.ex && s.ex.w);
+    if (w && !noDrag()) v.add(new V3(-w.z, 0, w.x).multiplyScalar(SPIN_GRIP * BALL_R)); // 回転が床をつかむ向きへ押される
+  }
+  if (v.y < 0.25) return; // ほとんど弾まない（転がる）
+  flyBounce(p, v, n);
+}
+/* 弾んだ球を飛ばす。体育館の壁に当たったら跳ね返す。
+   なぜ：2026-12-08 段5で強打をトップ男子の速さにしたら、浅い角度の強打が床で弾んだあと20m以上飛び、壁を突き抜けた
+   （本物でも強打は奥の壁まで飛ぶ）。壁（前後 z=±17m・左右 x=±13m）で、壁に向かう速さを6割にして跳ね返す */
+const WALL_X = 12.7, WALL_Z = 16.7;
+function wallHitT(sg) {
+  let t0 = 0;
+  for (let t = 0.02; t <= sg.dur; t += 0.02) {
+    const q = posAt(sg, t);
+    if (Math.abs(q.x) > WALL_X || Math.abs(q.z) > WALL_Z) {
+      let a = t0, b = t;
+      for (let i = 0; i < 8; i++) { const m = (a + b) / 2, r = posAt(sg, m); if (Math.abs(r.x) > WALL_X || Math.abs(r.z) > WALL_Z) b = m; else a = m; }
+      return a;
+    }
+    t0 = t;
+  }
+  return null;
+}
+function flyBounce(p, v, n, walls = 0) {
+  v.spin = null; // 弾んだあとの球の回転は小さいので、曲がり（マグヌス）は付けない
+  const tf = tFloor(p, v), sg = mkSeg(p, v); sg.dur = tf;
+  const tw = walls < 3 ? wallHitT(sg) : null;
+  if (tw != null) {
+    launch(p, v, tw, () => {
+      const s = ball.last, w = velAt(s, s.dur), q = ball.pos.clone();
+      const nv = new V3(w.x * 0.8, w.y * 0.8, w.z * 0.8);
+      if (Math.abs(q.x) >= WALL_X - 0.01) { nv.x = -w.x * 0.6; q.x = Math.sign(q.x) * (WALL_X - 0.02); }
+      else { nv.z = -w.z * 0.6; q.z = Math.sign(q.z) * (WALL_Z - 0.02); }
+      SND.thud(Math.min(0.9, Math.max(0.1, Math.hypot(w.x, w.z) / 14)), q.clone()); // 壁に当たる「ドン」
+      flyBounce(q, nv, n, walls + 1);
+    });
+  } else {
+    launch(p, v, tf, () => {
+      const s = ball.last, w = velAt(s, s.dur);
+      SND.thud(Math.min(1, Math.max(0.08, Math.abs(w.y) / 7)));
+      if (n < 3 && Math.abs(w.y) * floorE(w.y) >= 0.9) bounceOut(n + 1);
+    });
+  }
+  const hz = Math.hypot(v.x, v.z);
+  if (ball.seg && hz > 0.2) ball.seg.vis = new V3(v.z, 0, -v.x).multiplyScalar(1 / BALL_R); // 見た目：進む向きに回る
 }
 function toFloor(P, T, tf, onEnd) { launch(P, velTo(P, T, tf), tf, () => { SND.thud(); bounceOut(); onEnd && onEnd(); }); }
 
@@ -2322,11 +2508,13 @@ function startRally() {
 // サーブの種類（経験者の答え、2026-12-04）：毎回、打つ前に Q/E（スマホは下のパネルをタップ）で選ぶ。速く崩しやすいサーブほど狙いがぶれてミスが多い（速さとミスの交換）
 // h＝打つ高さ(m)、v0＋vp×パワー＝初速(m/s)、err＝狙いのぶれ(度)、wob＝揺れ(m)、curve＝横へ曲がる強さ(m/s²。＋で右)、ay＝回転で落ちる強さ、run＝助走の横の勢い(m/s)
 // ace＝エースの取りやすさ、press＝相手のレシーブを乱す強さ（相手の攻撃が決まりにくくなる）。aceP・pressP はパワーに比例して足す
+// 段5（経験者 2026-12-08「トップの男子」）：ジャンプサーブを v0 15・vp 7（秒速15〜22m）→ 17・8（秒速17〜25m＝約61〜90km/h）。全力でトップ男子の平均 83〜91km/h に入る。
+// フローター（秒速11.5〜14.5m）は調べた値（男子41〜43km/h）とほぼ同じなので変えていない
 const SERVE_TYPES = {
   float:     { name: 'フローター', desc: '立ったまま無回転。揺れて取りにくい。ミスは少ない', h: 2.75, v0: 11.5, vp: 3, err: 0.55, wob: 0.3, ace: 0.03, press: 0.05 },
   jumpfloat: { name: 'ジャンプフローター', desc: '跳んで無回転。高い所から打つので、低く速く揺れる', h: 3.05, v0: 12.5, vp: 3.5, err: 0.8, wob: 0.4, ace: 0.05, press: 0.08 },
   runfloat:  { name: 'ランニングフローター', desc: 'エンドラインに沿って左から右へ走り、片足で跳んで無回転。走りの勢いが横に乗り、軌道が読みにくい', h: 3.0, v0: 13, vp: 3.5, err: 0.9, wob: 0.4, run: 1.2, ace: 0.07, press: 0.1 },
-  jump:      { name: 'ジャンプサーブ', desc: '助走して高く跳び、強く打つ。回転で落ちるので強く打てるが、ミスがいちばん多い', h: 3.3, v0: 15, vp: 7, err: 1.7, ay: -4, ace: 0.02, aceP: 0.12, press: 0.05, pressP: 0.15 },
+  jump:      { name: 'ジャンプサーブ', desc: '助走して高く跳び、強く打つ。回転で落ちるので強く打てるが、ミスがいちばん多い', h: 3.3, v0: 17, vp: 8, err: 1.7, ay: -4, ace: 0.02, aceP: 0.12, press: 0.05, pressP: 0.15 },
   curveR:    { name: 'カーブ（右へ曲がる）', desc: '横回転で、飛ぶほど右へ曲がる', h: 2.75, v0: 12, vp: 3, err: 0.7, curve: 3, ay: -0.8, ace: 0.04, press: 0.06 },
   curveL:    { name: 'カーブ（左へ曲がる）', desc: '横回転で、飛ぶほど左へ曲がる', h: 2.75, v0: 12, vp: 3, err: 0.7, curve: -3, ay: -0.8, ace: 0.04, press: 0.06 },
   jcurveR:   { name: 'ジャンプカーブ（右へ）', desc: '跳んで横回転。速く、大きく右へ曲がる', h: 3.1, v0: 13.5, vp: 4, err: 1.1, curve: 3.5, ay: -1.2, ace: 0.06, press: 0.09 },
@@ -2353,10 +2541,17 @@ function serveShot(power, noise) {
   const v = dir.normalize().multiplyScalar(T.v0 + T.vp * power);
   if (T.run) v.x += T.run * rx;
   const drive = k === 'hybrid' && power >= 0.5;
-  const ex = { ax: (T.curve || 0) * rx, ay: drive ? -3.5 : (T.ay || 0), wob: noise && !drive ? (T.wob || 0) : 0, ph: rand(0, 6.3), ph2: rand(0, 6.3) };
+  const ex = { ax: (T.curve || 0) * rx, ay: drive ? -3.5 : (T.ay || 0), wob: noise && !drive ? (T.wob || 0) : 0, ph: rand(0, 6.3), ph2: rand(0, 6.3), f1: rand(5.5, 9), f2: rand(10, 15) };
+  ex.w = serveSpin(v, ex.ax, ex.ay); // 段3：曲がり（ax）・落ち（ay）を、打った瞬間にその強さになる回転に直す。飛ぶあいだは回転の力として計算するので、遅くなると曲がりも弱まる
   return { k, T, P, v, ex: ex.ax || ex.ay || ex.wob ? ex : null, drive };
 }
 function serveStart() { return serveShot(0.5, false).P; }
+// 打った瞬間に、横へ ax・下へ ay（m/秒²）曲がる回転。ω＝(v×A)÷(DRAG_C×半径×速さ²)
+function serveSpin(v, ax, ay) {
+  if (!ax && !ay) return null;
+  const A = new V3(ax || 0, ay || 0, 0), sp2 = v.lengthSq(); A.addScaledVector(v, -A.dot(v) / sp2); // 進む向きに直角な分だけ
+  return new V3().crossVectors(v, A).divideScalar(DRAG_C * BALL_R * sp2);
+}
 function serveVel(power) {
   const dir = new V3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
   dir.y += 0.08; // 照準より少し上へ飛ぶ（ネット上端を狙えば越える）
@@ -3367,13 +3562,13 @@ function resolveAttack() {
   if (grnd() < blockOutChance(n, power, P.x)) {
     blockOutFly(P, -1, () => { game.stats.kills[id]++; game.stats.blockOuts++; pointTo('us', 'ブロックアウト！', `${H[id].name}が${bt}に当てて外へ出した`); });
   } else if (r < pKill) {
-    const L = courseSpot(rally.course, P) || gapSpot(); if (P.z > 1.5 && L.z > -4.5) L.z = -rand(4.5, 7.5); const tK = overNet(P, L, 0.42);
+    const L = courseSpot(rally.course, P) || gapSpot(); if (P.z > 1.5 && L.z > -4.5) L.z = -rand(4.5, 7.5); const tK = overNet(P, L, spikeT(P, L, SPIKE_KILL_V));
     oppDiveMiss(L, now + tK);
     toFloor(P, L, tK, () => { game.stats.kills[id]++; pointTo('us', 'キル！', detail); });
   } else if (r < pKill + pBlock) {
     const K = new V3(P.x + rand(-0.3, 0.3), 2.75, -0.12);
     launch(P, velTo(P, K, 0.1), 0.1, () => {
-      SND.block();
+      SND.block(undefined, 2); // ドシャット：ド派手に（経験者 2026-12-08）
       const L = new V3(clamp(P.x + rand(-1.5, 1.5), -4.3, 4.3), BALL_R, rand(0.6, 2.8));
       startBlockCover(L, 0.7, `${bt}に捕まった（${H[id].name}）`);
     });
@@ -3385,7 +3580,12 @@ function resolveAttack() {
     const D = oppOver ? new V3(dg.position.x + clamp(Lr.x - dg.position.x, -0.2, 0.2), rand(1.65, 1.85), dg.position.z + 0.3) : oppFly ? new V3(Lr.x, 0.35, Lr.z) : new V3(dg.position.x, 0.8, dg.position.z + 0.3);
     if (oppFly) rally.oppDigRun = { m: dg, to: new V3(Lr.x - (Lr.x - dg.position.x) / dd * 1.2, 0, Lr.z - (Lr.z - dg.position.z) / dd * 1.2) };
     later(0.15, beginDefense); // 拾われた瞬間から守備の陣形へ
-    const dig = (from, t, why) => { if (oppFly) startDive(dg, D, now + t); if (oppOver) recvClip(dg, D, now + t, 'recv'); launch(from, velTo(from, D, t), t, () => {
+    // ふつうのディグ（飛びこみ・オーバー以外）も、腕をボールに合わせる動きを流す。
+    // なぜ：経験者 2026-12-08「直して」。前は動きを呼んでおらず、相手の腕がボールから1〜1.5m離れたまま拾っていた。強打は 'dig'、ワンタッチで勢いが落ちた球（0.6秒より遅い）は 'recv'。
+    // 立つ位置を動かせないときは、ボールの行き先を組んだ前腕の所へずらす（こちらのサーブレシーブと同じ）
+    const dig = (from, t, why) => { if (oppFly) startDive(dg, D, now + t); if (oppOver) recvClip(dg, D, now + t, 'recv');
+      if (!oppFly && !oppOver) { const rk = recvClip(dg, D, now + t, t > 0.6 ? 'recv' : 'dig', dg.position); if (rk && rk.reach) D.add(rk.reach); }
+      launch(from, velTo(from, D, t), t, () => {
       SND.bump(); rally.oppDigRun = null;
       if (grnd() < 0.07 || window.__forceOppShank) { oppShank(D, `スパイクの勢いで、レシーブをはじかせた（${detail}）`); return; }
       oppPassToSetter(D, new V3(D.x * 0.5, 2.6, -1.8), 1.3, oppFly ? 0.55 : 0.5, oppFly ? 'フライングで拾われた（' + why + '）' : why);
@@ -3393,8 +3593,8 @@ function resolveAttack() {
     if (n > 0 && grnd() < 0.45) {
       // 相手のワンタッチ：手に当たって勢いが落ち、後ろで拾われる
       const K = new V3(P.x + rand(-0.2, 0.2), 2.75, -0.12);
-      launch(P, velTo(P, K, 0.08), 0.08, () => { SND.block(); flashToss('相手のワンタッチ', '#ffe9a8'); dig(ball.pos.clone(), 0.8, `ワンタッチで拾われた（${detail}）`); });
-    } else dig(P, overNet(P, D, 0.5), `拾われた（${detail}）`);
+      launch(P, velTo(P, K, 0.08), 0.08, () => { SND.block(undefined, 0.5); flashToss('相手のワンタッチ', '#ffe9a8'); dig(ball.pos.clone(), 0.8, `ワンタッチで拾われた（${detail}）`); });
+    } else dig(P, overNet(P, D, spikeT(P, D, SPIKE_DIG_V)), `拾われた（${detail}）`);
   }
 }
 
@@ -3864,7 +4064,7 @@ function trySpike() {
   if (r < pK) {
     toFloor(P, new V3(clamp(P.x + rand(-3.5, 1), -4.2, 4.2), BALL_R, -rand(1.5, 8)), 0.4, () => { game.stats.mySpikeKills = (game.stats.mySpikeKills || 0) + 1; pointTo('us', 'あなたのスパイク！', how); });
   } else if (r < pK + pB) {
-    launch(P, velTo(P, new V3(P.x, NET_H + 0.3, 0.1), 0.08), 0.08, () => { SND.block(); toFloor(ball.pos.clone(), new V3(clamp(P.x + rand(-0.8, 0.8), -4.2, 4.2), BALL_R, rand(0.4, 2)), 0.45, () => pointTo('opp', 'スパイクをブロックされた', how)); });
+    launch(P, velTo(P, new V3(P.x, NET_H + 0.3, 0.1), 0.08), 0.08, () => { SND.block(undefined, 2); toFloor(ball.pos.clone(), new V3(clamp(P.x + rand(-0.8, 0.8), -4.2, 4.2), BALL_R, rand(0.4, 2)), 0.45, () => pointTo('opp', 'スパイクをブロックされた', how)); });
   } else {
     const dg = pick(diggers), D2 = new V3(dg.position.x, 0.8, dg.position.z + 0.3);
     recvClip(dg, D2, now + 0.45, 'dig');
@@ -3918,7 +4118,7 @@ function oppTwo(kind, pLose, why) {
   if (setterFront() && atNet && front && high && grnd() < (kind === 'hit' ? 0.85 : 0.65)) {
     const L = new V3(clamp(S.x + rand(-1, 1), -4.2, 4.2), BALL_R, rand(-2.5, -0.6));
     launch(S, velTo(S, new V3(S.x * 0.7 + me.pos.x * 0.3, 2.6, 0.1), 0.12), 0.12, () => {
-      SND.block(); game.stats.myBlocks++; game.stats.myTwoBlocks = (game.stats.myTwoBlocks || 0) + 1;
+      SND.block(undefined, 2); game.stats.myBlocks++; game.stats.myTwoBlocks = (game.stats.myTwoBlocks || 0) + 1;
       toFloor(ball.pos.clone(), L, 0.5, () => pointTo('us', 'ツーをブロック！', '相手セッターのツーを、正面で跳んで止めた'));
     });
     return;
@@ -4093,7 +4293,7 @@ function resolveOppSpike(pLose, why) {
     rally.track = true;
     const K = new V3(P.x + rand(-0.2, 0.2), 2.75, 0.12);
     launch(P, velTo(P, K, 0.08), 0.08, () => {
-      SND.block(); game.stats.oneTouch++; if (meBlock) game.stats.myOneTouch++;
+      SND.block(undefined, 0.5); game.stats.oneTouch++; if (meBlock) game.stats.myOneTouch++;
       flashToss(meBlock ? 'あなたのワンタッチ！ 勢いが落ちた' : 'ワンタッチ！ 勢いが落ちた', '#9dffcf');
       const c = pick([{ p: libero.position, name: 'リベロ', g: libero }, { p: H.pipe.pos, name: H.pipe.name, g: H.pipe.mesh }]);
       const Q = ball.pos.clone(), D = new V3(c.p.x, 0.9, c.p.z - 0.2); recvClip(c.g, D, now + 1.0, 'recv'); // ワンタッチで勢いが落ちたボール
@@ -4106,14 +4306,15 @@ function resolveOppSpike(pLose, why) {
   } else if (r < pBlock) {
     const L = new V3(clamp(P.x + rand(-1.2, 1.2), -4.2, 4.2), BALL_R, rand(-2.8, -0.8));
     launch(P, velTo(P, new V3(P.x, 2.7, 0.12), 0.08), 0.08, () => {
-      SND.block(); if (meBlock) game.stats.myBlocks++;
+      SND.block(undefined, 2); if (meBlock) game.stats.myBlocks++; // ドシャット：ド派手に
       toFloor(ball.pos.clone(), L, 0.5, () => pointTo('us', meBlock ? 'あなたのブロック！' : 'ブロック！', `${n}枚ブロックで相手のスパイクを止めた`));
     });
   } else if (r < pBlock + pL) {
     const Lc = rally.oppAtk && rally.oppAtk.course ? courseSpot(rally.oppAtk.course, P) : null; // 打ったコースどおりに落ちる（こちらのコートなので前後は反対）
     const L = Lc ? new V3(Lc.x, BALL_R, -Lc.z) : new V3(rand(-4, 4), BALL_R, rand(1.5, 8.3));
-    ourDiveMiss(L, now + 0.45, def);
-    toFloor(P, L, 0.45, () => {
+    const tS = overNet(P, L, spikeT(P, L, SPIKE_KILL_V)); // 段5：トップ男子の強打の速さ（前は0.45秒）
+    ourDiveMiss(L, now + tS, def);
+    toFloor(P, L, tS, () => {
       if (meDiving() && Math.hypot(me.pos.x - L.x, me.pos.z - L.z) < 1.7) { myDig(ball.pos.clone(), true); return; } // フライングで拾った
       pointTo('opp', '切り返された', inPos ? why : missWhy);
     });
@@ -4128,8 +4329,9 @@ function resolveOppSpike(pLose, why) {
     let ovr = false;
     const a = fly ? rand(0, Math.PI * 2) : 0;
     if (fly && Math.sin(a) > 0.35) { fly = false; ovr = true; D = new V3(c.p.x + Math.cos(a) * 0.2, rand(1.65, 1.85), c.p.z - 0.2); } // 後ろ（コートの奥）へ抜ける球は後ろ向きに飛び込まず、頭の上を通るところをオーバーで取る（経験者 2026-12-07）
-    if (ovr) recvClip(c.g, D, now + 0.45, 'recv', c.p); else if (fly) { D = new V3(clamp(c.p.x + Math.cos(a) * 1.7, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * 1.7, 0.8, 8.6)); startDive(c.g, D, now + 0.45); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
-    launch(P, velTo(P, D, 0.45), 0.45, () => {
+    const tS = spikeT(P, D, SPIKE_DIG_V); // 段5：トップ男子の強打の速さ（前は0.45秒）
+    if (ovr) recvClip(c.g, D, now + tS, 'recv', c.p); else if (fly) { D = new V3(clamp(c.p.x + Math.cos(a) * 1.7, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * 1.7, 0.8, 8.6)); startDive(c.g, D, now + tS); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
+    launch(P, velTo(P, D, tS), tS, () => {
       flashMsg(fly ? 'フライングで拾った！' : ovr ? 'オーバーで拾った！' : 'ナイスレシーブ！', `${c.name}が拾った。もう一度トスを上げよう`, '#9dffcf');
       rally.def = null; rally.oppAtk = null;
       doPass([0.25, 0.45, 0.3], 0);
@@ -5398,7 +5600,7 @@ function update(dt) {
 
 function syncBallVisual(dt) {
   ballMesh.position.copy(ball.pos);
-  ballMesh.rotation.x += dt * 8; ballMesh.rotation.z += dt * 5;
+  { const w = ball.seg && ball.seg.vis, a = w ? w.length() : 0; if (a > 1e-3) ballMesh.quaternion.premultiply(_bq.setFromAxisAngle(_bw.copy(w).divideScalar(a), a * dt)); } // 回転の向き・速さどおりに回す（段3）
   blob.visible = ball.pos.y > 0;
   blob.position.set(ball.pos.x, 0.008, ball.pos.z);
   const s = clamp(1.4 - ball.pos.y * 0.12, 0.5, 1.4); blob.scale.set(s, s, s);
@@ -5423,7 +5625,7 @@ updateSel(); resetRally(); requestAnimationFrame(frame);
 loadBody().catch(e => { console.warn('体を読み込めませんでした（部品の人形で表示します）', e); });
 
 // 動作確認用
-window.__vb = { velAt, segH, mkSeg, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+window.__vb = { bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, callPinchServer, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   setRandom(f) { grnd = f || Math.random; }, leftRoutePts, leftShifted, quickCurveAt, VAR_ORDER, varsOf,
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
 // 点検用：アドレスの最後に ?check=1 を付けて開いたときだけ、足のすべり・ワープをまとめて測る道具を読みこむ（ふつうに遊ぶときは何もしない）
