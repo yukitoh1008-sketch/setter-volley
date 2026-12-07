@@ -1504,6 +1504,65 @@ async function loadBody() {
   BODY = { geo: mergeGeometries(parts), names, region, root: top, boneNames: sk.bones.map(b => b.name), inverses: sk.boneInverses, rest, hang, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02, side: THREE.DoubleSide }) };
   for (const g of PEOPLE) attachBody(g);
 }
+// フライングの形（経験者 2026-12-08「フライングのモーション作ろう」→「胸から滑るのとパンケーキどっちも」「距離で分ける」「全員」）
+// 前は棒立ちのまま両腕を上げて倒れ、うつ伏せで滑り、板のように起き上がるだけだった。本物の流れに分ける：
+//   踏みこむ（0〜0.08秒）→ 低く飛ぶ（〜0.30秒。0.26秒で触る）→ 手をついて着地（〜0.42秒）→ 胸で滑る（〜upAt）→ 腕で押して膝をつく → 立つ
+// 型：two＝近い球（2m未満）は両腕を組んで上げる／one＝遠い球は片手を伸ばして上げる／pancake＝遠くて床すれすれの球は、手のひらを床に伏せてその上に落とす
+// 腕の角度 a は体の向きから見た値（0＝体にそって下、π/2＝体の正面、π＝頭の先）。寝た体では π/2 が床の方、π が床にそって前
+// 経験者 2026-12-08 に参考動画（カッコいいフライングレシーブのやり方）をもらって直した。動画のポイント：①胸から入る（体を水平にして入ると腰・膝を打つ。胸をクッションにして滑る）
+//   ②最後の足でしっかり蹴り上げる（蹴り上げないと、ただ滑り込むだけになり腰を痛める）③触る瞬間を丁寧に（フライングはレシーブのあとの受け身）。
+//   コマ送りで見ると、触った直後に足が腰よりずっと高く上がり、頭の方が少し下がった角度で胸から床に着き、滑る間も膝を曲げてすねを上げていた
+const FLY_LOAD = 0.08, FLY_AIR = 0.30, FLY_LAND = 0.42;
+const _lerp = (a, b, t) => a + (b - a) * t;
+function diveShape(dv, ds) {
+  const st = dv.style || 'one', R = dv.hand ?? 1, O = 1 - R, pc = st === 'pancake';
+  const o = { pitch: 0, hipY: HIP_H, k: 0, a: [0, 0], e: [0.2, 0.2], z: [-0.08, 0.08], th: [0, 0], kn: [0, 0], head: 0, spine: 0 };
+  const legStand = (P, hip) => { const b = Math.acos(clamp((LEG_L - Math.max(0, HIP_H - hip)) / LEG_L, 0, 1)); return [P + b, -2 * b]; }; // 体を P だけ前へ倒しても、足の裏が腰の真下の床に残る脚の角度
+  const LH = 0.63, AIR_P = pc ? 1.62 : 1.72, AIR_H = pc ? 0.36 : 0.42; // 飛び終わり：体は水平より頭が下がる角度（胸から入る）、腰は胸より高い
+  if (ds < FLY_LOAD) { // 踏みこむ：腰を落として前へ倒れ、腕は前で構える
+    const q = _smo(ds / FLY_LOAD); o.pitch = 0.55 * q; o.hipY = _lerp(HIP_H, LH, q);
+    const [t, kk] = legStand(o.pitch, o.hipY); o.th = [t, t]; o.kn = [kk, kk];
+    o.a = [0.9 * q, 0.9 * q]; o.e = [0.3, 0.3];
+  } else if (ds < FLY_AIR) { // 低く飛ぶ：足で床をけって体を伸ばし、腕をボールへ
+    const p = (ds - FLY_LOAD) / (FLY_AIR - FLY_LOAD), q = _smo(p), [t0, k0] = legStand(0.55, LH);
+    o.pitch = _lerp(0.55, AIR_P, q); o.hipY = _lerp(LH, AIR_H, p) + (pc ? 0.06 : 0.1) * Math.sin(Math.PI * p); o.k = 0.75 * Math.min(1, p / 0.82) + 0.05 * Math.max(0, (p - 0.82) / 0.18); // 触る瞬間（0.26秒）に手がボールの所へ来るよう、それまでに進む分の75%を進む（2026-12-08 画像で見ると45cm手前だった）
+    for (let i = 0; i < 2; i++) { o.th[i] = _lerp(t0, -0.35 - 0.1 * i, q); o.kn[i] = _lerp(k0, -1.3 - 0.25 * i, q); } // 最後の足で蹴り上げ、足を腰より高く上げる
+    if (st === 'two') { o.a = [_lerp(0.9, 2.8, q), _lerp(0.9, 2.8, q)]; // 頭が下がる角度で入るので、腕は体に対して少し上へ（2.45 だと触る瞬間に手が床から11cm）
+      o.e = [0.05, 0.05]; o.z = [0.28, -0.28]; } // 両腕を組んで、体の前で面を作る
+    else { o.a[R] = _lerp(0.9, pc ? 2.35 : 3.0, q); o.e[R] = pc ? 0 : 0.05; o.a[O] = _lerp(0.9, 2.3, q); o.e[O] = 0.25; } // パンケーキは手を斜め下の床へ伸ばす（2.95 だと触る瞬間に手が床から31cm浮いていた。頭が下がる角度で入るようにしてからは 2.35 で床すれすれ） // 片手を伸ばし、反対の手は床をつく用意
+    o.head = 0.5 * q;
+  } else if (ds < FLY_LAND) { // 手をついて着地：ひじを曲げて受け止め、すねを上げる
+    const q = _smo((ds - FLY_AIR) / (FLY_LAND - FLY_AIR));
+    o.pitch = _lerp(AIR_P, 1.55, q); o.hipY = _lerp(AIR_H, 0.2, q); o.k = _lerp(0.8, 0.88, q); // 胸から着いて、腰があとから下りる
+    for (let i = 0; i < 2; i++) { o.th[i] = _lerp(-0.35 - 0.1 * i, -0.25, q); o.kn[i] = _lerp(-1.3 - 0.25 * i, -1.5, q); } // 足は上げたまま
+    if (st === 'two') { o.a = [_lerp(2.8, 2.05, q), _lerp(2.8, 2.05, q)]; o.e = [_lerp(0.05, 0.9, q), _lerp(0.05, 0.9, q)]; o.z = [_lerp(0.28, -0.15, q), _lerp(-0.28, 0.15, q)]; }
+    else { o.a[R] = pc ? _lerp(2.35, 2.95, q) : 3.0; o.e[R] = 0.05; o.a[O] = 2.3; o.e[O] = _lerp(0.25, 0.9, q); } // 手をついたひじを曲げて受け止める（手が床にめりこまないよう）
+    o.head = _lerp(0.5, 0.9, q); o.spine = 0.12 * q;
+  } else if (ds < dv.upAt) { // 胸で滑る：顔を上げてボールを見る。脚はすねを上げたまま
+    const q = _smo((ds - FLY_LAND) / 0.25);
+    const q2 = _smo((ds - FLY_LAND) / Math.max(0.1, dv.upAt - FLY_LAND));
+    o.pitch = 1.55; o.hipY = 0.2; o.k = _lerp(0.88, 1, q);
+    o.th = [_lerp(-0.25, -0.15, q2), _lerp(-0.25, -0.15, q2)]; o.kn = [_lerp(-1.5, -0.9, q2), _lerp(-1.5, -1.0, q2)]; // 滑る間は膝を曲げてすねを上げ、止まるころに下ろす
+    if (st === 'two') { o.a = [_lerp(2.05, 2.6, q), _lerp(2.05, 2.6, q)]; o.e = [_lerp(0.9, 0.15, q), _lerp(0.9, 0.15, q)]; o.z = [-0.15, 0.15]; }
+    else { o.a[R] = 3.05; o.e[R] = 0.05; o.a[O] = _lerp(2.3, 2.2, q); o.e[O] = _lerp(0.9, 0.5, q); }
+    o.head = 0.9; o.spine = 0.12;
+  } else { // 起き上がる：前半で腕で押して膝を体の下へ入れ（膝立ち）、後半で立つ
+    const q = clamp((ds - dv.upAt) / (dv.end - dv.upAt), 0, 1); o.k = 1;
+    if (q < 0.5) {
+      const u = _smo(q / 0.5), a0 = st === 'two' ? 2.6 : null;
+      o.pitch = _lerp(1.55, 1.1, u); o.hipY = _lerp(0.2, 0.5, u);
+      for (let i = 0; i < 2; i++) { const s0 = a0 ?? (i === R ? 3.05 : 2.2); o.a[i] = _lerp(s0, 1.6, u); o.e[i] = _lerp(0.3, 0.1, u); o.th[i] = _lerp(-0.15, 1.5, u); o.kn[i] = _lerp(-0.9 - 0.1 * i, -2.1, u); }
+      o.head = _lerp(0.9, 0.4, u); o.spine = _lerp(0.12, 0, u);
+    } else {
+      const u = _smo((q - 0.5) / 0.5);
+      o.pitch = _lerp(1.1, 0, u); o.hipY = _lerp(0.5, HIP_H, u);
+      const [t1, k1] = legStand(o.pitch, o.hipY);
+      for (let i = 0; i < 2; i++) { o.a[i] = _lerp(1.6, 0.3, u); o.e[i] = 0.15; o.th[i] = _lerp(1.5, t1, u); o.kn[i] = _lerp(-2.1, k1, u); }
+      o.head = _lerp(0.4, 0, u);
+    }
+  }
+  return o;
+}
 // 1人ぶんの関節を決める。dt は経過時間（秒）
 const YAW_RATE = 14; // レシーブ・トスなどの動きの最中は、この0.4倍（足を広げて構えているので、回ると足が大きく動く）
 function animatePerson(g, dt) {
@@ -1535,9 +1594,10 @@ function animatePerson(g, dt) {
   if (dv && ds > dv.end) { g.userData.dive = dv = null; ds = -1; }
   const flying = ds >= 0, gettingUp = flying && ds >= dv.upAt;
   let aL = A[0].rotation.x * f, aR = A[1].rotation.x * f;
-  if (flying) aL = aR = gettingUp ? 0.6 : 2.9; // 頭の先へ両腕を伸ばす（体が寝ているので、ボールへ向かって伸びる）
+  const DS = flying ? diveShape(dv, ds) : null; // フライングの形（腕・脚・体の土台をまとめて決める）
+  if (flying) { aL = DS.a[0]; aR = DS.a[1]; }
   const aAvg = (aL + aR) / 2;
-  const ready = !!g.userData.ready && !air && !flying; g.userData.blockHands = (A[0].rotation.x + A[1].rotation.x) / 2 * f > 2.0 && !flying; const platform = aAvg > 0.6 && aAvg < 1.6 && !ready, armsBack = aAvg < -0.6, handsUp = aAvg > 2.0 && !flying;
+  const ready = !!g.userData.ready && !air && !flying; g.userData.blockHands = (A[0].rotation.x + A[1].rotation.x) / 2 * f > 2.0 && !flying; const platform = aAvg > 0.6 && aAvg < 1.6 && !ready && !flying, armsBack = aAvg < -0.6 && !flying, handsUp = aAvg > 2.0 && !flying;
   const diving = (flying && !gettingUp) || (g.userData.lean || 0) > 0.6;
   // しゃがみ（0〜1）と前傾（ラジアン）
   let crouch = 0, lean = 0;
@@ -1549,7 +1609,7 @@ function animatePerson(g, dt) {
     if (ready) crouch = Math.max(crouch, 0.3); // サーブ中の待ち：クイックにすぐ跳べるよう、ひざを少しだけ曲げる            // ブロックの構え：ひざを軽く曲げて待つ
     if (sinceLand < 0.4) { const k = 1 - sinceLand / 0.4; crouch = Math.max(crouch, 0.85 * k); lean = Math.max(lean, 0.3 * k); } // 着地でひざを曲げて衝撃を吸収
   }
-  if (gettingUp) { crouch = 0.8; lean = 0.3; } // 起き上がり：ひざをついてから立つ
+  if (flying) { crouch = 0; lean = 0; r.crouch = 0; r.lean = 0; } // フライングの間は、しゃがみ・前傾を diveShape が決める（起き上がりも膝立ち→立つを diveShape で）
   const kc = Math.min(1, dt * 14); r.crouch += (crouch - r.crouch) * kc; r.lean += (lean - r.lean) * Math.min(1, dt * 9);
   // 脚：腰を下げたぶん、太ももを前・すねを後ろへ曲げて、足の裏を床に残す
   const drop = 0.24 * r.crouch, bend = Math.acos(clamp((LEG_L - drop) / LEG_L, 0, 1));
@@ -1565,7 +1625,8 @@ function animatePerson(g, dt) {
     const s = i ? 1 : -1, ph = r.phase + (i ? Math.PI : 0), L = r.legs[i];
     let th, kn;
     if (air) { const blockJump = handsUp && !g.userData.setter && aAvg > 2.6 && f < 0; th = blockJump ? 0.15 : 0.5; kn = blockJump ? -0.35 : -1.05; } // 空中：ひざを畳む
-    else if (diving) { th = flying ? -0.12 - 0.1 * i : -0.15; kn = flying ? -0.35 + 0.15 * i : -0.2; } // 寝た体の後ろへ脚を伸ばす
+    else if (flying) { th = DS.th[i]; kn = DS.kn[i]; } // フライング：踏みこみ→けって伸ばす→すねを上げて滑る→膝立ち→立つ
+    else if (diving) { th = -0.15; kn = -0.2; } // 寝た体の後ろへ脚を伸ばす
     else {
       th = bend + fwdRun * 0.6 * Math.sin(ph);
       kn = -2 * bend - fwdRun * 1.0 * Math.max(0, Math.cos(ph)); // 前へ振り出す脚はひざを大きく曲げる
@@ -1576,6 +1637,7 @@ function animatePerson(g, dt) {
   // 背骨：前傾。頭は前を見るよう少し起こす
   r.spine.rotation.x = -r.lean * f;
   r.head.rotation.x = r.lean * 0.6 * f;
+  if (flying) { r.spine.rotation.x = DS.spine * f; r.head.rotation.x = DS.head * f; } // 滑るときは背中を少し反らし、顔を上げてボールを見る
   // 肩：ゲームが決めた腕の角度から、背骨の傾きのぶんを差し引く（体が倒れても腕の向きは指示どおり）
   const armSwing = !air && spd > 1.2 && Math.abs(aL - aR) < 0.2 && Math.abs(aAvg) < 0.5;
   for (let i = 0; i < 2; i++) {
@@ -1586,6 +1648,7 @@ function animatePerson(g, dt) {
     r.sh[i].rotation.x = ax * f - r.spine.rotation.x;
     // 腕を体の前で組む（レシーブ）／ブロックは少し開く
     r.sh[i].rotation.z = platform ? -s * 0.28 : handsUp ? s * 0.12 : s * 0.08;
+    if (flying) r.sh[i].rotation.z = DS.z[i]; // 両腕を組む（内へ）・手をつく（外へ）
     // ひじ
     let e = 0.2;
     if (armSwing) e = 1.4;                       // 走るときは90度近く曲げて振る
@@ -1593,7 +1656,7 @@ function animatePerson(g, dt) {
     if (ready) e = 0.75; // サーブ中の待ち：手は顔の前（頭より上には上げない）
     if (handsUp) e = setPose ? (a < 2.95 ? 1.4 : 0.35) : 0.2; // ブロックは伸ばす、トスは額の上で曲げる
     if (air && i === 1 && aR > 2.85 && aL < 2.8) e = 1.9;        // スパイク：打つ腕を後ろへ引く（弓を引く形）
-    if (flying && !gettingUp) e = 0.1;
+    if (flying) e = DS.e[i];
     r.el[i].rotation.x = e * f;
   }
   // 体の土台：フライングの飛び出し → 滑る → 起き上がる。腰を中心に体を前へ倒し、腰の位置は地面に沿って動かす
@@ -1606,10 +1669,7 @@ function animatePerson(g, dt) {
       const want = Math.max(0.3, d0 - 0.95 + 0.25), go = Math.min(want, 2.3); // 遠すぎると届かない（最大2.3m）
       dv.hipEnd = new V3(dv.hipStart.x + dv.ux * go, 0, dv.hipStart.z + dv.uz * go);
     }
-    let pitch, hipY, k;
-    if (ds < FL) { const p = ds / FL; pitch = 1.5 * p * p * (3 - 2 * p); hipY = 0.88 - 0.68 * p + 0.2 * Math.sin(Math.PI * p); k = 0.8 * p; }
-    else if (ds < upT) { pitch = 1.5; hipY = 0.2; k = 0.8 + 0.2 * Math.min(1, (ds - FL) / (SL - FL)); }
-    else { const p = clamp((ds - upT) / (dv.end - upT), 0, 1), sm = p * p * (3 - 2 * p); pitch = 1.5 * (1 - sm); hipY = 0.2 + (r.hips.position.y - 0.2) * sm; k = 1; }
+    const pitch = DS.pitch, hipY = DS.hipY, k = DS.k; // 踏みこみ→飛ぶ→着地→滑る→膝立ち→立つ（diveShape）
     let hx = dv.hipStart.x + (dv.hipEnd.x - dv.hipStart.x) * k - g.position.x, hz = dv.hipStart.z + (dv.hipEnd.z - dv.hipStart.z) * k - g.position.z;
     if (gettingUp) { const p = clamp((ds - upT) / (dv.end - upT), 0, 1); hx *= 1 - p; hz *= 1 - p; } // 起き上がりながら、本来の位置へ戻る
     // 飛びこむ向きへは、飛び出す直前に見えていた向きから回す（1秒に約10ラジアン。90°で約0.16秒・最長0.25秒）
@@ -1672,7 +1732,11 @@ function startDive(g, T, tContact, fail = false) {
   const dx = T.x - g.position.x, dz = T.z - g.position.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   const yaw = r.face > 0 ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz);
   const t0 = Math.max(now, tContact - 0.26); // 飛び出してから約0.26秒で手が届く
-  g.userData.dive = { t0, yaw, ux, uz, T: new V3(T.x, 0, T.z), hipStart: null, hipEnd: null, upAt: fail ? 1.3 : 0.85, end: fail ? 2.0 : 1.5 };
+  // 型（経験者 2026-12-08「距離で分ける」）：2m未満は両腕を組む、遠い球は片手。遠くて床すれすれ（20cm未満）の球は、だいたい6割をパンケーキにする
+  // どちらの手・どの型かは、ゲームの乱数を使わずボールの位置から決める（点検で同じ試合を再現できるように）
+  const hs = Math.abs(Math.sin(T.x * 12.9898 + T.z * 78.233) * 43758.5) % 1, ty = T.y || 0;
+  const style = d < 2.0 ? 'two' : ty < 0.2 && hs < 0.6 ? 'pancake' : 'one', hand = (hs * 10) % 1 < 0.5 ? 0 : 1;
+  g.userData.dive = { t0, yaw, ux, uz, T: new V3(T.x, 0, T.z), style, hand, hipStart: null, hipEnd: null, upAt: fail ? 1.3 : 0.85, end: fail ? 2.0 : 1.5 };
   later(Math.max(0.01, t0 - now + 0.3), () => burst({ dur: 0.18, vol: 0.35, type: 'lowpass', freq: 300, pos: g.position.clone(), wet: 0.4 })); // 床に滑り込む音
   return true;
 }
@@ -2073,7 +2137,7 @@ function clip(k, { vol = 1, pos = null, wet = 0.25, rate = 1, at = 0, len = 0 } 
 // 強い球とみなす速さ。最初は両方とも秒速21m（約76km/h）にしたが、段5でスパイクをトップ男子の速さ（拾われる強打108km/h・決まる強打119km/h）にしたら
 // すべてのスパイクが当てはまってしまったので、サーブとスパイクで分けた（2026-12-08）
 const BIG_SPEED = 32; // スパイク：秒速32m（約115km/h）以上＝決まる強打
-const BIG_SERVE = 23; // サーブ：秒速23m（約83km/h）以上＝トップ男子のジャンプサーブの平均より上
+const BIG_SERVE = 27; // サーブ：秒速27m（約97km/h）以上＝強いジャンプサーブ（全力110km/hの6割以上の力）。フローター（全力約75km/h）は当たらない（2026-12-08 経験者「ジャンプだと110km付近」で23→27）
 function bigHit(kind, pos) {
   const k = kind === 'block' ? 'block' : 'spike';
   if (!clip(k, { pos, vol: 1.45, rate: kind === 'block' ? arand(0.82, 0.88) : arand(0.88, 0.93), wet: 0.8 })) return false;
@@ -2510,16 +2574,20 @@ function startRally() {
 // ace＝エースの取りやすさ、press＝相手のレシーブを乱す強さ（相手の攻撃が決まりにくくなる）。aceP・pressP はパワーに比例して足す
 // 段5（経験者 2026-12-08「トップの男子」）：ジャンプサーブを v0 15・vp 7（秒速15〜22m）→ 17・8（秒速17〜25m＝約61〜90km/h）。全力でトップ男子の平均 83〜91km/h に入る。
 // フローター（秒速11.5〜14.5m）は調べた値（男子41〜43km/h）とほぼ同じなので変えていない
+// 段5のやり直し（経験者 2026-12-08「フローターだと75km付近　ジャンプだと110km付近」）：経験者の実感では、トップ男子の全力はフローター約75km/h・ジャンプ約110km/h。
+//   調べた41〜43km/hは平均（届いたときの速さに近い値）だったので、全力の打ち出しをこの2つに合わせる。フローター系は全力で秒速21m前後（約75km/h）、ジャンプサーブは秒速22〜30.5m（約79〜110km/h）。
+//   カーブ・ジャンプカーブ・ハイブリッドは、その間に並ぶように上げた（無回転・横回転は全力でもジャンプサーブより遅い）
+//   ジャンプサーブは速くなったぶん、前回転の落ち（ay）を -4 → -10 に強めた。-4 のままだと全力で入る角度の幅が1.1度しかなく、ほぼ全部アウトになる（-10 で3.6度。前の全力は4.0度）。回転は毎秒6.6〜9回転で、本物のジャンプサーブ（5〜10回転）の範囲
 const SERVE_TYPES = {
-  float:     { name: 'フローター', desc: '立ったまま無回転。揺れて取りにくい。ミスは少ない', h: 2.75, v0: 11.5, vp: 3, err: 0.55, wob: 0.3, ace: 0.03, press: 0.05 },
-  jumpfloat: { name: 'ジャンプフローター', desc: '跳んで無回転。高い所から打つので、低く速く揺れる', h: 3.05, v0: 12.5, vp: 3.5, err: 0.8, wob: 0.4, ace: 0.05, press: 0.08 },
-  runfloat:  { name: 'ランニングフローター', desc: 'エンドラインに沿って左から右へ走り、片足で跳んで無回転。走りの勢いが横に乗り、軌道が読みにくい', h: 3.0, v0: 13, vp: 3.5, err: 0.9, wob: 0.4, run: 1.2, ace: 0.07, press: 0.1 },
-  jump:      { name: 'ジャンプサーブ', desc: '助走して高く跳び、強く打つ。回転で落ちるので強く打てるが、ミスがいちばん多い', h: 3.3, v0: 17, vp: 8, err: 1.7, ay: -4, ace: 0.02, aceP: 0.12, press: 0.05, pressP: 0.15 },
-  curveR:    { name: 'カーブ（右へ曲がる）', desc: '横回転で、飛ぶほど右へ曲がる', h: 2.75, v0: 12, vp: 3, err: 0.7, curve: 3, ay: -0.8, ace: 0.04, press: 0.06 },
-  curveL:    { name: 'カーブ（左へ曲がる）', desc: '横回転で、飛ぶほど左へ曲がる', h: 2.75, v0: 12, vp: 3, err: 0.7, curve: -3, ay: -0.8, ace: 0.04, press: 0.06 },
-  jcurveR:   { name: 'ジャンプカーブ（右へ）', desc: '跳んで横回転。速く、大きく右へ曲がる', h: 3.1, v0: 13.5, vp: 4, err: 1.1, curve: 3.5, ay: -1.2, ace: 0.06, press: 0.09 },
-  jcurveL:   { name: 'ジャンプカーブ（左へ）', desc: '跳んで横回転。速く、大きく左へ曲がる', h: 3.1, v0: 13.5, vp: 4, err: 1.1, curve: -3.5, ay: -1.2, ace: 0.06, press: 0.09 },
-  hybrid:    { name: 'ハイブリッド', desc: '同じ助走から打ち分ける。パワー半分までは無回転で揺れ、それより強いとドライブで落ちる。相手はどちらが来るか読めない', h: 3.15, v0: 14, vp: 5, err: 1.3, wob: 0.4, ace: 0.07, press: 0.1 },
+  float:     { name: 'フローター', desc: '立ったまま無回転。揺れて取りにくい。ミスは少ない', h: 2.75, v0: 15, vp: 6, err: 0.55, wob: 0.3, ace: 0.03, press: 0.05 },
+  jumpfloat: { name: 'ジャンプフローター', desc: '跳んで無回転。高い所から打つので、低く速く揺れる', h: 3.05, v0: 15.5, vp: 6, err: 0.8, wob: 0.4, ace: 0.05, press: 0.08 },
+  runfloat:  { name: 'ランニングフローター', desc: 'エンドラインに沿って左から右へ走り、片足で跳んで無回転。走りの勢いが横に乗り、軌道が読みにくい', h: 3.0, v0: 15.5, vp: 6, err: 0.9, wob: 0.4, run: 1.2, ace: 0.07, press: 0.1 },
+  jump:      { name: 'ジャンプサーブ', desc: '助走して高く跳び、強く打つ。回転で落ちるので強く打てるが、ミスがいちばん多い', h: 3.3, v0: 22, vp: 8.5, err: 1.7, ay: -10, ace: 0.02, aceP: 0.12, press: 0.05, pressP: 0.15 },
+  curveR:    { name: 'カーブ（右へ曲がる）', desc: '横回転で、飛ぶほど右へ曲がる', h: 2.75, v0: 15, vp: 5.5, err: 0.7, curve: 3, ay: -0.8, ace: 0.04, press: 0.06 },
+  curveL:    { name: 'カーブ（左へ曲がる）', desc: '横回転で、飛ぶほど左へ曲がる', h: 2.75, v0: 15, vp: 5.5, err: 0.7, curve: -3, ay: -0.8, ace: 0.04, press: 0.06 },
+  jcurveR:   { name: 'ジャンプカーブ（右へ）', desc: '跳んで横回転。速く、大きく右へ曲がる', h: 3.1, v0: 16.5, vp: 6.5, err: 1.1, curve: 3.5, ay: -1.2, ace: 0.06, press: 0.09 },
+  jcurveL:   { name: 'ジャンプカーブ（左へ）', desc: '跳んで横回転。速く、大きく左へ曲がる', h: 3.1, v0: 16.5, vp: 6.5, err: 1.1, curve: -3.5, ay: -1.2, ace: 0.06, press: 0.09 },
+  hybrid:    { name: 'ハイブリッド', desc: '同じ助走から打ち分ける。パワー半分までは無回転で揺れ、それより強いとドライブで落ちる。相手はどちらが来るか読めない', h: 3.15, v0: 17, vp: 8, err: 1.3, wob: 0.4, ace: 0.07, press: 0.1 },
   ceiling:   { name: '天井サーブ', desc: '下から高く打ち上げ、真上から落とす。入れやすいが遅い。落下点が読みにくく、ときどき相手が乱れる', h: 1.0, ceil: true, ace: 0.03, press: 0.08 },
   under:     { name: 'サイドハンド・アンダー', desc: '横か下から打つ。遅いが、まず入る', h: 1.0, v0: 11.5, vp: 2.5, err: 0.3, ace: -0.02, press: -0.05 },
 };
@@ -2607,7 +2675,8 @@ function aiServe() {
   }
   let v, pr;
   for (let i = 0; i < 30; i++) {
-    v = velTo(P, new V3(rand(-3.8, 3.8), BALL_R, rand(-8.3, -2.5)), rally.pinch ? rand(1.0, 1.25) : rand(1.3, 1.75));
+    const T = new V3(rand(-3.8, 3.8), BALL_R, rand(-8.3, -2.5)), sp = rally.pinch ? rand(20, 22) : rand(16.5, 20.5); // 味方はフローター。ピンチサーバーは全力に近い（経験者 2026-12-08「フローターだと75km付近」。前は飛ぶ時間1.3〜1.75秒＝秒速10〜13mで遅すぎた）
+    v = velTo(P, T, overNet(P, T, spikeT(P, T, sp)));
     pr = predictServe(P, v); if (pr.netT == null && pr.inC) break;
   }
   serveOutcome(P, v, rally.pinch ? rand(0.75, 0.95) : rand(0.3, 0.7), pr, false);
@@ -2699,10 +2768,14 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
 // 相手のジャンプサーブ：トスを上げ、3歩助走して跳び、最高点で打つ
 function oppServeToss() {
   if (game.state !== 'play') return;
-  const x = server.position.x; rally.oppServe = { x, tToss: now, tHit: now + 1.25 };
+  // 相手もフローターとジャンプサーブを打ち分ける（経験者 2026-12-08「相手も打ち分ける」）。だいたい3本に1本がジャンプサーブ
+  // 乱数を増やすと試合の流れ（点検の再現）が変わるので、どちらを打つかは点数から決める
+  const x = server.position.x, sc = game.score, jump = window.__oppJump ?? (((sc.us * 7 + sc.opp * 3 + Math.round(Math.abs(x) * 10)) % 20) < 7); // __oppJump：点検用（true で必ずジャンプサーブ）
+  const tH = jump ? 1.55 : 1.25; // ジャンプサーブは高くトスを上げ、長く助走する
+  rally.oppServe = { x, tToss: now, tHit: now + tH, jump };
   server.position.set(x, 0, -12.2);
-  const P = new V3(x + 0.2, 1.6, -12.0), Hp = new V3(x, 3.05, -10.0);
-  SND.toss(); launch(P, velTo(P, Hp, 1.25), 1.25, doServe);
+  const P = new V3(x + 0.2, 1.6, -12.0), Hp = jump ? new V3(x - 0.25, 3.05, -9.6) : new V3(x, 3.05, -10.0); // ジャンプサーブは跳んで、エンドラインの少し内側の上で打つ（踏み切りはラインの外）。打つ所＝跳んだときの右手の位置（体の0.25m横・高さ約3.05m。3.45mだと手から43cm上に浮いて見えた）
+  SND.toss(); launch(P, velTo(P, Hp, tH), tH, doServe);
 }
 function doServe() {
   rally.phase = 'serve'; rally.holdPos = false;
@@ -2713,15 +2786,30 @@ function doServe() {
   flashToss('リリース！', '#9dffcf'); // サーブが打たれた瞬間から動ける（レシーブ側はそれまでローテーションの順番を守る）
   const r = grnd(), k = r < 0.45 ? 'libero' : r < 0.75 ? 'left' : 'pipe';
   rally.receiver = k; const q = posOf(k), ov = grnd() < 0.3, R = new V3(q.x + (ov ? rand(-0.2, 0.2) : rand(-0.45, 0.45)), ov ? rand(1.6, 1.85) : rand(0.6, 1.1), q.z - 0.2); // 体の正面から少し左右・上下にずれて来る（レシーブの形が変わる）。3本に1本くらいは顔より上に来て、オーバーで受ける（経験者 2026-12-07「レシーバーがオーバーレシーブをしない」：高さが0.6〜1.1mに固定で、オーバーになる高さ1.53mを超える球が無かった）
-  const rk = recvClip(meshOf(k), R, now + 1.15, 'recv', q); if (rk && rk.reach) R.add(rk.reach); // 受ける人は陣形の位置に立つので、ボールの方を組んだ前腕の所（体の約50cm前）へ飛ばす（経験者 2026-12-07「ボールを捉える位置が近すぎる」）
-  launch(P, velTo(P, R, 1.15), 1.15, () => doPass());
+  // 相手のサーブもフローターの速さ（秒速18〜21m＝約65〜75km/h）。前は飛ぶ時間1.15秒に固定で、打ち出し秒速16m前後だった（経験者 2026-12-08「フローターだと75km付近」）
+  // 乱数を増やすと試合の流れ（点検の再現）が変わるので、速さは受ける位置の数字から決める
+  // ジャンプサーブは秒速26〜30m（約94〜108km/h。経験者「ジャンプだと110km付近」）。上から下へ打つので、前回転がかかって沈む（autoSpin）
+  const jump = rally.oppServe && rally.oppServe.jump, fr = Math.abs(R.x * 13.7 + R.y * 5.1) % 1;
+  const sv = jump ? 26 + 4 * fr : 18 + 3 * fr;
+  // ジャンプサーブは強い前回転（毎秒約9回転）をかける。打つ所（約3.05m）からまっすぐ下へは打てずネットにかかるので、少し上へ打ち出し、回転で沈ませて入れる（本物と同じ）。
+  // 回転なしで逆算すると、ネットを越えるために山なりにするしかなく、秒速23m（83km/h）まで落ちた
+  const W = jump ? (() => { const hz = Math.hypot(R.x - P.x, R.z - P.z); return new V3((R.z - P.z) / hz * 55, 0, -(R.x - P.x) / hz * 55); })() : undefined;
+  let tS;
+  if (jump) {
+    tS = P.distanceTo(R) / (sv * 0.85); for (let i = 0; i < 5; i++) tS *= velTo(P, R, tS, W).length() / sv;
+    for (let i = 0; i < 60; i++) { const sg = { p0: P, v0: velTo(P, R, tS, W), ex: null, w: W, t0: 0 }, tc = segZ(sg, 0); if (tc == null || posAt(sg, tc).y >= NET_H + 0.12) break; tS += 0.02; }
+  } else tS = overNet(P, R, spikeT(P, R, sv));
+  if (jump) game.stats.oppJumpServes = (game.stats.oppJumpServes || 0) + 1; // 「ジャンプサーブ！」とは表示しない（経験者 2026-12-08「表示する必要はない」：助走と跳び方で見て分かる）
+  const rk = recvClip(meshOf(k), R, now + tS, 'recv', q); if (rk && rk.reach) R.add(rk.reach); // 受ける人は陣形の位置に立つので、ボールの方を組んだ前腕の所（体の約50cm前）へ飛ばす（経験者 2026-12-07「ボールを捉える位置が近すぎる」）
+  launch(P, velTo(P, R, tS, W), tS, () => jump ? doPass([0.3, 0.42, 0.28], 0.1) : doPass()); // ジャンプサーブは速いぶん、レシーブが乱れやすく、エースも取られやすい
 }
 function updateServer() {
   const os = rally.oppServe, arms = server.userData.arms;
   if (!os) { server.position.y = 0; arms[0].rotation.x = arms[1].rotation.x = 0; return; }
   const t = now - os.tToss, tH = os.tHit - os.tToss;
-  const a = clamp((t - (tH - 0.75)) / 0.45, 0, 1); server.position.z = -12.2 + a * 1.9; // 3歩助走
-  const u = (now - os.tHit) / 0.33; server.position.y = Math.abs(u) < 1 ? 0.6 * (1 - u * u) : 0;
+  const J = os.jump, a = clamp((t - (tH - (J ? 1.0 : 0.75))) / (J ? 0.62 : 0.45), 0, 1); server.position.z = -12.2 + a * (J ? 2.4 : 1.9); // フローターは3歩、ジャンプサーブは4歩で強く助走（踏み切りはエンドラインの外）
+  const u = (now - os.tHit) / (J ? 0.42 : 0.33); server.position.y = Math.abs(u) < 1 ? (J ? 0.95 : 0.6) * (1 - u * u) : 0; // ジャンプサーブは高く跳ぶ
+  if (J && now > os.tHit) server.position.z = Math.min(-8.6, server.position.z + (now - os.tHit) * 2.5); // 跳んだ勢いでコートの中へ着地する（打ったあとならラインを越えてよい）
   if (t < 0.25) { arms[0].rotation.x = -2.8; arms[1].rotation.x = 0; }            // トスを上げる
   else if (server.position.y > 0) { arms[0].rotation.x = -2.6; arms[1].rotation.x = now < os.tHit ? -3.0 : -0.4; } // 打つ
   else if (a > 0.6) arms[0].rotation.x = arms[1].rotation.x = 0.9;               // 最後の2歩で腕を後ろへ
@@ -3584,7 +3672,8 @@ function resolveAttack() {
     // なぜ：経験者 2026-12-08「直して」。前は動きを呼んでおらず、相手の腕がボールから1〜1.5m離れたまま拾っていた。強打は 'dig'、ワンタッチで勢いが落ちた球（0.6秒より遅い）は 'recv'。
     // 立つ位置を動かせないときは、ボールの行き先を組んだ前腕の所へずらす（こちらのサーブレシーブと同じ）
     const dig = (from, t, why) => { if (oppFly) startDive(dg, D, now + t); if (oppOver) recvClip(dg, D, now + t, 'recv');
-      if (!oppFly && !oppOver) { const rk = recvClip(dg, D, now + t, t > 0.6 ? 'recv' : 'dig', dg.position); if (rk && rk.reach) D.add(rk.reach); }
+      // 拾うまでは陣形へ走らせず、その場に留める（2026-12-08 動きを入れても、拾われた0.15秒後に始まる守備の陣形づくりで1〜1.5m歩き去っていた）
+      if (!oppFly && !oppOver) { rally.oppDigRun = { m: dg, to: dg.position.clone() }; const rk = recvClip(dg, D, now + t, t > 0.6 ? 'recv' : 'dig', dg.position); if (rk && rk.reach) D.add(rk.reach); if (window.__digLog) window.__digLog.push({ t: now, tc: now + t, rk: !!rk, who: PEOPLE.indexOf(dg), at: dg.position.clone(), D: D.clone() }); } // 点検用
       launch(from, velTo(from, D, t), t, () => {
       SND.bump(); rally.oppDigRun = null;
       if (grnd() < 0.07 || window.__forceOppShank) { oppShank(D, `スパイクの勢いで、レシーブをはじかせた（${detail}）`); return; }
