@@ -3096,7 +3096,7 @@ function arenaSound() {
   if (!arenaOn) return null;
   if (!ARENA_SND && !arenaSndLoading) {
     arenaSndLoading = true;
-    import('./assets/20261209_arena_crowd_sound_v2.js?v=20261209b').then(m => { ARENA_SND = m.buildCrowdSounds(ac(), outNode(null, 0.35), { mobile: IS_TOUCH }); if (CROWD && arenaOn) ARENA_SND.ambience(true); }).catch(() => {});
+    import('./assets/20261209_arena_crowd_sound_v4.js?v=1') /* v4＝無料効果音で遊ぼう！の体育館の録音（経験者 2026-12-09「他のサイトにして」） */.then(m => { ARENA_SND = m.buildCrowdSounds(ac(), outNode(null, 0.35), { mobile: IS_TOUCH }); if (CROWD && arenaOn) ARENA_SND.ambience(true); }).catch(() => {});
   }
   return ARENA_SND;
 }
@@ -6321,6 +6321,7 @@ const HIDE_IN_REPLAY = () => [selRing, oppSetRing, guideRing, serveMark, ...aimH
 function startReplay(info) {
   if (replay || rec.frames.length < 40) return;
   bgmPlay('shippu', 0.3); // プレイバックの曲（経験者 2026-12-08）
+  if (ARENA_SND) ARENA_SND.duck(true); // アリーナの観客の声は、プレイバックの曲を邪魔しないよう消す（経験者 2026-12-09）
   const fr = rec.frames.slice(), tEnd = fr[fr.length - 1][0];
   const tKey = Math.min(info.tKey, tEnd - 0.5);
   const tA = Math.max(fr[0][0], tKey - 3.0), tS0 = Math.max(tA, tKey - 0.6), tS1 = tKey + 1.0;
@@ -6358,6 +6359,7 @@ function replayTick(rawDt) {
 function endReplay() {
   const r = replay; if (!r) return;
   replay = null;
+  if (ARENA_SND) ARENA_SND.duck(false); // 観客の声をもどす
   applySnap(r.save.snap, r.save.snap, 0); // ゲームの状態を、再生前に戻す
   HIDE_IN_REPLAY().forEach((m, i) => m.visible = r.save.vis[i]);
   PEOPLE.forEach((g, i) => { if (g.userData.label && r.save.labels[i] != null) g.userData.label.visible = r.save.labels[i]; });
@@ -7253,7 +7255,7 @@ function tick(t) {
   } else if (game.state === 'title') {
     camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0);
   }
-  if (arenaOn) { ARENA.update(t / 1000, raw); if (game.state === 'play') arenaWatch(); } // アリーナの観客のゆれと声（数字を書きかえるだけで軽い）
+  if (arenaOn) { ARENA.update(t / 1000, raw); if (game.state === 'play' && !replay) arenaWatch(); } // アリーナの観客のゆれと声（数字を書きかえるだけで軽い）
   updateHeroGlow(); poseBodies(); holdBallVisual();
   if (composer) composer.render(); else renderer.render(scene, camera);
 }

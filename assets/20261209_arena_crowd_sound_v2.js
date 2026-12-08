@@ -147,6 +147,8 @@ export function buildCrowdSounds(ac, dest, opts = {}) {
     cheer: (level = 1) => { if (level >= 2 && buf.roar) { const p = play('roar', level >= 3 ? 1.15 : 1, rr(0.97, 1.03)); if (level >= 3) play('applause', 0.8, rr(0.95, 1.0)); return p; } return play('cheer', 1, rr(0.97, 1.03)); },
     ooh: () => play('ooh', 1, rr(0.96, 1.04)),
     tension,
+    // ダイジェスト（リプレイ）中は観客の声をほぼ消して、プレイバックの曲を邪魔しない（林さん 2026-12-09「ダイジェストのBGMを邪魔しないで」）
+    duck(on) { const t = ac.currentTime, g = master.gain, v = on ? 0.0001 : (opts.vol ?? 2.4); g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001, g.value), t); g.linearRampToValueAtTime(v, t + (on ? 0.5 : 1.2)); },
     groan: () => play('groan', 0.8, rr(0.97, 1.03)),
     applause: (vol = 0.7) => play('applause', vol, rr(0.97, 1.03)),
     ambience,
