@@ -181,6 +181,7 @@
   .pbOrd{margin:4px 0 6px 20px;padding:0;font-size:13px} .pbOrd small{color:#948a76}
   .pbWarn{margin:8px 0;padding:6px 10px;border:1px solid #c8361f;color:#f0b5a8;font-size:13px;background:rgba(200,54,31,.1)}
   .pbMakeCv{cursor:crosshair;touch-action:none}
+  body.demo #cross, body.demo #info{display:none}
   .pbWide{display:block;width:100%;box-sizing:border-box}
   .pbRot{border-collapse:collapse;font-size:13px} .pbRot td{padding:4px 10px;text-align:center;border:1px solid rgba(239,230,210,.15)}
   .pbRot td.ok{color:#e2c487} .pbRot td.ng{color:#e0533a}
@@ -2279,7 +2280,7 @@ function makeHTML() {
     + `<div class="pbLbl">名前</div><input class="pbName pbWide" maxlength="14" data-pbmname value="${pbEsc(c.name || '')}" placeholder="">`
     + `<div id="pbTempo"></div><input type="range" class="pbRng" data-pbmft min="${R.ft[0].toFixed(2)}" max="${R.ft[1].toFixed(2)}" step="0.01" value="${clamp(c.ft, R.ft[0], R.ft[1]).toFixed(2)}" style="background:linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => tempoColor(R.ft[0] - (B.rise || 0.33) + (R.ft[1] - R.ft[0]) * i / 12)).join(',')})">`
     + `<div id="pbNum"></div><div id="pbMakeWarn"></div>`
-    + `<div class="btns"><button data-pbm="save" id="pbMakeSave">保存</button><button class="sub" data-pbm="cancel">やめる</button></div></div></div>`;
+    + `<div class="btns"><button data-pbm="save" id="pbMakeSave">保存</button><button class="sub" data-pbdemo="make">見本を見る</button><button class="sub" data-pbm="cancel">やめる</button></div></div></div>`;
 }
 // 動かしている途中は、図・テンポ・数字だけ書きかえる（スライダーを作り直すと指が外れる）
 function pbMakeLive() {
@@ -2419,7 +2420,7 @@ function renderPlaybook() {
       + `<input type="range" class="pbRng" style="background:${grad(12)}" data-pbft min="${R.ft[0].toFixed(2)}" max="${R.ft[1].toFixed(2)}" step="0.01" value="${v.ft.toFixed(2)}">`
       + `<div class="pbLbl">打つ場所：横 <small>（← レフト側 ／ ライト側 →）</small> <b id="pbDxV"></b></div><input type="range" class="pbRng" data-pbdx min="${R.dx[0]}" max="${R.dx[1]}" step="0.05" value="${t.dx || 0}">`
       + `<div class="pbLbl">打つ場所：ネットから <small>（近い ／ 離れる）</small> <b id="pbDzV"></b></div><input type="range" class="pbRng" data-pbdz min="${R.dz[0]}" max="${R.dz[1]}" step="0.05" value="${t.dz || 0}">`
-      + `<div id="pbNum"></div><div class="btns"><button class="sub" data-pbreset>元にもどす</button></div></div></div>`;
+      + `<div id="pbNum"></div><div class="btns"><button data-pbdemo="tune">見本を見る</button><button class="sub" data-pbreset>元にもどす</button></div></div></div>`;
   }
   else if (pbTab === 'make') h += makeHTML();
   else if (pbTab === 'combo') h += comboHTML();
@@ -2466,7 +2467,7 @@ function drawPB() {
 }
 function pbSet(fn) { fn(); savePB(); renderPlaybook(); }
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('#playbook [data-pbtab],#playbook [data-pbmv],#playbook [data-pbdef],#playbook [data-pbhide],#playbook [data-pbrename],#playbook [data-pbsmv],#playbook [data-pbshide],#playbook [data-pbsrename],#playbook [data-pbk],#playbook [data-pbid],#playbook [data-pbreset],#playbook [data-pbc],#playbook [data-pbm]');
+  const t = e.target.closest && e.target.closest('#playbook [data-pbtab],#playbook [data-pbmv],#playbook [data-pbdef],#playbook [data-pbhide],#playbook [data-pbrename],#playbook [data-pbsmv],#playbook [data-pbshide],#playbook [data-pbsrename],#playbook [data-pbk],#playbook [data-pbid],#playbook [data-pbreset],#playbook [data-pbc],#playbook [data-pbm],#playbook [data-pbdemo]');
   if (!t) return; const d = t.dataset;
   if (d.pbtab) { pbTab = d.pbtab; renderPlaybook(); return; }
   if (d.pbk) { pbK = d.pbk; pbId = VAR_ORDER[pbK][0]; renderPlaybook(); return; }
@@ -2474,6 +2475,7 @@ document.addEventListener('click', e => {
   if (d.pbreset != null) return pbSet(() => { delete PB.tune[pbKey(pbK, pbId)]; });
   if (d.pbc) return comboClick(d.pbc, d.arg);
   if (d.pbm) return makeClick(d.pbm, d.arg);
+  if (d.pbdemo) return pbDemo(d.pbdemo);
   if (d.pbmv) { const [k, id, dir] = d.pbmv.split('|'); return pbSet(() => { const a = [...VAR_ORDER[k]], i = a.indexOf(id), j = i + +dir; [a[i], a[j]] = [a[j], a[i]]; PB.order[k] = a; }); }
   if (d.pbdef) { const [k, id] = d.pbdef.split('|'); return pbSet(() => { PB.def[k] = id; PB.hidden[k] = (PB.hidden[k] || []).filter(x => x !== id); }); }
   if (d.pbhide) { const [k, id] = d.pbhide.split('|'); return pbSet(() => { const a = PB.hidden[k] || []; PB.hidden[k] = a.includes(id) ? a.filter(x => x !== id) : [...a, id]; }); }
@@ -2540,7 +2542,7 @@ function comboHTML() {
     + (ok.warn.length ? `<div class="pbWarn">⚠ ${ok.warn.join('<br>⚠ ')}</div>` : '')
     + `<div class="pbLbl">使えるローテーション</div><table class="pbRot"><tr>${ok.rows.map(x => `<td class="${x.bad.length ? 'ng' : 'ok'}" title="${pbEsc(x.bad.join('／'))}">S${x.r}<br>${x.bad.length ? '×' : '○'}</td>`).join('')}</tr></table>`
     + (ok.rows.some(x => x.bad.length) ? `<div class="pbLbl"><small>×のローテーションでは、使えない人だけ平行（ミドルはAクイック）になる：${pbEsc([...new Set(ok.rows.flatMap(x => x.bad))].join('／'))}</small></div>` : '')
-    + `<div class="btns"><button data-pbc="save" ${ok.warn.length ? 'disabled' : ''}>保存</button><button class="sub" data-pbc="cancel">やめる</button></div>${ok.warn.length ? '<div class="pbLbl"><small>同じ所に入る組み合わせは保存できない</small></div>' : ''}</div></div>`;
+    + `<div class="btns"><button data-pbc="save" ${ok.warn.length ? 'disabled' : ''}>保存</button><button class="sub" data-pbdemo="combo">見本を見る</button><button class="sub" data-pbc="cancel">やめる</button></div>${ok.warn.length ? '<div class="pbLbl"><small>同じ所に入る組み合わせは保存できない</small></div>' : ''}</div></div>`;
   return h;
 }
 function comboClick(act, arg) {
@@ -5699,10 +5701,11 @@ function tutNext(skip) {
 }
 function tutHint(text) { if (game.tut && !game.tut.busy) later(0.05, () => flashToss(text, '#ffe9a8')); }
 function tutEvent(ev, d = {}) { const t = game.tut; if (!t || t.busy || t.i >= TUT.length) return; const st = TUT[t.i]; if (st.on) st.on(ev, d); }
-function tutTick(dt) { const t = game.tut; if (!t || t.busy || t.i >= TUT.length) return; const st = TUT[t.i]; if (st.tick) st.tick(dt); }
+function tutTick(dt) { const t = game.tut; if (t && t.demo) { if (t.phase !== 'done') demoTick(dt); return; } if (!t || t.busy || t.i >= TUT.length) return; const st = TUT[t.i]; if (st.tick) st.tick(dt); }
 // ラリーが終わった（ボールが落ちた）：課題ができていなければ、やり直し
 function tutRallyEnd(side, main, sub) {
   rally.phase = 'over'; const t = game.tut;
+  if (t.demo) { if (t.phase !== 'done') { const ok = t.phase === 'set'; t.phase = 'done'; t.busy = true; demoBox(true, ok ? '' : 'トスが上がらなかった。「もう一度」で見直せる'); } return; } // 見本：点は数えない
   if (t.busy) return;
   flashMsg(main, 'もう一度やってみよう', side === 'us' ? '#bfffd0' : '#ffb0b0');
   later(2.2, () => { if (game.tut && !game.tut.busy) tutSetup(); });
@@ -5710,6 +5713,72 @@ function tutRallyEnd(side, main, sub) {
 function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $('tutOver').innerHTML = ''; }
 // チュートリアルをやめるときはページを読み直す（試合の状態を確実に消すため）。読み直したあとは鍛錬の画面へもどす
 function tutQuitToMenu() { try { sessionStorage.setItem('ovd_ret', 'training'); } catch (e) {} location.reload(); }
+// ================= 作戦ボードの「見本を見る」（経験者 2026-12-08「見本を見るへ進む」） =================
+// チュートリアルと同じ「パスが来る」仕組みで、Aパスを1本出す。セッターが自動で落下点に入ってそのトスを上げ、アタッカーが入って打つまでを見せる。
+// コンビは4人そろって動き、本命へ上げる。点は数えない（チュートリアルと同じく game.tut の中で動かす）。少しゆっくり（0.75倍）
+let demoSpec = null; // { k, id, title, vars?（コンビ）, make?（保存前の新しいトス） }
+const demoClash = (k1, v1, k2, v2) => { const a = (CLASH[k1] || {})[v1], b = (CLASH[k2] || {})[v2]; return !!(a && a[0] === k2 && a[1] === v2) || !!(b && b[0] === k1 && b[1] === v1) || pbNear(k1, v1, k2, v2); };
+function demoStart(spec) {
+  demoSpec = spec; document.body.classList.add('demo'); // 見本の間は、照準と右下の情報を隠す
+  if (typeof hideMenus === 'function') { hideMenus(); screenNow = 'demo'; }
+  newGame(0.75, true);
+  game.tut = { i: TUT.length, busy: false, demo: spec };
+  demoSetup();
+  later(0.05, () => { if (document.pointerLockElement) document.exitPointerLock(); }); // ボタンを押せるように、マウスは自由のまま
+}
+function demoSetup() {
+  const s = demoSpec, t = game.tut; if (!s || !t || !t.demo) return;
+  t.busy = false; t.phase = 'wait'; t.setT = null; t.endT = null;
+  if (s.make) { VARS[s.k].__demo = s.make; if (!VAR_ORDER[s.k].includes('__demo')) VAR_ORDER[s.k].push('__demo'); } // 保存前の新しいトスは、見本の間だけ足す（もどるときの applyPB で消える）
+  game.rot = 1; game.serving = 'opp'; resetRally(); game.state = 'play'; me.dive = null; hideEl('msg'); hideEl('sub');
+  for (const g of PEOPLE) { const ru = g.userData.run; if (ru) { ru.mode = null; ru.running = false; ru.v = 0; ru.hx = ru.hz = 0; ru.yaw = 0; ru.used = ru.was = false; } } // 「もう一度」：前のラリーで走っていた途中の向き・速さを残さない（残ると、相手がその向きのままこちらのコートへ走り続けた）
+  me.pos.set(PB_BASE.x + 0.4, 0, PB_BASE.z + 0.9); // ネット際から始める（トスを見せるのが目的なので、走りこみは短く）
+  game.vars = Object.assign(pbDefVars(), s.vars || {});
+  if (!s.vars) for (const o of ORDER) if (o !== s.k) { const c = [game.vars[o], ...PB_ORDER0[o]].find(v => usable(o, v) && !demoClash(s.k, s.id, o, v)); if (c) game.vars[o] = c; } // ほかの3人は、見本のトスとぶつからない種類で囮に入る
+  game.vars[s.k] = s.id; game.sel = s.k; game.sign = 'free';
+  updateScore(); updateInfo(); updateSel(); demoBox(false); tutFeed();
+}
+function demoTick(dt) {
+  const t = game.tut, r = rally;
+  if (t.phase === 'wait' && r.phase === 'pass' && r.passTarget) { // 落下点へ歩き、ボールが頭の上で落ちてきたらトス（点検の自動トスと同じ合わせ方）
+    const dx = r.passTarget.x - me.pos.x, dz = r.passTarget.z - me.pos.z, L = Math.hypot(dx, dz), st = Math.min(L, 4.5 * dt);
+    if (L > 1e-4) { me.pos.x += dx / L * st; me.pos.z += dz / L * st; }
+    me.yaw += wrapA(Math.PI / 2 - me.yaw) * Math.min(1, 6 * dt); // 体はレフト側（ネットに沿って左）へ向ける。ふつうのセッターの向き（ライト・Cクイックへはバックトスになる）
+    if (L < 0.12 && ball.seg && ball.pos.distanceTo(contactPoint()) < 0.1 && velAt(ball.seg, now - ball.seg.t0).y < 0) { game.sel = demoSpec.k; trySet(); if (r.phase !== 'pass') { t.phase = 'set'; t.setT = now; } }
+  }
+  if (t.phase === 'set') {
+    if (r.phase !== 'set' && t.endT == null) t.endT = now + 1.4; // 打った（またはトスが乱れた）
+    if (t.endT != null && now > t.endT) { t.phase = 'done'; t.busy = true; demoBox(true); }
+  }
+}
+// 見本のカメラ：こちらのエンドラインの後ろ、高め（リプレイの中継カメラと同じ考え）。一人称だとトスのあと自分の腕で前が隠れ、助走も見えなかった（2026-12-08）
+function demoCamera(dt) {
+  const t = game.tut, mm = meMesh(); if (mm && mm.userData.full) mm.geometry.setIndex(mm.userData.full); meBody.visible = true; // 自分の頭も映す
+  const tgt = new V3(clamp(ball.pos.x * 0.3, -1, 1), 1.2, clamp(ball.pos.z * 0.25 + 1.2, 1.0, 2.6)); // 横はあまり振らない（両サイドのアタッカーが切れないように）
+  if (!t.cam) t.cam = tgt.clone(); t.cam.lerp(tgt, clamp(1 - Math.exp(-2.5 * dt), 0, 1)); // dt がおかしい値（止めていた直後など）でも行き過ぎない
+  camera.position.set(4.2 + t.cam.x * 0.3, 4.4, 7.6); camera.fov = 52; // 右後ろの角の上から斜めに：真後ろからだと、ネット際で囮と本命が重なって見分けにくかった camera.updateProjectionMatrix();
+  { const lx = t.cam.x - camera.position.x, ly = t.cam.y - camera.position.y, lz = t.cam.z - camera.position.z; camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0); } // 一人称と同じ「向き（yaw）と上下（pitch）」で向ける（lookAt はこのカメラの回転の順番と合わず、斜めから見ると向きが狂った）
+}
+function demoBox(done, note = '') {
+  const s = demoSpec; if (!s) return;
+  $('tutBox').innerHTML = `<div class="st">見本</div><div class="tt">${pbEsc(s.title)}</div><div class="tx">${note || (done ? 'もう一度見るか、作戦ボードへもどる。' : 'パスが来る → セッター（黄色）が自動で落下点に入ってトスを上げる。後ろの斜め上から、少しゆっくり流している')}</div><div class="bt"><button id="demoAgain">もう一度</button><button id="demoBack">作戦ボードへもどる</button></div>`;
+  show('tutBox');
+  $('demoAgain').onclick = e => { e.stopPropagation(); demoSetup(); };
+  $('demoBack').onclick = e => { e.stopPropagation(); demoExit(); };
+}
+function demoExit() {
+  document.body.classList.remove('demo');
+  camera.fov = 78; camera.updateProjectionMatrix(); // 一人称の広さへもどす
+  tutEnd(); if (typeof quitMatch === 'function') quitMatch(); demoSpec = null;
+  applyPB(); // 見本の間だけ足したトスを消し、並びを元へ
+  if (typeof goScreen === 'function') goScreen('playbook');
+}
+// 作戦ボードのボタンから：いま開いているトス・作っているトス・作っているコンビの見本
+function pbDemo(from) {
+  if (from === 'tune') return demoStart({ k: pbK, id: pbId, title: `${H[pbK].name}・${VARS[pbK][pbId].name}` });
+  if (from === 'make' && pbMake) { const v = pbMakeVar(Object.assign({}, pbMake, { id: '__demo' })); if (v) demoStart({ k: pbMake.k, id: '__demo', make: v, title: `${H[pbMake.k].name}・${v.name}（保存前）` }); return; }
+  if (from === 'combo' && pbCombo) { const c = pbCombo; return demoStart({ k: c.main, id: c.vars[c.main], vars: Object.assign({}, c.vars), title: `コンビ「${c.name || '名前なし'}」（本命：${H[c.main].name}）` }); }
+}
 
 // ================= ダイジェスト（いいプレーのリプレイ） =================
 // 動画を撮るのではなく、全員の位置・関節の角度とボールの位置を毎秒30回記録しておき、
@@ -6157,8 +6226,8 @@ function quitMatch() {
   timers = []; crowdStop(); SND.chargeStop(); game.paused = false; pauseAudio(false); resetTouches();
   if (document.pointerLockElement) document.exitPointerLock();
 }
-$('pzMenu').onclick = e => { e.stopPropagation(); const tut = !!game.tut; quitMatch(); if (tut) tutQuitToMenu(); else goScreen('posMenu'); };
-$('pzRestart').onclick = e => { e.stopPropagation(); const tut = !!game.tut; quitMatch(); if (tut) startTutorial(); else newGame(game.timeScale, game.guide); };
+$('pzMenu').onclick = e => { e.stopPropagation(); if (game.tut && game.tut.demo) { demoExit(); return; } /* 作戦ボードの見本からは作戦ボードへ */ const tut = !!game.tut; quitMatch(); if (tut) tutQuitToMenu(); else goScreen('posMenu'); };
+$('pzRestart').onclick = e => { e.stopPropagation(); if (game.tut && game.tut.demo) { game.paused = false; pauseAudio(false); demoSetup(); return; } const tut = !!game.tut; quitMatch(); if (tut) startTutorial(); else newGame(game.timeScale, game.guide); };
 // 記録（その端末の中だけに残す。経験者 2026-12-08）
 function loadRecords() { try { return JSON.parse(localStorage.getItem('ovd_records') || '[]'); } catch (e) { return []; } }
 function saveRecord(win, q) {
@@ -6705,6 +6774,7 @@ function update(dt) {
     if (meBody.userData.clipOff) _eyeV.sub(meBody.userData.clipOff); // 指にボールを収めるために体をずらしたぶんは、目の位置に入れない
     camera.position.set(_eyeV.x - Math.sin(me.yaw) * 0.03, _eyeV.y + 0.08 - 0.4 * me.crouch, _eyeV.z - Math.cos(me.yaw) * 0.03);
   } else if (!replay) { meBody.visible = false; heroAura.visible = true; for (const h of hands) h.visible = true; }
+  if (!replay && game.tut && game.tut.demo) demoCamera(dt); // 作戦ボードの見本は、後ろの高い所から全体を映す
   const dBall = ball.pos.distanceTo(handPoint());
   const blockReady = rally.phase === 'defense' && setterFront() && me.pos.z < 1.6 && !(rally.oppAtk && now > rally.oppAtk.t + 0.3); // 打たれたあとは腕を下ろす
   const ready = (rally.phase === 'pass' && dBall < 2.2) || blockReady;
