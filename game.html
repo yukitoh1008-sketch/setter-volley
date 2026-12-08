@@ -386,9 +386,9 @@
       <li>サイドへのトスが外へ流れすぎると、スパイクがアンテナに当たってアウト</li>
       <li>乱れたパスがネットを越えそうになったら、前衛ならネット際で跳んで押し合う（<b>後衛は押し合えない</b>。跳ぶと反則）。前衛なら、相手のオーバーパスをダイレクトで叩ける</li>
       <li>ダイジェスト：ツー・ノーブロックのキル・囮が効いた本・サービスエース・あなたのブロック・フライングで粘ったラリーなど、いいプレーで得点すると中継カメラのリプレイが流れる（決め手はズームしてスロー）。タップかキーでスキップ。タイトル画面の「演出」でオフにできる</li>
-      <li>得点した側が次にサーブ。あなたのサーブは強いほどエースを取りやすいが、ネットやアウトも増える</li>
+      <li>得点した側が次にサーブ。あなたのサーブは、押すとトスが上がって助走が始まり、ボールが打つ高さに落ちてきた瞬間に離すと「ジャスト」で速く正確に飛ぶ。早いと上へ（アウト）、遅いと下へ（ネット）それやすく、ずれすぎると空振り</li>
       <li>ダイレクト（相手のオーバーパスを前衛で攻める）は、ボールが高い・目の前に相手がいない・ネットから少し離れている、のうち2つ以上なら叩き、そうでなければネットの向こうへ押し込む</li>
-      <li>サーブは11種類（フローター・ジャンプフローター・ランニングフローター・ジャンプサーブ・カーブ左右・ジャンプカーブ左右・ハイブリッド・天井サーブ・サイドハンド/アンダー）。打つ前に Q / E（スマホはサーブのパネルをタップ）で選ぶ。速く崩しやすいサーブほど狙いがぶれてミスが多い。狙いの印は、曲がり・落ちを入れた着地点を示す（無回転の揺れは入らない）</li>
+      <li>サーブは8種類（フローター・ジャンプフローター・ジャンプサーブ・ジャンプカーブ左右・ハイブリッド・天井サーブ・サイドハンド/アンダー）。打つ前に Q / E（スマホはサーブのパネルをタップ）で選ぶ。速く崩しやすいサーブほど狙いがぶれてミスが多い。狙いの印は、曲がり・落ちを入れた着地点を示す（無回転の揺れは入らない）</li>
       <li>相手の攻撃になると味方は守備の陣形に動く。あなたは右後ろの青い円に戻ると拾える確率が上がる</li>
     </ul>
     <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
@@ -898,6 +898,47 @@ const SPIKE_UPK = { spike: 1.905, spike_straight: 1.897, spike_inner: 1.917, spi
 const SPIKE_BALL = { spike: [-0.226, 0.267], spike_straight: [-0.088, 0.279], spike_inner: [-0.282, 0.205], spike_rcross: [-0.220, 0.269], spike_rinner: [0.061, 0.289], spike_back: [-0.215, 0.518], spike_broad: [-0.383, 0.253], spike_feint: [-0.157, 0.160], spike_push: [-0.157, 0.160] };
 // バックアタック（経験者 2026-12-05「バックアタックだけ少しフォームちがう」→「前へ跳ぶ」「打点が体の前」）：空中で前へ流れる距離（m）。打つ瞬間はその半分だけ進んでいる
 const BACK_FWD = 1.2;
+// ================= サーブの動き（経験者 2026-12-08「サーブのモーションを作って」→ 姿勢を見てもらって「このまま進めて」） =================
+// 4種類：立ったままのフローター・ジャンプフローター（右→左→右→左の4歩、2歩目で両手トス、両足踏み切り）・ジャンプサーブ（右手をそえて左手でトス）・アンダーサーブ
+// 動き：tools/serve_poses_v1.py（姿勢）→ tools/make_serve_anim_v1.py（時刻）→ tools/make_setter_anims_v1.py
+// ball：打つ瞬間のボールの位置（体から見て。左・前・高さ − 動きの浮き）。run：助走で前へ進む距離、runAt：助走の始まりと終わり（打つ時刻から）
+// air：踏み切りから打つまで（＝打ってから着地まで。動きの側と同じ）、up：跳ぶ高さ、drift：空中で前へ流れる距離
+const SERVE_K = {
+  serve_float: { ball: [-0.15, 0.48, 2.12], run: 0, air: 0, up: 0, drift: 0 },
+  serve_jfloat: { ball: [-0.15, 0.55, 2.06], run: 2.2, runAt: [-1.45, -0.30], air: 0.30, up: 0.55, drift: 0.4 },
+  serve_jump: { ball: [-0.226, 0.267, 1.905], run: 2.6, runAt: [-1.28, -0.36], air: 0.36, up: 1.15, drift: 0.6 },
+  serve_under: { ball: [-0.12, 0.57, 0.98], run: 0, air: 0, up: 0, drift: 0 },
+};
+for (const k in SERVE_K) if (CLIPS[k]) { CLIP_LEAD[k] = CLIPS[k].contact; CLIP_TAIL[k] = (CLIPS[k].n - 1) / CLIPS[k].fps - CLIPS[k].contact; }
+// 打つ瞬間の体の位置（zc）から、助走を始める位置を返す。dz＝前の向き（相手は+1、味方は-1）
+const serveStartZ = (kind, dz, zc) => zc - dz * (SERVE_K[kind].run + SERVE_K[kind].drift / 2);
+// サーブを始める：動きは今から流し、トスは動きのトスの時刻（両手の間から）に上げる。打つ所 Hp は体の位置＋打つ瞬間のボールの位置
+function serveBegin(g, kind, dz, x, zc) {
+  const K = SERVE_K[kind], C = CLIPS[kind], tHit = now + (C ? C.contact : 1.2), tToss = C && C.toss != null ? tHit - C.contact + C.toss : tHit - 1.2;
+  const Hp = new V3(x + dz * K.ball[0], K.ball[2] + K.up, zc + dz * K.ball[1]); // 体の左は、相手（+z向き）は+x、味方（-z向き）は-x
+  if (C) addSetEvent(g, kind, tHit);
+  return { g, kind, dz, x, z0: serveStartZ(kind, dz, zc), zc, tHit, tToss, Hp, tossed: false };
+}
+// その時刻の体の位置：助走で前へ進み、跳んで、空中で前へ流れる（跳ぶ高さは動きの側からは引いてあるので、ここで体ごと上げる）
+function serveBodyAt(sv, t) {
+  const K = SERVE_K[sv.kind], ra = K.runAt;
+  let z = sv.z0 + (ra ? sv.dz * K.run * clamp((t - sv.tHit - ra[0]) / (ra[1] - ra[0]), 0, 1) : 0), y = 0;
+  if (K.air) { const u = (t - sv.tHit) / K.air; if (Math.abs(u) < 1) y = K.up * (1 - u * u); z += sv.dz * K.drift * clamp((u + 1) / 2, 0, 1); }
+  return { z, y };
+}
+const _sv1 = new V3(), _sv2 = new V3();
+function serveHoldBall(sv) { // トスを上げるまでは、ボールを両手の間（少し前）に持たせる
+  const M = sv.g.userData.rig && sv.g.userData.rig.model; ball.seg = null;
+  if (!M || !M.map.hand_l) { ball.pos.set(sv.x, 1.3, sv.g.position.z + sv.dz * 0.4); return; }
+  M.map.hand_l.getWorldPosition(_sv1); M.map.hand_r.getWorldPosition(_sv2);
+  ball.pos.copy(_sv1).add(_sv2).multiplyScalar(0.5); ball.pos.z += sv.dz * 0.1;
+}
+function serveTick(sv, onHit) { // 毎コマ：トスの時刻が来たら、手の所から打つ所へ投げ上げる
+  if (sv.tossed) return;
+  if (now < sv.tToss) { serveHoldBall(sv); return; }
+  sv.tossed = true; serveHoldBall(sv); const P = ball.pos.clone(), dt = Math.max(0.3, sv.tHit - now);
+  SND.toss(); launch(P, velTo(P, sv.Hp, dt), dt, onHit);
+}
 const spikeJump = (ty, kind = 'spike') => CLIPS.spike ? Math.max(0.5, ty - (CLIPS[kind] ? SPIKE_UPK[kind] : SPIKE_UP)) : 0.8 + Math.max(0, ty - 3.3);
 const isSpikeClip = n => n === 'spike' || SPIKE_KINDS.includes(n) || n.startsWith('spike') && n.endsWith('_l');
 function stopSpikeClip(g) { SET_EVENTS = SET_EVENTS.filter(e => !(e.g === g && isSpikeClip(e.name))); }
@@ -2737,6 +2778,7 @@ function resetRally() {
   const lp = pick([[-2.4, 6.6], [0.2, 7.2], [2.6, 6.6]]);
   libero.position.set(lp[0], 0, lp[1]);
   server.position.set(rand(-3, 3), 0, -12.2); /* サーブの助走を始める位置で待つ（前は -10 で待ち、サーブの瞬間に後ろへ2.2m瞬間移動していた。2026-12-06「ワープしてる」） */ server.visible = game.serving === 'opp';
+  rally.oppServePlan = oppServePlan(); server.position.z = rally.oppServePlan.z0; // サーブの種類で助走の長さが違うので、始める位置も種類で決める（2026-12-08）
   oppSetter.position.copy(OPP_SET_HOME);
   for (const d of diggers) { d.position.copy(d.userData.home); d.position.z += 2.4 * (game.oppDef ?? 0.3); d.visible = true; } // ツーへの備え：前に詰めるほどネット寄り
   if (game.serving === 'opp') diggers[0].visible = false; // サーバーが後衛のアウトサイドを兼ねる（コートに7人立たない）
@@ -2754,16 +2796,16 @@ function startRally() {
     libero.position.set(-2.6, 0, 6.6); // サーブの視界を塞がないよう左後ろへ
     later(0.8, () => {
       SND.whistle(); rally.phase = 'myserve'; rally.serveT0 = now;
-      flashMsg('あなたのサーブ', IS_TOUCH ? '下のパネルをタップでサーブの種類を選び、右半分をなぞって狙い、トスボタン長押し → 離すと打つ' : 'Q / E でサーブの種類を選び、マウスで狙い、スペース（左クリック）長押し → 離すと打つ', '#8fbaff');
+      flashMsg('あなたのサーブ', IS_TOUCH ? '下のパネルをタップでサーブの種類を選び、右半分をなぞって狙い、トスボタンを押すとトス、打つ高さで離して打つ' : 'Q / E でサーブの種類を選び、マウスで狙い、スペース（左クリック）を押すとトス、打つ高さで離して打つ', '#8fbaff');
     });
   } else if (game.serving === 'us') {
     // 味方（パイプの選手）がサーブ。あなたは自分のポジションで待つ
     server.visible = false; rally.aiServer = 'pipe';
-    H.pipe.pos.set(2.6, 0, 9.7); libero.position.set(-2.6, 0, 6.6);
+    rally.mateServePlan = mateServePlan(); H.pipe.pos.set(2.6, 0, rally.mateServePlan.z0); // サーブの種類で助走の長さが違うので、待つ位置も種類で決める（2026-12-08） libero.position.set(-2.6, 0, 6.6);
     me.yaw = 0; me.pitch = 0.05;
     if (setterFront()) me.pos.set(2.6, 0, 0.7); // 前衛：ローテーションに関係なく、サーブの前からライトのネット際で待つ（規則7.4）
     later(0.8, () => { SND.whistle(); flashMsg('味方のサーブ', setterFront() ? `あなたは前衛。相手の攻撃ではブロックに跳ぼう（${IS_TOUCH ? 'ジャンプボタン' : 'Shift'}）` : '相手の攻撃に備えよう', '#8fbaff'); });
-    later(2.0, aiServe);
+    later(1.2, aiServeStart); // トスと助走の動きのぶん、前より早く始める（打つのはだいたい同じ頃）
   } else {
     // 相手のサーブ：3人（レフト・リベロ・パイプ）で並んで受ける。サーブが打たれるまでは自分の位置で待つ
     rally.holdPos = true;
@@ -2774,6 +2816,7 @@ function startRally() {
     later(1.0, oppServeToss);
   }
   lookAtMiddle();
+  if (game.serving === 'us' && game.rot === 1) me.pitch = servePitch(); // 自分のサーブ：最初の狙いは選んでいるサーブに合わせる（2026-12-08）
   if (game.serving === 'us' && game.rot !== 1 && setterFront()) me.yaw = Math.atan2(2.6, 6.7); // ネット際では相手コートの真ん中を見る
   updateInfo();
 }
@@ -2788,42 +2831,52 @@ function startRally() {
 //   調べた41〜43km/hは平均（届いたときの速さに近い値）だったので、全力の打ち出しをこの2つに合わせる。フローター系は全力で秒速21m前後（約75km/h）、ジャンプサーブは秒速22〜30.5m（約79〜110km/h）。
 //   カーブ・ジャンプカーブ・ハイブリッドは、その間に並ぶように上げた（無回転・横回転は全力でもジャンプサーブより遅い）
 //   ジャンプサーブは速くなったぶん、前回転の落ち（ay）を -4 → -10 に強めた。-4 のままだと全力で入る角度の幅が1.1度しかなく、ほぼ全部アウトになる（-10 で3.6度。前の全力は4.0度）。回転は毎秒6.6〜9回転で、本物のジャンプサーブ（5〜10回転）の範囲
+// 経験者 2026-12-08「ランニングフローターとジャンプしないカーブをなくそう」：runfloat・curveR・curveL を消して8種類にした
 const SERVE_TYPES = {
   float:     { name: 'フローター', desc: '立ったまま無回転。揺れて取りにくい。ミスは少ない', h: 2.75, v0: 15, vp: 6, err: 0.55, wob: 0.3, ace: 0.03, press: 0.05 },
   jumpfloat: { name: 'ジャンプフローター', desc: '跳んで無回転。高い所から打つので、低く速く揺れる', h: 3.05, v0: 15.5, vp: 6, err: 0.8, wob: 0.4, ace: 0.05, press: 0.08 },
-  runfloat:  { name: 'ランニングフローター', desc: 'エンドラインに沿って左から右へ走り、片足で跳んで無回転。走りの勢いが横に乗り、軌道が読みにくい', h: 3.0, v0: 15.5, vp: 6, err: 0.9, wob: 0.4, run: 1.2, ace: 0.07, press: 0.1 },
   jump:      { name: 'ジャンプサーブ', desc: '助走して高く跳び、強く打つ。回転で落ちるので強く打てるが、ミスがいちばん多い', h: 3.3, v0: 22, vp: 8.5, err: 1.7, ay: -10, ace: 0.02, aceP: 0.12, press: 0.05, pressP: 0.15 },
-  curveR:    { name: 'カーブ（右へ曲がる）', desc: '横回転で、飛ぶほど右へ曲がる', h: 2.75, v0: 15, vp: 5.5, err: 0.7, curve: 3, ay: -0.8, ace: 0.04, press: 0.06 },
-  curveL:    { name: 'カーブ（左へ曲がる）', desc: '横回転で、飛ぶほど左へ曲がる', h: 2.75, v0: 15, vp: 5.5, err: 0.7, curve: -3, ay: -0.8, ace: 0.04, press: 0.06 },
   jcurveR:   { name: 'ジャンプカーブ（右へ）', desc: '跳んで横回転。速く、大きく右へ曲がる', h: 3.1, v0: 16.5, vp: 6.5, err: 1.1, curve: 3.5, ay: -1.2, ace: 0.06, press: 0.09 },
   jcurveL:   { name: 'ジャンプカーブ（左へ）', desc: '跳んで横回転。速く、大きく左へ曲がる', h: 3.1, v0: 16.5, vp: 6.5, err: 1.1, curve: -3.5, ay: -1.2, ace: 0.06, press: 0.09 },
-  hybrid:    { name: 'ハイブリッド', desc: '同じ助走から打ち分ける。パワー半分までは無回転で揺れ、それより強いとドライブで落ちる。相手はどちらが来るか読めない', h: 3.15, v0: 17, vp: 8, err: 1.3, wob: 0.4, ace: 0.07, press: 0.1 },
+  hybrid:    { name: 'ハイブリッド', desc: '同じ助走から打ち分ける。ジャストのタイミングでたたけるとドライブで落ち、ずれると無回転で揺れる。相手はどちらが来るか読めない', h: 3.15, v0: 17, vp: 8, err: 1.3, wob: 0.4, ace: 0.07, press: 0.1 },
   ceiling:   { name: '天井サーブ', desc: '下から高く打ち上げ、真上から落とす。入れやすいが遅い。落下点が読みにくく、ときどき相手が乱れる', h: 1.0, ceil: true, ace: 0.03, press: 0.08 },
   under:     { name: 'サイドハンド・アンダー', desc: '横か下から打つ。遅いが、まず入る', h: 1.0, v0: 11.5, vp: 2.5, err: 0.3, ace: -0.02, press: -0.05 },
 };
 const SERVE_ORDER = Object.keys(SERVE_TYPES);
 const serveType = () => SERVE_TYPES[game.serveType] ? game.serveType : 'float';
-function setServeType(d) { const i = SERVE_ORDER.indexOf(serveType()); game.serveType = SERVE_ORDER[(i + d + SERVE_ORDER.length) % SERVE_ORDER.length]; SND.click && SND.click(); }
+function setServeType(d) { const i = SERVE_ORDER.indexOf(serveType()); game.serveType = SERVE_ORDER[(i + d + SERVE_ORDER.length) % SERVE_ORDER.length]; SND.click && SND.click(); me.pitch = servePitch(); }
+// 種類を変えたときの最初の狙い：その種類をジャストで打つと、相手コートの真ん中あたり（ネットから6m）に落ちる上下の向き（ネットから7m。浅いとネットすれすれになる）
+// なぜ：打つ高さが種類で大きく違う（アンダー約1m〜ジャンプサーブ約3m）ので、同じ向きのままだと選んだとたんにネット・アウトの印になる（2026-12-08）
+function servePitch() {
+  const k = serveType(), p0 = me.pitch, z0 = me.pos.z; let best = p0, bd = 1e9;
+  me.pos.z = myServeStartZ(k);
+  for (let p = -0.4; p <= 0.7; p += 0.01) { me.pitch = p; const S = serveShot(1, false), pr = predictServe(S.P, S.v, S.ex); if (pr.netT != null || !pr.inC) continue; const d = Math.abs(pr.land.z + 7); if (d < bd) { bd = d; best = p; } }
+  me.pitch = p0; me.pos.z = z0; return best;
+}
 const gauss = () => (grnd() + grnd() + grnd() - 1.5) * 1.41; // だいたい標準偏差1のばらつき
 // 打つ位置・初速・飛び方をまとめて決める。noise＝打つときの狙いのぶれ・揺れの向き（狙いの表示では入れない）
-function serveShot(power, noise) {
+// hit：自分が離して打ったときのタイミング { P＝打った所, dt＝ジャストからのずれ(秒。−は早い), win＝ジャストの幅, just }。無いとき（狙いの表示）はジャストで打った場合
+function serveShot(power, noise, hit = null) {
   const k = serveType(), T = SERVE_TYPES[k], f = facing(), rx = -f.z >= 0 ? 1 : -1; // rx：右が +x なら 1
-  const P = new V3(me.pos.x + f.x * 0.4, T.h, me.pos.z + f.z * 0.4);
+  const P = hit ? hit.P.clone() : rally.mySv ? rally.mySv.Hp.clone() : myHitPoint(k);
   const dir = new V3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ')); dir.y += 0.08; // 照準より少し上へ飛ぶ（ネット上端を狙えば越える）
+  // ずれ u（0＝ジャスト、1＝空振りの手前）：早いとボールの下をたたいて上へ（長く）、遅いとボールが落ちて下へ（ネットへ）飛ぶ。ずれるほど左右にもぶれる
+  const u = hit && !hit.just ? clamp((Math.abs(hit.dt) - hit.win) / (1.5 * hit.win), 0, 1) : 0, errK = hit ? (hit.just ? 0.5 : 0.8 + 1.0 * u) : 0.5 + power;
+  if (hit && !hit.just) dir.y += (hit.dt < 0 ? 1 : -1) * (0.012 + 0.04 * u);
   if (T.ceil) { // 天井サーブ：フローターで狙った所へ、高く打ち上げて落とす
     const P0 = new V3(P.x, 2.75, P.z), land = predictServe(P0, dir.clone().normalize().multiplyScalar(11.5 + 3 * power)).land;
-    if (noise) { land.x += gauss() * 0.5; land.z += gauss() * 0.6; }
+    if (noise) { land.x += gauss() * 0.5 * errK; land.z += gauss() * 0.6 * errK; }
     land.y = BALL_R; return { k, T, P, v: velTo(P, land, 3.0), ex: null };
   }
-  if (noise && T.err) { const e = THREE.MathUtils.degToRad(T.err * (0.5 + power)); dir.applyAxisAngle(new V3(0, 1, 0), gauss() * e); dir.y += gauss() * e; } // 強く打つほど、狙いがぶれる
+  if (noise && T.err) { const e = THREE.MathUtils.degToRad(T.err * errK); dir.applyAxisAngle(new V3(0, 1, 0), gauss() * e); dir.y += gauss() * e; } // タイミングがずれるほど、狙いがぶれる
   const v = dir.normalize().multiplyScalar(T.v0 + T.vp * power);
   if (T.run) v.x += T.run * rx;
-  const drive = k === 'hybrid' && power >= 0.5;
+  const drive = k === 'hybrid' && (hit ? hit.just : power >= 0.5); // ハイブリッド：ジャストでたたけたときだけドライブで落ちる。ずれると無回転で揺れる
   const ex = { ax: (T.curve || 0) * rx, ay: drive ? -3.5 : (T.ay || 0), wob: noise && !drive ? (T.wob || 0) : 0, ph: rand(0, 6.3), ph2: rand(0, 6.3), f1: rand(5.5, 9), f2: rand(10, 15) };
   ex.w = serveSpin(v, ex.ax, ex.ay); // 段3：曲がり（ax）・落ち（ay）を、打った瞬間にその強さになる回転に直す。飛ぶあいだは回転の力として計算するので、遅くなると曲がりも弱まる
   return { k, T, P, v, ex: ex.ax || ex.ay || ex.wob ? ex : null, drive };
 }
-function serveStart() { return serveShot(0.5, false).P; }
+function serveStart() { return serveShot(1, false).P; }
 // 打った瞬間に、横へ ax・下へ ay（m/秒²）曲がる回転。ω＝(v×A)÷(DRAG_C×半径×速さ²)
 function serveSpin(v, ax, ay) {
   if (!ax && !ay) return null;
@@ -2856,28 +2909,102 @@ function eightSecFault() {
   launch(ball.pos.clone(), new V3(0, 0, 0), tFloor(ball.pos, new V3(0, 0, 0)), () => SND.thud(0.5));
   pointTo('opp', '8秒ルール', '笛から8秒以内にサーブを打とう');
 }
+// ================= 自分のサーブ：押すとトス・離すと打つ =================
+// 経験者 2026-12-08「サーブをもっと面白くしたい」→ 案A「トスと打つタイミング」→ パワーは「タイミングだけ」、目印は「ボールの高さだけ」（画面に帯は出さない）
+// さらに「一人称視点で作ったモーション通りの動きをさせたい」：押すと、相手・味方と同じサーブの動き（トス・助走・ジャンプ）を自分の体で流し、目（カメラ）も体といっしょに走って跳ぶ。
+// 動きの「打つ瞬間」にボールが打つ所へ来るようにトスを上げるので、その瞬間に離すとジャスト。ずれるほど遅く・ぶれて飛び、ずれすぎると空振り（ボールが落ちてサーブミス）
+// win＝ジャストの幅（秒。±）。跳んで速く打つサーブほど狭い（ジャンプサーブは決まれば強いが、むずかしい）
+const MY_SERVE = {
+  float: { clip: 'serve_float', win: 0.10 }, jumpfloat: { clip: 'serve_jfloat', win: 0.08 }, jump: { clip: 'serve_jump', win: 0.05 },
+  jcurveR: { clip: 'serve_jfloat', win: 0.07 }, jcurveL: { clip: 'serve_jfloat', win: 0.07 }, hybrid: { clip: 'serve_jfloat', win: 0.065 },
+  ceiling: { clip: 'serve_under', win: 0.14 }, under: { clip: 'serve_under', win: 0.16 },
+};
+const MY_TAKEOFF_Z = 9.5; // 跳ぶサーブの踏み切り（エンドライン 9m の50cm後ろ）。助走の長さぶん後ろに立つ
+const myServeK = k => SERVE_K[(MY_SERVE[k] || MY_SERVE.float).clip];
+const myServeStartZ = k => { const K = myServeK(k); return K.run ? MY_TAKEOFF_Z + K.run : 9.7; }; // 立って打つサーブは、今までどおりエンドラインの70cm後ろ
+// 体の左（facing が -z なら -x）
+const leftOf = f => new V3(f.z, 0, -f.x);
+// 今の位置・向きのまま動きを流したときの、打つ瞬間のボールの位置
+function myHitPoint(k, x0 = me.pos.x, z0 = me.pos.z, f = facing()) {
+  const K = myServeK(k), L = leftOf(f), d = K.run + K.drift / 2 + K.ball[1];
+  return new V3(x0 + f.x * d + L.x * K.ball[0], K.ball[2] + K.up, z0 + f.z * d + L.z * K.ball[0]);
+}
 function startCharge() {
-  if (rally.phase !== 'myserve' || game.charging || game.paused) return;
-  game.charging = true; game.chargeT0 = now; SND.toss(); SND.chargeStart();
+  if (rally.phase !== 'myserve' || rally.mySv || game.paused) return;
+  const k = serveType(), M = MY_SERVE[k] || MY_SERVE.float, C = CLIPS[M.clip], K = SERVE_K[M.clip];
+  if (!C) return;
+  const f = facing(), tHit = now + C.contact, tToss = tHit - C.contact + (C.toss ?? C.contact - 1.0);
+  const e = addSetEvent(meBody, M.clip, tHit);
+  rally.mySv = { k, clip: M.clip, K, win: M.win, f, x0: me.pos.x, z0: me.pos.z, tHit, tToss, Hp: myHitPoint(k, me.pos.x, me.pos.z, f), tossed: false, hit: false, e };
+  game.charging = true; me.vel.set(0, 0, 0);
+}
+// 毎コマ：体を動きのとおりに進めて跳ばせ、トスの時刻にボールを投げ上げる
+function myServeTick() {
+  const sv = rally.mySv, K = sv.K, ra = K.runAt;
+  let d = ra ? K.run * clamp((now - sv.tHit - ra[0]) / (ra[1] - ra[0]), 0, 1) : 0, y = 0;
+  if (K.air) { const u = (now - sv.tHit) / K.air; if (Math.abs(u) < 1) y = K.up * (1 - u * u); d += K.drift * clamp((u + 1) / 2, 0, 1); }
+  me.pos.set(sv.x0 + sv.f.x * d, 0, sv.z0 + sv.f.z * d); me.y = y; me.vel.set(0, 0, 0);
+  if (now > sv.tHit + Math.max(K.air, 0.2) + 0.5) { rally.mySv = null; game.charging = false; return; } // 着地まで終わった
+  if (sv.hit || rally.phase !== 'myserve') return;
+  if (!sv.tossed) {
+    const Mm = meBody.userData.rig && meBody.userData.rig.model; ball.seg = null;
+    if (Mm && Mm.map.hand_l) { Mm.map.hand_l.getWorldPosition(_sv1); Mm.map.hand_r.getWorldPosition(_sv2); ball.pos.copy(_sv1).add(_sv2).multiplyScalar(0.5).addScaledVector(sv.f, 0.1); }
+    if (now < sv.tToss) return;
+    sv.tossed = true; SND.toss();
+    if (sv.tHit - now < 0.3) { sv.tHit = now + 0.3; if (sv.e) sv.e.tc = sv.tHit; } // アンダーは打つ直前に軽く上げるだけ：ボールが届く時刻をジャストにそろえる
+    const P = ball.pos.clone(), v = velTo(P, sv.Hp, sv.tHit - now);
+    launch(P, v, tFloor(P, v), () => { // 打たないまま床に落ちた
+      if (rally.phase !== 'myserve' || !rally.mySv || rally.mySv.hit) return;
+      SND.thud(0.5); rally.phase = 'dead'; game.charging = false; game.stats.serveFaults++;
+      pointTo('opp', 'サーブミス', 'トスを打てなかった。ボールが打つ高さまで落ちてきた瞬間に離そう');
+    });
+  }
 }
 function doMyServe() {
-  if (rally.phase !== 'myserve' || !game.charging) return;
-  const power = game.charge; game.charging = false; SND.chargeStop();
-  const S = serveShot(power, true), P = S.P, v = S.v, pr = predictServe(P, v, S.ex);
+  if (rally.phase !== 'myserve' || !rally.mySv) return;
+  const sv = rally.mySv;
+  if (sv.hit || sv.missed) return;
+  if (!sv.tossed) { // トスを上げる前に離した：やめて構え直す（8秒の数えは止まらない）
+    SET_EVENTS = SET_EVENTS.filter(x => x !== sv.e); me.pos.set(sv.x0, 0, sv.z0); me.y = 0; rally.mySv = null; game.charging = false; return;
+  }
+  const dt = now - sv.tHit;
+  if (Math.abs(dt) > 2.5 * sv.win) { sv.missed = true; flashToss(dt < 0 ? '空振り（早すぎ）' : '空振り（遅すぎ）', '#ff6b6b'); return; } // ボールはそのまま落ちる
+  const just = Math.abs(dt) <= sv.win, u = just ? 0 : clamp((Math.abs(dt) - sv.win) / (1.5 * sv.win), 0, 1);
+  const power = just ? 1 : 0.95 - 0.6 * u; // ジャストは全力。ずれるほど弱い
+  if (sv.e) sv.e.tc = now; // 腕の振りを、離した瞬間に合わせる
+  sv.hit = true; game.charging = false;
+  const tl = just ? 'ジャスト' : dt < 0 ? '少し早い' : '少し遅い';
+  flashToss(just ? 'ジャスト！' : tl, just ? '#5dff8f' : '#ffd84a');
+  const S = serveShot(power, true, { P: ball.pos.clone(), dt, win: sv.win, just }), P = S.P, v = S.v, pr = predictServe(P, v, S.ex);
+  S.tl = tl;
   rally.phase = 'served'; SND.spike(); me.handPush = 1;
   game.stats.serveTypes = game.stats.serveTypes || {}; game.stats.serveTypes[S.k] = (game.stats.serveTypes[S.k] || 0) + 1;
   rally.keyT = now; rally.keyFocus = P.clone(); // ダイジェストの決め手：サーブの瞬間
-  if (me.pos.z < FOOT_LINE) { // フットフォルト
+  const footZ = sv.K.run ? sv.z0 + sv.f.z * sv.K.run : me.pos.z; // 跳ぶサーブは踏み切った所（空中でラインを越えるのは反則ではない。FIVB 12.4.3）
+  if (footZ < FOOT_LINE) { // フットフォルト
     launch(P, v, Math.min(pr.tL, 3), null, S.ex);
     later(0.45, () => { ball.seg = null; game.stats.serveFaults++; pointTo('opp', 'フットフォルト', 'サーブの瞬間にエンドラインを踏んでいた。一歩下がってから打とう'); });
     return;
   }
   serveOutcome(P, v, power, pr, true, S);
 }
-function aiServe() {
+// 味方のサーブの種類（2026-12-08）：ピンチサーバーはジャンプサーブ、ふだんはジャンプフローターと立ったままのフローターを半分ずつ（乱数を増やさず点数から）
+function mateServePlan() {
+  const sc = game.score || { us: 0, opp: 0 }, kind = rally.pinch ? 'serve_jump' : (sc.us * 3 + sc.opp * 7) % 10 < 5 ? 'serve_jfloat' : 'serve_float';
+  const zc = kind === 'serve_jump' ? 9.85 : kind === 'serve_jfloat' ? 10.0 : 10.3;
+  return { kind, zc, z0: serveStartZ(kind, -1, zc) };
+}
+function aiServeStart() {
+  if (game.state !== 'play' || rally.aiServer !== 'pipe') return;
+  const pl = rally.mateServePlan || mateServePlan(); if (rally.pinch && pl.kind !== 'serve_jump') Object.assign(pl, mateServePlan()); // 待つ間にピンチサーバーへ代わった
+  if (!CLIPS[pl.kind]) { aiServe(); return; }
+  const h = H.pipe; h.pos.z = pl.z0; rally.mateServe = serveBegin(h.mesh, pl.kind, -1, h.pos.x, pl.zc); rally.mateServe.h = h;
+}
+// 味方のサーブ：P0＝打つ所（トスを上げて打つとき）。動きが無いときは前のとおり、持ったまま打つ
+function aiServe(P0) {
   if (game.state !== 'play') return;
   rally.phase = 'served'; SND.spike(H.pipe.pos.clone());
-  const h = H.pipe, P = new V3(h.pos.x, 2.75, h.pos.z - 0.4);
+  const h = H.pipe, P = P0 || new V3(h.pos.x, 2.75, h.pos.z - 0.4);
   if (grnd() < (rally.pinch ? 0.12 : 0.07)) { // たまにミス（ピンチサーバーは強く打つぶん少し多い）
     const v = velTo(P, new V3(rand(-3, 3), BALL_R, rand(-11, -10)), 1.2);
     launch(P, v, 1.2, () => { SND.thud(); bounceOut(); rally.aiServer = null; pointTo('opp', 'サーブミス', '味方のサーブがアウト'); });
@@ -2893,7 +3020,7 @@ function aiServe() {
 }
 function serveOutcome(P, v, power, pr, mine, S = null) {
   rally.aiServer = null; const ex = S ? S.ex : null, T = S ? S.T : null;
-  const pw = mine ? `${T ? T.name + (S.k === 'hybrid' ? (S.drive ? '（ドライブ）' : '（無回転）') : '') + '・' : ''}パワー${Math.round(power * 100)}%` : rally.pinch ? 'ピンチサーバーのサーブ' : '味方のサーブ';
+  const pw = mine ? `${T ? T.name + (S.k === 'hybrid' ? (S.drive ? '（ドライブ）' : '（無回転）') : '') + '・' : ''}${S && S.tl ? S.tl : 'パワー' + Math.round(power * 100) + '%'}` : rally.pinch ? 'ピンチサーバーのサーブ' : '味方のサーブ';
   if (pr.antenna) {
     antennaHit(P, -1, () => { if (mine) game.stats.serveFaults++; pointTo('opp', 'アンテナ', mine ? 'サーブがアンテナの外を通った。もう少し内側を狙おう' : '味方のサーブがアンテナに当たった'); }, v, pr.netT, ex);
     return;
@@ -2976,16 +3103,21 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
   }
 }
 // 相手のジャンプサーブ：トスを上げ、3歩助走して跳び、最高点で打つ
+// 相手のサーブの種類（経験者 2026-12-08「相手も打ち分ける」→ サーブの動き）：だいたい3本に1本がジャンプサーブ、残りはジャンプフローター6割・立ったままのフローター4割
+// 乱数を増やすと試合の流れ（点検の再現）が変わるので、どれを打つかは点数と立つ位置から決める
+function oppServePlan() {
+  const x = server.position.x, sc = game.score || { us: 0, opp: 0 }, jump = window.__oppJump ?? (((sc.us * 7 + sc.opp * 3 + Math.round(Math.abs(x) * 10)) % 20) < 7); // __oppJump：点検用（true で必ずジャンプサーブ）
+  const kind = window.__oppServeKind || (jump ? 'serve_jump' : (sc.us * 5 + sc.opp * 11 + Math.round(Math.abs(x) * 10)) % 10 < 6 ? 'serve_jfloat' : 'serve_float');
+  const zc = kind === 'serve_jump' ? -9.85 : kind === 'serve_jfloat' ? -10.0 : -10.3; // 打つ瞬間の体の位置。ジャンプは跳んで、エンドライン（-9m）の少し後ろの上で打つ（踏み切りはラインの外）
+  return { x, jump: kind === 'serve_jump', kind, zc, z0: serveStartZ(kind, 1, zc) };
+}
+// 相手のサーブ：動きを流しはじめ、トスは動きのトスの時刻に上げる。助走・ジャンプは updateServer が動かす
 function oppServeToss() {
   if (game.state !== 'play') return;
-  // 相手もフローターとジャンプサーブを打ち分ける（経験者 2026-12-08「相手も打ち分ける」）。だいたい3本に1本がジャンプサーブ
-  // 乱数を増やすと試合の流れ（点検の再現）が変わるので、どちらを打つかは点数から決める
-  const x = server.position.x, sc = game.score, jump = window.__oppJump ?? (((sc.us * 7 + sc.opp * 3 + Math.round(Math.abs(x) * 10)) % 20) < 7); // __oppJump：点検用（true で必ずジャンプサーブ）
-  const tH = jump ? 1.55 : 1.25; // ジャンプサーブは高くトスを上げ、長く助走する
-  rally.oppServe = { x, tToss: now, tHit: now + tH, jump };
-  server.position.set(x, 0, -12.2);
-  const P = new V3(x + 0.2, 1.6, -12.0), Hp = jump ? new V3(x - 0.25, 3.05, -9.6) : new V3(x, 3.05, -10.0); // ジャンプサーブは跳んで、エンドラインの少し内側の上で打つ（踏み切りはラインの外）。打つ所＝跳んだときの右手の位置（体の0.25m横・高さ約3.05m。3.45mだと手から43cm上に浮いて見えた）
-  SND.toss(); launch(P, velTo(P, Hp, tH), tH, doServe);
+  const pl = rally.oppServePlan || oppServePlan(), x = server.position.x;
+  server.position.z = pl.z0;
+  const sv = serveBegin(server, pl.kind, 1, x, pl.zc);
+  rally.oppServe = { x, tToss: sv.tToss, tHit: sv.tHit, jump: pl.jump, sv };
 }
 function doServe() {
   rally.phase = 'serve'; rally.holdPos = false;
@@ -3014,16 +3146,10 @@ function doServe() {
   launch(P, velTo(P, R, tS, W), tS, () => jump ? doPass([0.3, 0.42, 0.28], 0.1) : doPass()); // ジャンプサーブは速いぶん、レシーブが乱れやすく、エースも取られやすい
 }
 function updateServer() {
-  const os = rally.oppServe, arms = server.userData.arms;
-  if (!os) { server.position.y = 0; arms[0].rotation.x = arms[1].rotation.x = 0; return; }
-  const t = now - os.tToss, tH = os.tHit - os.tToss;
-  const J = os.jump, a = clamp((t - (tH - (J ? 1.0 : 0.75))) / (J ? 0.62 : 0.45), 0, 1); server.position.z = -12.2 + a * (J ? 2.4 : 1.9); // フローターは3歩、ジャンプサーブは4歩で強く助走（踏み切りはエンドラインの外）
-  const u = (now - os.tHit) / (J ? 0.42 : 0.33); server.position.y = Math.abs(u) < 1 ? (J ? 0.95 : 0.6) * (1 - u * u) : 0; // ジャンプサーブは高く跳ぶ
-  if (J && now > os.tHit) server.position.z = Math.min(-8.6, server.position.z + (now - os.tHit) * 2.5); // 跳んだ勢いでコートの中へ着地する（打ったあとならラインを越えてよい）
-  if (t < 0.25) { arms[0].rotation.x = -2.8; arms[1].rotation.x = 0; }            // トスを上げる
-  else if (server.position.y > 0) { arms[0].rotation.x = -2.6; arms[1].rotation.x = now < os.tHit ? -3.0 : -0.4; } // 打つ
-  else if (a > 0.6) arms[0].rotation.x = arms[1].rotation.x = 0.9;               // 最後の2歩で腕を後ろへ
-  else { const sw = 0.4 * Math.sin(t * 14); arms[0].rotation.x = sw; arms[1].rotation.x = -sw; }
+  const os = rally.oppServe, arms = server.userData.arms; arms[0].rotation.x = arms[1].rotation.x = 0; // 腕はサーブの動き（Blender）が動かす
+  if (!os || !os.sv) { server.position.y = 0; return; }
+  const b = serveBodyAt(os.sv, now); server.position.z = b.z; server.position.y = b.y;
+  if (game.state === 'play' && !os.sv.tossed) serveTick(os.sv, doServe);
 }
 function doPass(w = [0.5, 0.35, 0.15], ace = 0.06) {
   SND.bump();
@@ -5050,7 +5176,7 @@ const TUT = [
       later(1.2, () => { SND.block(); flashToss(side < 0 ? '左に落ちる！' : '右に落ちる！', '#ffd84a'); startBlockCover(L, 1.15, 'フォロー練習'); });
     },
     on: ev => ev === 'cover' && tutDone('フライングで拾った！') },
-  { title: 'サーブ', text: () => `最後はサーブ。狙う方向を向いて、${T_('<b>スペース</b>（左クリック）', '<b>トス</b>ボタン')}を<b>長押し → 離す</b>と打つ。強いほど速いが、ネットやアウトも増える。相手コートに入れよう`,
+  { title: 'サーブ', text: () => `最後はサーブ。狙う方向を向いて、${T_('<b>スペース</b>（左クリック）', '<b>トス</b>ボタン')}を<b>押す</b>とトスが上がる。ボールが打つ高さまで落ちてきた瞬間に<b>離す</b>と「ジャスト」。相手コートに入れよう`,
     rot: 1, setup: () => { game.serving = 'us'; startRally(); },
     on: ev => ev === 'serve' && tutDone('ナイスサーブ！') },
 ];
@@ -5065,7 +5191,7 @@ const TUT_TOUCH = [
   { tp: () => [['#read', 'ミドルの位置を見る'], ['#btnToss', 'いない側へトス']] },
   { tp: () => rally.phase === 'defense' ? [['#btnJump', '打つ瞬間にジャンプ']] : [], gest: { side: 'L', label: 'ネット際へ移動' } },
   { tp: () => rally.cover ? [['#btnDive', 'ボールの方へ動きながら']] : [], gest: { side: 'L', label: 'ボールの方へ動く' } },
-  { tp: () => [['#btnToss', '長押し → 離す']], gest: { side: 'R', label: 'なぞって狙う' } },
+  { tp: () => [['#btnToss', '押してトス → 離して打つ']], gest: { side: 'R', label: 'なぞって狙う' } },
 ];
 function tutOverlay() {
   const box = $('tutOver'), t = game.tut;
@@ -5724,7 +5850,8 @@ function update(dt) {
   }
   me.pos.x = clamp(me.pos.x, -6.4, 6.4); // コートの外（フリーゾーン）まで走れる。はじいたボールを追いかけるため
   const serveWait = game.serving === 'us' && game.rot === 1 && (rally.phase === 'prep' || rally.phase === 'myserve');
-  me.pos.z = serveWait ? clamp(me.pos.z, 8.5, 10.5) : clamp(me.pos.z, 0.35, 10.5); // サーブ前はエンドラインの外
+  if (serveWait && !rally.mySv) { const zt = myServeStartZ(serveType()), dz = zt - me.pos.z; me.pos.z += Math.sign(dz) * Math.min(Math.abs(dz), 3.0 * dt); } // 選んだサーブの助走の長さぶん、後ろへ歩いて下がる（2026-12-08）
+  me.pos.z = serveWait ? clamp(me.pos.z, 8.5, 13.0) : clamp(me.pos.z, 0.35, 10.5); // サーブ前はエンドラインの外
   if (game.state === 'play' && !game.tut) game.runM = (game.runM || 0) + Math.hypot(me.pos.x - runX0, me.pos.z - runZ0); // 走った距離（床の上の移動）
 
   runTimers();
@@ -5732,10 +5859,11 @@ function update(dt) {
   blockWatch(); // 当たらない判定の強打が、ブロッカーの手・体に当たっていないか
 
   // 自分のサーブ：パワーは0→100%→0%を行き来する。ボールは打つまで手元に持つ
-  if (game.charging) { const ph = ((now - game.chargeT0) / 0.8) % 2; game.charge = ph < 1 ? ph : 2 - ph; SND.chargeSet(game.charge); }
   const holding = game.serving === 'us' && game.rot === 1 && (rally.phase === 'prep' || rally.phase === 'myserve');
-  if (rally.aiServer) { const hp = H[rally.aiServer].pos; ball.pos.set(hp.x - 0.3, 1.3, hp.z - 0.4); } // 味方サーバーが持つ
-  if (holding) { const hf = facing(); ball.pos.set(me.pos.x + hf.x * 0.75 - hf.z * 0.3, 1.2 + (game.charging ? 0.2 : 0), me.pos.z + hf.z * 0.75 + hf.x * 0.3); } // 右手前に持つ
+  if (rally.mateServe) { if (game.state === 'play') serveTick(rally.mateServe, () => aiServe(ball.pos.clone())); } // 味方サーバーのトス（サーブの動き。2026-12-08）
+  else if (rally.aiServer) { const hp = H[rally.aiServer].pos; ball.pos.set(hp.x - 0.3, 1.3, hp.z - 0.4); } // 味方サーバーが持つ
+  if (rally.mySv) myServeTick();
+  else if (holding) { const hf = facing(); ball.pos.set(me.pos.x + hf.x * 0.75 - hf.z * 0.3, 1.2 + (game.charging ? 0.2 : 0), me.pos.z + hf.z * 0.75 + hf.x * 0.3); } // 右手前に持つ
   game.oppF = oppFormation();
   // 相手の後衛がボールへ走る：基本はカーブ。ボールが落ちるまでに間に合わないときはまっすぐ（経験者 2026-12-06「味方の動きと敵の動きは一緒」）
   if (rally.serveRecv && rally.serveRecv.m) { const sr = rally.serveRecv, m = sr.m, R = runOf(m); runTo(R, m.position, sr.to, 5.0 * dt, dt, sr.rush || (sr.rush = needRush(m.position, sr.to, 5.0, sr.t))); }
@@ -5769,14 +5897,14 @@ function update(dt) {
     // 8秒ルール：笛から8秒以内に打つ（FIVB 12.4.4）。フットフォルト：打つ瞬間にエンドラインを踏まない（12.4.3）
     const remain = 8 - (now - (rally.serveT0 ?? now)), foot = me.pos.z < FOOT_LINE;
     const ST = SERVE_TYPES[serveType()];
-    $('powerLbl').innerHTML = `<b style="color:#8fd3ff">${ST.name}</b>${game.charging ? '' : `<span style="opacity:.75">（${IS_TOUCH ? 'ここをタップで変える' : 'Q / E で変える'}）</span>`}<br><span style="opacity:.8;font-size:12px">${ST.desc}</span><br>サーブのパワー　<b style="color:${remain < 3 ? '#ff6b6b' : '#f5c542'}">残り ${Math.max(0, Math.ceil(remain))}秒</b>` +
+    $('powerLbl').innerHTML = `<b style="color:#8fd3ff">${ST.name}</b>${game.charging ? '' : `<span style="opacity:.75">（${IS_TOUCH ? 'ここをタップで変える' : 'Q / E で変える'}）</span>`}<br><span style="opacity:.8;font-size:12px">${ST.desc}</span><br>押すとトス → ボールが打つ高さに落ちてきた瞬間に離す　<b style="color:${remain < 3 ? '#ff6b6b' : '#f5c542'}">残り ${Math.max(0, Math.ceil(remain))}秒</b>` +
       (foot ? '<br><b style="color:#ff6b6b">⚠ エンドラインを踏んでいる（このまま打つとフットフォルト）</b>' : '');
     if (remain <= 0) eightSecFault();
   }
-  if (rally.phase === 'myserve') $('powerFill').style.width = Math.round(game.charge * 100) + '%';
+  $('power').querySelector('.bar').style.display = 'none'; // パワーのゲージは無くした（タイミングで決まる。2026-12-08）
   serveMark.visible = game.guide && rally.phase === 'myserve';
   if (serveMark.visible) {
-    const S = serveShot(game.charging ? game.charge : 0.5, false), pr = predictServe(S.P, S.v, S.ex); // 揺れ・狙いのぶれは入れない（曲がり・落ちは入れる）
+    const S = serveShot(1, false), pr = predictServe(S.P, S.v, S.ex); // 揺れ・狙いのぶれは入れない（曲がり・落ちは入れる）
     const bad = pr.netT != null || !pr.inC;
     if (pr.netT != null) serveMark.position.set(clamp(pr.land.x, -4.5, 4.5), 0.013, -0.3);
     else serveMark.position.set(pr.land.x, 0.013, pr.land.z);
@@ -5898,6 +6026,7 @@ function update(dt) {
       walk(prepTarget()); h.y = 0;
       arms[0].rotation.x = arms[1].rotation.x = rally.receiver === k && rally.phase === 'serve' ? 0.9 : -0.3; // レシーブの構え
     }
+    { const ms = rally.mateServe; if (ms && ms.h === h && now < ms.tHit + 0.6) { const b = serveBodyAt(ms, now); h.pos.z = b.z; h.y = b.y; arms[0].rotation.x = arms[1].rotation.x = 0; } } // 味方サーバーの助走・ジャンプ（2026-12-08）
     const nw = game.serving === 'us' && serveNetWait() && frontMates().includes(k) && !h.plan;
     h.mesh.userData.ready = nw && !serveOverNet();
     if (nw) { h.y = 0; arms[0].rotation.x = arms[1].rotation.x = serveOverNet() ? 3.0 : 1.4; } // ネットを越えたら両手を上げてブロックの構え
@@ -6115,7 +6244,10 @@ function update(dt) {
   const crouchOn = (rally.netBall && rally.phase === 'pass' && rally.passSeg && ball.pos.distanceTo(handPoint()) < 2.2) || now - (me.crouchT ?? -9) < 0.4;
   me.crouch = (me.crouch || 0) + ((crouchOn ? 1 : 0) - (me.crouch || 0)) * Math.min(1, dt * 10);
   camera.position.set(me.pos.x, eyeH - 0.4 * me.crouch + me.y + Math.sin(now * 9) * 0.012 * Math.min(1, me.vel.length() / 4), me.pos.z);
-  camera.rotation.set(me.pitch, me.yaw, 0);
+  // サーブのトスの間は、目線だけボールを追って上を向く（狙いの向き me.pitch は変えない）。トスは高さ5mまで上がり、前を向いたままだと視界の上へ外れてタイミングが取れない（2026-12-08）
+  { const sv = rally.mySv, want = sv && !sv.hit && !sv.missed ? clamp(Math.atan2(ball.pos.y - (1.7 + me.y), Math.max(0.6, Math.hypot(ball.pos.x - me.pos.x, ball.pos.z - me.pos.z))) - me.pitch + 0.12, -1.3, 1.2) : 0; // アンダーは狙いが上向きなので、手元のボールへは下を向く
+    me.lookUp = (me.lookUp || 0) + (want - (me.lookUp || 0)) * Math.min(1, dt * 6); }
+  camera.rotation.set(me.pitch + me.lookUp, me.yaw, 0);
   if (!replay && game.state === 'play' && meBody.userData.rig.model) {
     // 一人称でも自分の体を映す。目は頭の骨の付け根から上へ8cm・前へ3cm（頭の中。顔の面は内側から見えない。前へ出しすぎると、額の前に構えた手が目より後ろになって見えない）（体の動きと一緒に動く）。しゃがみの分だけ下げる
     meBody.visible = true; heroAura.visible = false; for (const h of hands) h.visible = false;
