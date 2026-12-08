@@ -3049,6 +3049,7 @@ function hitPower(fn) {
   queueMicrotask(() => {
     let sp = 0;
     try { const s = ball.seg; if (s) { const w = velAt(s, Math.max(0, now - s.t0)); sp = Math.hypot(w.x, w.y, w.z); } } catch (e) {}
+    rally.lastPow = sp; // 最後に打った球の速さ（アリーナの観客が「強いスパイクが決まった」で沸くため）
     fn(sp);
   });
 }
@@ -3095,15 +3096,42 @@ function arenaSound() {
   if (!arenaOn) return null;
   if (!ARENA_SND && !arenaSndLoading) {
     arenaSndLoading = true;
-    import('./assets/20261209_arena_crowd_sound_v1.js?v=20261209').then(m => { ARENA_SND = m.buildCrowdSounds(ac(), outNode(null, 0.35), { mobile: IS_TOUCH }); if (CROWD && arenaOn) ARENA_SND.ambience(true); }).catch(() => {});
+    import('./assets/20261209_arena_crowd_sound_v2.js?v=20261209b').then(m => { ARENA_SND = m.buildCrowdSounds(ac(), outNode(null, 0.35), { mobile: IS_TOUCH }); if (CROWD && arenaOn) ARENA_SND.ambience(true); }).catch(() => {});
   }
   return ARENA_SND;
 }
+// 得点の盛り上がり（1＝ふつう、2＝大盛り上がり、3＝さらに）。経験者 2026-12-09「ロングラリー後やドシャット、強いスパイクが決まったとき、スーパーレシーブの後は特に盛り上がってほしい」
+function crowdLevel(side, main) {
+  if (side !== 'us') return 1;
+  const sets = rally.ourSets || 0; let lv = 1;
+  if (main === 'ブロック！' || main === 'あなたのブロック！') lv = 3;                 // ドシャット
+  if (main === 'キル！' && (rally.lastPow || 0) >= BIG_SPEED) lv = Math.max(lv, 2);  // 強いスパイクが決まった（ド派手な音と同じ基準：秒速32m以上）
+  if (main === 'サービスエース！') lv = Math.max(lv, 2);
+  if (sets >= 3) lv = Math.max(lv, 2); if (sets >= 5) lv = 3;                       // ロングラリー（味方のトスが3本・5本以上）
+  if (rally.flySaves || rally.superDigs) lv = Math.max(lv, 2) + (lv >= 2 ? 1 : 0);  // スーパーレシーブでつないだ点
+  return Math.min(3, lv);
+}
 // 得点のときの観客の声。鳴らせたら true（まだ音ができていなければ false を返し、ふつうの歓声を鳴らす）
-function arenaCrowdPoint(side) {
+function arenaCrowdPoint(side, main) {
   const cs = arenaSound(); if (!cs || !cs.buffers.cheer) return false;
-  if (side === 'us') cs.cheer(1); else if (!cs.groan()) return false;
+  if (side === 'us') cs.cheer(crowdLevel(side, main));
+  else { if (!cs.groan()) return false; if ((rally.ourSets || 0) >= 3) cs.applause(0.6); } // 長いラリーなら、取られても健闘に拍手
   return true;
+}
+// ラリー中の観客：スーパーレシーブで「おおっ！」、ラリーが続くほどざわめきを大きく。毎コマ呼ぶが、数字をくらべるだけで軽い
+let _awR = null, _awFly = 0, _awSeg = null, _awT = -9;
+function arenaWatch() {
+  if (rally !== _awR) { _awR = rally; _awFly = 0; _awSeg = null; }
+  if (rally.phase === 'over') return;
+  let sup = false;
+  const fly = rally.flySaves || 0; if (fly > _awFly) { _awFly = fly; sup = true; } // フライングで拾った
+  const sg = ball.seg;
+  if (sg && sg !== _awSeg) { // 強いスパイク・サーブ（秒速24m以上）を、こちらのコートで上に上げた
+    const pv = _awSeg; _awSeg = sg;
+    if (pv && pv.v0.length() >= 24 && pv.v0.z > 0 && sg.v0.y > 3 && Math.abs(sg.v0.z) < 6 && sg.p0.z > 0.8) { sup = true; rally.superDigs = (rally.superDigs || 0) + 1; }
+  }
+  if (sup && now - _awT > 1.5) { _awT = now; const cs = arenaSound(); if (cs && cs.buffers.ooh) cs.ooh(); ARENA.cheer(0.7); }
+  if (ARENA_SND) ARENA_SND.tension(Math.min(1, (rally.ourSets || 0) / 5));
 }
 // 拍手：小さな破裂音をたくさん散らす
 function applause(dur, vol, panSide = 0) {
@@ -5177,14 +5205,18 @@ function oppBlocksDirect(P, p, why) {
 // 相手のパスがこちらへ越えてくる：前衛なら跳んでダイレクトで叩ける（後衛はネットより上で打てない、FIVB 13.3.3）
 function oppOverpass(from) {
   rally.phase = 'direct'; rally.oppSet = null; rally.oppTwo = null; rally.track = true;
-  const x = clamp(rand(-3, 3), -3.8, 3.8), D = new V3(x, NET_H + rand(0.3, 0.6), 0.6), tf = 1.25; // ネットの高さに合わせる（前はネット2.35mと同じ数字が書いてあった）。白帯より30〜60cm上で、叩ける高さを通る
+  let x = clamp(rand(-3, 3), -3.8, 3.8);
+  /* 自分（セッター）の真横1m以内には落とさない。なぜ：味方は自分と体が重ならないよう見た目の位置を押し出されるので、自分の近くで跳ぶ味方は50cmずれて、手がボールに合わなかった（2026-12-09 点検、経験者「味方のダイレクトの時手とボールがあってない」） */
+  for (let i = 0; i < 8 && !window.__noDirectAvoidMe && me.pos.z < 2.5 && Math.abs(x - me.pos.x) < 1.0; i++) x = clamp(rand(-3, 3), -3.8, 3.8);
+  const D = new V3(x, NET_H + rand(0.3, 0.6), 0.6), tf = 1.25; // ネットの高さに合わせる（前はネット2.35mと同じ数字が書いてあった）。白帯より30〜60cm上で、叩ける高さを通る
   rally.direct = { x, t: now + tf };
   const fr = ['left', 'quick', 'right'].filter(k => !(k === 'right' && setterFront())); // 前衛の味方（自分が前衛のときライトは後衛）
   const mk = fr.reduce((a, k) => Math.abs(H[k].pos.x - x) < Math.abs(H[a].pos.x - x) ? k : a);
   for (const k of ORDER) H[k].plan = null;
   // 味方のダイレクト：スパイクの形で、打つ瞬間に手の前へボールが来る所で跳ぶ（ふつうのスパイクと同じく、形ごとの「体から見たボールの位置」だけ体をずらす）。跳ぶ高さもボールの高さに合わせる（plan.hitY）
   // なぜ：経験者 2026-12-09「味方のダイレクトの時手とボールがあってない」。前はボールの真下（ネットから0.9m）で、ふつうのスパイクの高さ（打点3.42m）まで跳んでいて、手がボール（白帯の高さ）より約1m上を空振りしていた
-  { const kb = SPIKE_BALL.spike; setPlan(H[mk], new V3(x + kb[0], 0, D.z + kb[1]), now + tf, now + 0.1); H[mk].plan.kind = 'spike'; H[mk].plan.hitY = D.y; H[mk].plan.yawFix = 0; H[mk].plan.netFace = true; H[mk]._yaw = 0; /* ネットを向いたまま寄って跳ぶ。走る向きへ体を向けてから踏み切りで向き直ると（ライトは35°のまま）、スパイクの動きの踏み込みが横へずれ、手がボールから25〜50cm横へずれていた（2026-12-09 点検） */ } rally.direct.mate = mk;
+  stopSpikeClip(H[mk].mesh); H[mk]._spk = null; // 前の攻撃の助走の動きが残っていると、その続きの速さで流れて振りの時刻がずれる（手がまだ上にあるうちにボールが来ていた）。最初から流し直す
+  { const kb = SPIKE_BALL.spike; setPlan(H[mk], new V3(x + kb[0], 0, D.z + kb[1]), now + tf, now + 0.1); H[mk].plan.kind = 'spike'; H[mk].plan.hitY = D.y; H[mk].plan.yawFix = 0; H[mk].plan.netFace = true; H[mk]._yaw = 0; H[mk].plan.via = new V3(x + kb[0], 0, D.z + kb[1] + 1.1); /* via：最後はネットへまっすぐ踏み込む（スパイクの動きはその場で走る形なので、横へ流れながら跳ぶと手が横へずれた）。 */ /* ネットを向いたまま寄って跳ぶ。走る向きへ体を向けてから踏み切りで向き直ると（ライトは35°のまま）、スパイクの動きの踏み込みが横へずれ、手がボールから25〜50cm横へずれていた（2026-12-09 点検） */ } rally.direct.mate = mk;
   // 相手の前衛も、こちらのダイレクトに備えてボールの正面へ寄り、ボールがネットに来る時刻に合わせてブロックに跳ぶ（経験者 2026-12-09「ダイレクトを誰もブロックしようとしない」）
   const ob = B.reduce((a, c) => Math.abs(a.x - x) < Math.abs(c.x - x) ? a : c); rally.direct.b = ob;
   later(Math.max(0.05, tf - 0.4), () => { if (rally.phase === 'direct' && rally.direct && rally.direct.b === ob && Math.abs(ob.x - x) < 1.5) ob.jumpT = now + 0.37; });
@@ -5774,7 +5806,7 @@ function pointTo(side, main, sub) {
   if (rally.phase === 'over') return;
   if (game.tut) { tutRallyEnd(side, main, sub); return; }
   rally.phase = 'over';
-  if (arenaOn) ARENA.cheer(side === 'us' ? 1 : 0.5); // アリーナの観客が沸く（味方の得点ほど大きく）
+  if (arenaOn) ARENA.cheer(side === 'us' ? 0.6 + 0.2 * crowdLevel(side, main) : 0.5); // アリーナの観客が沸く（味方の得点ほど・見せ場ほど大きく跳ねる）
   game.score[side]++;
   game.streak = side === 'us' ? Math.max(0, game.streak || 0) + 1 : Math.min(0, game.streak || 0) - 1;
   let rotMsg = '';
@@ -5785,7 +5817,7 @@ function pointTo(side, main, sub) {
   sub = (sub || '') + rotMsg + situationText();
   flashMsg(main, sub, side === 'us' ? '#7fffb0' : '#ff9090');
   SND.whistle(2); SND.chime(side === 'us');
-  if (!arenaCrowdPoint(side)) side === 'us' ? SND.cheer() : SND.groan(); // アリーナでは観客の声（大勢の歓声・拍手・ため息）に置きかえる
+  if (!arenaCrowdPoint(side, main)) side === 'us' ? SND.cheer() : SND.groan(); // アリーナでは観客の声（大勢の歓声・拍手・ため息）に置きかえる
   const { us, opp } = game.score;
   if (isSetWon(us, opp) || isSetWon(opp, us)) { rally.setEnding = true; later(2.4, endSet); }
   else {
@@ -7221,7 +7253,7 @@ function tick(t) {
   } else if (game.state === 'title') {
     camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0);
   }
-  if (arenaOn) ARENA.update(t / 1000, raw); // アリーナの観客のゆれ（数字を書きかえるだけで軽い）
+  if (arenaOn) { ARENA.update(t / 1000, raw); if (game.state === 'play') arenaWatch(); } // アリーナの観客のゆれと声（数字を書きかえるだけで軽い）
   updateHeroGlow(); poseBodies(); holdBallVisual();
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
