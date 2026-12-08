@@ -1840,7 +1840,7 @@ function animatePerson(g, dt) {
     if (!dv.hipStart) { // 飛び出した瞬間の位置から、手がボールに届く位置（腰はボールの0.95m手前＋滑り）へ
       dv.hipStart = new V3(g.position.x, 0, g.position.z);
       const d0 = Math.hypot(dv.T.x - dv.hipStart.x, dv.T.z - dv.hipStart.z);
-      const want = Math.max(0.3, d0 - 0.95 + 0.25), go = Math.min(want, 2.3); // 遠すぎると届かない（最大2.3m）
+      const want = Math.max(0.3, d0 - 0.95 + 0.25), go = Math.min(want, dv.style === 'two' ? 2.3 : 2.6); // 遠すぎると届かない（最大2.3m。片手・パンケーキは体を伸ばしきるので2.6m。経験者 2026-12-08「片手フライングはもう30cmくらい移動できる」）
       dv.hipEnd = new V3(dv.hipStart.x + dv.ux * go, 0, dv.hipStart.z + dv.uz * go);
     }
     const pitch = DS.pitch, hipY = DS.hipY, k = DS.k; // 踏みこみ→飛ぶ→着地→滑る→膝立ち→立つ（diveShape）
@@ -1900,12 +1900,13 @@ function twistYaw(b, a) {
 // フライングを始める。T＝ボールに触る地点、tContact＝触る時刻、fail＝届かない（倒れたままの時間が長い）
 // 後ろ（ネットと反対・コートの奥）へ抜ける球か。後ろ向きのフライングはしない（経験者 2026-12-07「オーバーレシーブでとれる球を後ろ向きのフライングでとろうとしてる」）
 function backBall(g, L) { const dx = L.x - g.position.x, dz = L.z - g.position.z, d = Math.hypot(dx, dz) || 1; return Math.sign(g.position.z) * dz / d > 0.5; }
-function startDive(g, T, tContact, fail = false) {
+// react：打たれてから飛び出すまでの反応の時間（秒）。経験者 2026-12-08「ディグのときスパイクが来る前に選手がフライングをしてレシーブしてる」→「打ってから反応してとぶ」
+function startDive(g, T, tContact, fail = false, react = 0) {
   const r = g.userData.rig; if (!r || !g.visible) return false;
   if (g.userData.dive && now - g.userData.dive.t0 < g.userData.dive.end) return false;
   const dx = T.x - g.position.x, dz = T.z - g.position.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   const yaw = r.face > 0 ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz);
-  const t0 = Math.max(now, tContact - 0.26); // 飛び出してから約0.26秒で手が届く
+  const t0 = Math.max(now + react, tContact - 0.26); // 飛び出してから約0.26秒で手が届く
   // 型（経験者 2026-12-08「距離で分ける」）：2m未満は両腕を組む、遠い球は片手。遠くて床すれすれ（20cm未満）の球は、だいたい6割をパンケーキにする
   // どちらの手・どの型かは、ゲームの乱数を使わずボールの位置から決める（点検で同じ試合を再現できるように）
   const hs = Math.abs(Math.sin(T.x * 12.9898 + T.z * 78.233) * 43758.5) % 1, ty = T.y || 0;
@@ -3645,7 +3646,7 @@ function blockOutChase(Q, L, tf, side, onEnd, opt = {}) {
   launch(Q, v, b.t, () => {
     const c = rally.boChase; rally.boChase = null;
     const gp = b.h ? b.h.pos : b.g.position, ok = b.key === 'dive' ? diving(b.g) || Math.hypot(gp.x - b.P.x, gp.z - b.P.z) < 1.6 : !!(c && c.clip);
-    const sv = ok && grnd() < BO_SAVE[b.key], lg2 = CHASE_LOG(); if (lg2) { const M = b.g.userData.rig && b.g.userData.rig.model, gap = M ? Math.min(...['hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'foot_l', 'foot_r'].map(n => M.map[n] ? M.map[n].getWorldPosition(new V3()).distanceTo(ball.pos) : 9)) : null; lg2.push({ t: +now.toFixed(2), boHit: b.key, who: PEOPLE.indexOf(b.g), ok, save: sv, gap: gap && +gap.toFixed(2) }); } // 点検用：手・前腕・足のいちばん近い所とボールの距離
+    const sv = ok && grnd() < BO_SAVE[b.key] * (opt.saveK || 1), lg2 = CHASE_LOG(); if (lg2) { const M = b.g.userData.rig && b.g.userData.rig.model, gap = M ? Math.min(...['hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'foot_l', 'foot_r'].map(n => M.map[n] ? M.map[n].getWorldPosition(new V3()).distanceTo(ball.pos) : 9)) : null; lg2.push({ t: +now.toFixed(2), boHit: b.key, who: PEOPLE.indexOf(b.g), ok, save: sv, gap: gap && +gap.toFixed(2) }); } // 点検用：手・前腕・足のいちばん近い所とボールの距離
     if (sv) {
       SND.bump();
       if (opt.onSave) { opt.onSave(b); return; }
@@ -3990,14 +3991,15 @@ function resolveAttack() {
     const Lr = (n < 0.25 && P.z < 1.5 ? shallowSpot(rally.course, P) : courseSpot(rally.course, P)) || new V3(rand(-4, 4), 0, rand(-8.3, -2.5)), dg = diggers.filter(d => d.visible).reduce((a, c) => a.position.distanceTo(Lr) < c.position.distanceTo(Lr) ? a : c);
     const dd = Math.hypot(dg.position.x - Lr.x, dg.position.z - Lr.z);
     // 後ろ（コートの奥）へ抜ける球は、後ろ向きに飛び込まず、頭の上を通るところをオーバーで取る（経験者 2026-12-07「オーバーレシーブでとれる球を後ろ向きのフライングでとろうとしてる」）
-    const oppOver = dd > 1.1 && Lr.z < dg.position.z - 0.5 && (dg.position.z - Lr.z) / dd > 0.6, oppFly = !oppOver && dd > 1.1 && dd < 3.4; // 遠いコースはフライングで拾う
+    const oppOver = dd > 1.1 && Lr.z < dg.position.z - 0.5 && (dg.position.z - Lr.z) / dd > 0.6, oppFly = !oppOver && dd > 1.1 && dd < 3.6; // 遠いコースはフライングで拾う（片手で30cm遠くまで届くので 3.4→3.6m。経験者 2026-12-08）
     const D = oppOver ? new V3(dg.position.x + clamp(Lr.x - dg.position.x, -0.2, 0.2), rand(1.65, 1.85), dg.position.z + 0.3) : oppFly ? new V3(Lr.x, 0.35, Lr.z) : new V3(dg.position.x, 0.8, dg.position.z + 0.3);
     if (oppFly) rally.oppDigRun = { m: dg, to: new V3(Lr.x - (Lr.x - dg.position.x) / dd * 1.2, 0, Lr.z - (Lr.z - dg.position.z) / dd * 1.2) };
     later(0.15, beginDefense); // 拾われた瞬間から守備の陣形へ
     // ふつうのディグ（飛びこみ・オーバー以外）も、腕をボールに合わせる動きを流す。
     // なぜ：経験者 2026-12-08「直して」。前は動きを呼んでおらず、相手の腕がボールから1〜1.5m離れたまま拾っていた。強打は 'dig'、ワンタッチで勢いが落ちた球（0.6秒より遅い）は 'recv'。
     // 立つ位置を動かせないときは、ボールの行き先を組んだ前腕の所へずらす（こちらのサーブレシーブと同じ）
-    const dig = (from, t, why) => { if (oppFly) startDive(dg, D, now + t); if (oppOver) recvClip(dg, D, now + t, 'recv');
+    const dig = (from, t, why) => { if (oppFly) startDive(dg, D, now + t, false, DIVE_REACT); // 打たれてから反応して飛ぶ（経験者 2026-12-08）
+      if (oppOver) recvClip(dg, D, now + t, 'recv');
       // 拾うまでは陣形へ走らせず、その場に留める（2026-12-08 動きを入れても、拾われた0.15秒後に始まる守備の陣形づくりで1〜1.5m歩き去っていた）
       if (!oppFly && !oppOver) { rally.oppDigRun = { m: dg, to: dg.position.clone() }; const rk = recvClip(dg, D, now + t, t > 0.6 ? 'recv' : 'dig', dg.position); if (rk && rk.reach) D.add(rk.reach); if (window.__digLog) window.__digLog.push({ t: now, tc: now + t, rk: !!rk, who: PEOPLE.indexOf(dg), at: dg.position.clone(), D: D.clone() }); } // 点検用
       launch(from, velTo(from, D, t), t, () => {
@@ -4009,7 +4011,7 @@ function resolveAttack() {
       // 相手のワンタッチ：手に当たって勢いが落ち、後ろで拾われる
       const K = bwAimHand('opp', P, new V3(P.x + rand(-0.2, 0.2), 2.75, -0.12)); // 実際の手のひらへ
       launch(P, velTo(P, K, 0.08), 0.08, () => { SND.block(undefined, 0.5); flashToss('相手のワンタッチ', '#ffe9a8'); dig(ball.pos.clone(), 0.8, `ワンタッチで拾われた（${detail}）`); });
-    } else { dig(P, overNet(P, D, spikeT(P, D, SPIKE_DIG_V)), `拾われた（${detail}）`); rally.bw = { side: 'opp', seg: ball.seg, prev: P.clone(), onHit: (Q, part) => oppBlockTouched(Q, part, detail) }; }
+    } else { const tD = overNet(P, D, spikeT(P, D, SPIKE_DIG_V)); dig(P, oppFly ? Math.max(tD, DIVE_REACT + 0.27) : tD, `拾われた（${detail}）`); /* フライングで拾えるのは、反応して飛び込む間（約0.42秒）がある球だけ（少し勢いの落ちた球） */ rally.bw = { side: 'opp', seg: ball.seg, prev: P.clone(), onHit: (Q, part) => oppBlockTouched(Q, part, detail) }; }
   }
 }
 
@@ -4083,7 +4085,25 @@ function oppDiveMiss(L, tL) {
   const who = [...diggers.filter(d => d.visible), oppSetter, ...B.filter(b => b.z < -1.5).map(b => b.mesh)];
   let best = null, bd = 1e9;
   for (const g of who) { const d = Math.hypot(g.position.x - L.x, g.position.z - L.z); if (d < bd) { bd = d; best = g; } }
-  if (best && bd > 1.1 && bd < 3.6 && !backBall(best, L)) startDive(best, L, tL, true); // 後ろへ抜ける球には後ろ向きに飛び込まない（経験者 2026-12-07）
+  if (best && diggers.includes(best)) { chaseLost(best, L, tL); return; } // 後衛の2人は、届かない球も最後まで追う
+  if (best && bd > 1.1 && bd < DIVE_MISS_R && !backBall(best, L)) startDive(best, L, tL, true, DIVE_REACT); // 後ろへ抜ける球には後ろ向きに飛び込まない（経験者 2026-12-07）
+}
+// 拾えない球も最後まで追う（経験者 2026-12-08「拾えないボールも最後まで追いかける」→「追いかけてほしい」）
+// 飛び込めば手が届きそうな所（DIVE_MISS_R 以内）なら、打たれてから反応して（DIVE_REACT 秒）飛び込む。
+// 遠ければ、ボールが落ちるまで落ちる所へ走り（ブロックアウトを拾いに走るのと同じ走り rally.boChase）、落ちる0.27秒前に届きそうなら飛び込む
+const DIVE_REACT = 0.15, DIVE_MISS_R = 3.9; // 反応の時間（経験者「打ってから反応してとぶ」）。届かないと分かっていても飛び込む距離（片手で30cm遠くまで届くようにしたぶん、3.6→3.9m）
+function chaseLost(g, L, tL) {
+  if (!g || !g.visible || diving(g) || window.__noLostChase) return;
+  const d = Math.hypot(g.position.x - L.x, g.position.z - L.z), back = backBall(g, L);
+  if (d < 1.1) return;
+  if (d < DIVE_MISS_R && !back) { startDive(g, L, tL, true, DIVE_REACT); return; }
+  const u = new V3(L.x - g.position.x, 0, L.z - g.position.z).normalize();
+  later(DIVE_REACT, () => { if (!rally.boChase && g.visible) rally.boChase = { g, S: new V3(L.x - u.x * 0.6, 0, L.z - u.z * 0.6), face: 'run', tc: tL, u, lost: true }; }); // 反応してから走り出す
+  if (!back) later(Math.max(DIVE_REACT + 0.05, tL - now - 0.27), () => { // 最後に届きそうなら飛び込む（届かない）
+    const c = rally.boChase; if (!c || c.g !== g || !c.lost) return;
+    const dd = Math.hypot(g.position.x - L.x, g.position.z - L.z); if (dd > 0.8 && dd < DIVE_MISS_R) { rally.boChase = null; startDive(g, L, now + 0.27, true); }
+  });
+  later(Math.max(0.2, tL - now + 0.3), () => { if (rally.boChase && rally.boChase.g === g && rally.boChase.lost) rally.boChase = null; }); // 落ちたら走るのをやめる
 }
 // 決まるスパイクは、守っている人から一番遠い場所（すき間）に落ちる
 function gapSpot() {
@@ -4281,9 +4301,26 @@ function directByMate() {
 // ブロックで跳ね返されたボールに、近くの味方が走り込んで飛びつく。拾えればラリー続行
 function startBlockCover(L, tf, why) {
   rally.track = true; // ブロックされたボールを目で追う（味方のフォローも見える）
+  // 経験者 2026-12-08「ブロックカバーは選手が重なって見えるし拾えそうなボールを拾えてない」：
+  // 前は近い2〜3人が全員同じ落下点へ走って重なり、拾えるかどうかは落下点との距離だけで決まるくじだった（届く球でも3割）。
+  // あなたがいちばん近いとき以外は、ブロックアウトを拾うのと同じ方法で、ボールの通り道から「いちばん早く触れられる1人と、その高さで使える形」を選び、その動きで拾う。
+  // ほかの人はカバーの位置に残る。カバーに入っている人は構えているので、ブロックアウトより拾える割合を上げる（saveK）
+  const S0 = ball.pos.clone(), mates = [...ORDER.map(k => H[k].mesh), libero];
+  const meD0 = Math.hypot(me.pos.x - L.x, me.pos.z - L.z), mateD0 = Math.min(...mates.map(g => Math.hypot(g.position.x - L.x, g.position.z - L.z)));
+  if (!rally.tutSolo && !(meD0 < 3.6 && meD0 <= mateD0)) {
+    const onSave = bo => {
+      const k = bo.g === libero ? 'libero' : ORDER.find(q => H[q].mesh === bo.g);
+      game.stats.covers++; if (bo.key === 'dive') rally.flySaves = (rally.flySaves || 0) + 1;
+      flashMsg('ブロックフォロー！', `${k === 'libero' || !H[k] ? 'リベロ' : H[k].name}が拾った。もう一度トスを上げよう`, '#9dffcf');
+      for (const q of ORDER) H[q].plan = null;
+      for (const bb of B) { bb.reactAt = Infinity; bb.jumpT = -99; }
+      doPass([0.05, 0.35, 0.6], 0); // 体勢が崩れているのでパスは乱れやすい
+    };
+    if (blockOutChase(S0, L, tf, 1, () => pointTo('opp', 'ブロックされた', why + '。フォローも届かなかった'), { C: mates, tag: 'cover', saveK: 1.35, onSave })) { later(0.25, () => flashToss('フォロー！', '#9dffcf')); return; }
+  }
   const cands = [...ORDER.map(k => ({ k, p: H[k].pos })), { k: 'libero', p: libero.position }];
   cands.sort((a, b) => Math.hypot(a.p.x - L.x, a.p.z - L.z) - Math.hypot(b.p.x - L.x, b.p.z - L.z));
-  const who = cands.filter((c, i) => i < 2 || Math.hypot(c.p.x - L.x, c.p.z - L.z) < 3.5).map(c => c.k);
+  const who = cands.filter((c, i) => i < 1).map(c => c.k); // 走るのはいちばん近い1人だけ（2人以上が同じ落下点へ走ると重なって見えた。経験者 2026-12-08）
   if (Math.hypot(me.pos.x - L.x, me.pos.z - L.z) < 3.6) who.push('me');
   if (rally.tutSolo) who.splice(0, who.length, 'me'); // チュートリアルのフライング練習：自分だけ // カバーに入っていれば、自分も拾いに行ける
   rally.cover = { to: new V3(L.x, 0, L.z), tLand: now + tf, who };
@@ -4336,7 +4373,7 @@ function ourDiveMiss(L, tL, def) {
   const ks = ['libero', 'pipe', ...['left', 'right', 'quick'].filter(k => !(def && def[k] && def[k].block))];
   let best = null, bd = 1e9;
   for (const k of ks) { const g = meshOf(k), d = Math.hypot(g.position.x - L.x, g.position.z - L.z); if (d < bd) { bd = d; best = g; } }
-  if (best && bd > 1.1 && bd < 3.6 && !backBall(best, L)) startDive(best, L, tL, true); // 後ろへ抜ける球には後ろ向きに飛び込まない（経験者 2026-12-07）
+  if (best) chaseLost(best, L, tL); // 届かない球も最後まで追う（後ろへ抜ける球には後ろ向きに飛び込まず、走るだけ。経験者 2026-12-07・12-08）
 }
 // 自分がレシーブ（1本目）したとき：2本目はリベロが、3mラインの後ろからトスする（FIVB 13.3.6）
 function myDig(P, fly = false) {
@@ -4667,6 +4704,18 @@ function oppCounter(pLose, why) {
     kn = roleL ? { straight: 'spike_straight', cross: 'spike', inner: 'spike_inner' }[oa.course] : { straight: 'spike', cross: 'spike_rcross', inner: 'spike_rinner' }[oa.course];
     if (!roleL) oa.yaw = m * RIGHT_YAW; // 体の左（+）へ。左利きは右（−）へ
   }
+  // 経験者 2026-12-08「相手のスパイカーはもっとブロックよけたりブロックアウトねらったりフェイントで逃げたりするべき」→「ブロックの枚数で変える」
+  // 0・1枚：ブロックの手が無い・空いたコースへ強打（上の pickCourse。今までどおり）
+  // 2枚：4割はブロックの外の手を狙ってはじき出す（ブロックアウト狙い）、1割強はフェイント。3枚以上：4割はフェイントでブロックの後ろへ落とし、3割は外の手を狙う
+  // 乱数を増やすと試合の流れ（点検の再現）が変わるので、どれにするかは打つ位置とトスの数字から決める。左利き（#9）のフェイントの形は無いので、外の手を狙う
+  oa.tactic = 'hit';
+  if (oa.wing || back) {
+    const D = rally.def, nb = ['left', 'quick', 'right', 'me'].filter(k => D[k] && D[k].block).length, hs = Math.abs(Math.sin(ax * 91.7 + tSet * 37.3) * 1000) % 1;
+    oa.tactic = nb >= 3 ? (hs < 0.4 ? 'feint' : hs < 0.7 ? 'tool' : 'hit') : nb === 2 ? (hs < 0.4 ? 'tool' : hs < 0.52 ? 'feint' : 'hit') : 'hit';
+    if (oa.tactic === 'feint' && (atk.lefty || back)) oa.tactic = back ? 'hit' : 'tool'; // バックアタックのフェイントは形が無いので打つ
+    if (oa.tactic === 'feint') { kn = 'spike_feint'; oa.course = null; }
+    if (window.__oppTactic) oa.tactic = window.__oppTactic, kn = oa.tactic === 'feint' && !atk.lefty ? 'spike_feint' : kn; // 点検用
+  }
   // 打つ瞬間に手の前へボールが来る位置（相手は +z を向いている。体の左＝+x）。左利きは横を反対に
   const kb = SPIKE_BALL[kn] || SPIKE_BALL.spike, bx = m * kb[0], cs = Math.cos(oa.yaw), sn = Math.sin(oa.yaw);
   oa.off = { x: bx * cs + kb[1] * sn, z: -bx * sn + kb[1] * cs }; oa.clip = atk.lefty ? lefthand(kn) : kn; oa.kn = kn;
@@ -4675,6 +4724,19 @@ function oppCounter(pLose, why) {
   SND.touch();
   alignToBall(oppSetter, S, false); tossLink(oppSetter, velTo(S, A, tSet), Math.hypot(A.x - S.x, A.z - S.z));
   launch(S, velTo(S, A, tSet), tSet, () => resolveOppSpike(clamp(pLose + K.dL, 0.1, 0.9), why));
+}
+// 相手のフェイント（経験者 2026-12-08「フェイントで逃げたりするべき」）：ブロックの手の上をふわっと越して、ブロックの後ろ（ネットから1〜2.8m）へ落とす。
+// 拾いに走るのは、ブロックに跳ばなかった人（リベロ・後衛・跳ばなかった前衛）。ブロックアウトを拾うのと同じく、間に合う1人がその高さで使える形で拾う。間に合わなくても最後まで追う
+function oppFeint(P, def) {
+  rally.track = true; SND.touch(); flashToss('フェイント！', '#ffe9a8');
+  const L = new V3(clamp(P.x + rand(-1.2, 1.2), -4.2, 4.2), BALL_R, rand(1.0, 2.8)), tf = 0.95;
+  const C = [libero, H.pipe.mesh, ...['left', 'right', 'quick'].filter(k => !(def && def[k] && def[k].block)).map(k => H[k].mesh)].filter(g => g && g.visible);
+  const lost = () => pointTo('opp', 'フェイント', 'ブロックの後ろに落とされた。ブロックに跳ばない人が前を空けないように');
+  const onSave = () => { game.stats.feintSaves = (game.stats.feintSaves || 0) + 1; flashMsg('フェイントを拾った！', 'もう一度トスを上げよう', '#9dffcf'); rally.def = null; rally.oppAtk = null; doPass([0.25, 0.45, 0.3], 0); };
+  game.stats.oppFeints = (game.stats.oppFeints || 0) + 1;
+  if (blockOutChase(P, L, tf, 1, lost, { C, tag: 'feint', saveK: 1.3, onSave })) return;
+  let g = null, bd = 1e9; for (const c of C) { const d = Math.hypot(c.position.x - L.x, c.position.z - L.z); if (d < bd) { bd = d; g = c; } }
+  chaseLost(g, L, now + tf); toFloor(P, L, tf, lost);
 }
 function resolveOppSpike(pLose, why) {
   SND.spike();
@@ -4697,13 +4759,16 @@ function resolveOppSpike(pLose, why) {
   if (!setterFront() && me.pos.z < 1.3 && Math.abs(me.pos.x - P.x) < 0.9 && me.y >= JUMP_H * 0.5) { backRowBlockFault(P); return; }
   // 相手もまれにアンテナに当てる
   if (Math.abs(P.x) > 3 && grnd() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
+  const oa = rally.oppAtk, tactic = oa && oa.tactic;
+  if (tactic === 'feint') { oppFeint(P, def); return; } // フェイント：ブロックの上を越して後ろへ落とす（経験者 2026-12-08）
   const nE = n * courseShade(rally.oppAtk && rally.oppAtk.course ? rally.oppAtk.courseCov : null); // 空いたコースへ打たれたら、ブロックの効きが少し弱まる（2026-12-06）
   const pBlock = nE * 0.11 + (meBlock ? 0.08 : 0);
   const pL = clamp(pLose + (inPos ? -0.12 : 0.08) - nE * 0.05, 0.1, 0.9);
   const r = grnd();
   const pOneTouch = n > 0 ? 0.12 + 0.06 * nE + (meBlock ? 0.05 : 0) : 0;
-  if (grnd() < blockOutChance(n, 0.6, P.x)) {
-    blockOutFly(P, 1, () => pointTo('opp', 'ブロックアウト', meBlock ? 'あなたのブロックに当たって外へ出た。外側の手は内側へ向けよう' : `${n}枚ブロックに当たって外へ出た`));
+  const pBO = blockOutChance(n, 0.6, P.x), tool = tactic === 'tool' && n > 0; // tool：ブロックの外の手を狙って打った（経験者 2026-12-08「ブロックアウトねらったり」）
+  if (grnd() < (tool ? Math.max(0.4, pBO) : pBO)) {
+    blockOutFly(P, 1, () => pointTo('opp', 'ブロックアウト', tool ? (meBlock ? 'あなたの外側の手を狙われた。外側の手は内側へ向けて、ボールをコートの中へ落とそう' : `${n}枚ブロックの外側の手を狙われた`) : meBlock ? 'あなたのブロックに当たって外へ出た。外側の手は内側へ向けよう' : `${n}枚ブロックに当たって外へ出た`));
   } else if (grnd() < pOneTouch) {
     // ワンタッチ：ブロックの接触は打数に数えない（FIVB 14.4.1）。勢いが落ちて高く上がり、後衛が拾う
     rally.track = true;
@@ -4748,8 +4813,10 @@ function resolveOppSpike(pLose, why) {
     let ovr = false;
     const a = fly ? rand(0, Math.PI * 2) : 0;
     if (fly && Math.sin(a) > 0.35) { fly = false; ovr = true; D = new V3(c.p.x + Math.cos(a) * 0.2, rand(1.65, 1.85), c.p.z - 0.2); } // 後ろ（コートの奥）へ抜ける球は後ろ向きに飛び込まず、頭の上を通るところをオーバーで取る（経験者 2026-12-07）
-    const tS = spikeT(P, D, SPIKE_DIG_V); // 段5：トップ男子の強打の速さ（前は0.45秒）
-    if (ovr) recvClip(c.g, D, now + tS, 'recv', c.p); else if (fly) { D = new V3(clamp(c.p.x + Math.cos(a) * 1.7, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * 1.7, 0.8, 8.6)); startDive(c.g, D, now + tS); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
+    let tS = spikeT(P, D, SPIKE_DIG_V); // 段5：トップ男子の強打の速さ（前は0.45秒）
+    const fd = 1.6 + 0.7 * Math.abs(Math.sin(a * 3)); // 飛び込む距離 1.6〜2.3m（2m より遠いと片手）。乱数を増やさず向きから決める
+    if (fly) tS = Math.max(tS, DIVE_REACT + 0.27); // 打たれてから反応して飛ぶ（経験者 2026-12-08「スパイクが来る前に選手がフライングをしてレシーブしてる」）ので、飛び込んで届く間がある球だけ
+    if (ovr) recvClip(c.g, D, now + tS, 'recv', c.p); else if (fly) { D = new V3(clamp(c.p.x + Math.cos(a) * fd, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * fd, 0.8, 8.6)); startDive(c.g, D, now + tS, false, DIVE_REACT); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
     launch(P, velTo(P, D, tS), tS, () => {
       flashMsg(fly ? 'フライングで拾った！' : ovr ? 'オーバーで拾った！' : 'ナイスレシーブ！', `${c.name}が拾った。もう一度トスを上げよう`, '#9dffcf');
       rally.def = null; rally.oppAtk = null;
@@ -5984,7 +6051,7 @@ function update(dt) {
     if (b.jumpT !== b._clipT) {
       b._clipT = b.jumpT; b._jumpH = 0.87;
       const atkJump = rally.phase === 'defense' && rally.oppAtk && (b === rally.oppAtk.b || b.decoy); // スパイクの跳び・囮の跳びは別の動き
-      if (atkJump && b === rally.oppAtk.b) b._jumpH = spikeJump(rally.oppAtk.y || 3.42);
+      if (atkJump && b === rally.oppAtk.b) b._jumpH = spikeJump(rally.oppAtk.y || 3.42, rally.oppAtk.kn || 'spike'); // フェイントは指先で触れるので、手が高いぶん低く跳ぶ
       if (b.jumpT > now - 0.05 && !atkJump) { blockClip(b.mesh, goal - (b._xRest ?? b.x), b.jumpT); b._jumpH = BLOCK_JUMP_H; }
     }
     const u = (now - b.jumpT) / 0.37; b.y = Math.abs(u) < 1 ? (b._jumpH || 0.87) * (1 - u * u) : 0;
