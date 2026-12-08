@@ -6,13 +6,14 @@
 //   ふつうの得点          ＝ イベント歓声２ ＋ 少し拍手
 //   大盛り上がり（段階2）  ＝ イベント歓声１ ＋ 拍手
 //   最大（段階3：ドシャット・スーパーレシーブ・とても長いラリー）
-//                         ＝ 高校男子バレー応援（体育館がわき立つ声）に イベント歓声１ を重ねる ＋ 拍手
+//                         ＝ イベント歓声１ に イベント歓声２ を重ねる ＋ 長めの拍手
+//   （高校男子バレー応援・高校男子バレー２は 林さん「この音声が微妙だからなしで」で外した）
 //   ラリー中の「おおっ」    ＝ 効果音ラボ「スタジアムの歓声2」の頭
 //   相手の得点の「あぁ…」  ＝ 同じ音を少し低く
-//   ざわめき              ＝ 高校男子バレー２（本物の体育館）をくり返す。ラリーが続くと大きく
+//   ざわめき              ＝ 効果音ラボ「スタジアムのざわめき」をくり返す。ラリーが続くと大きく
 // 録音が1つも読めないときは、v2 の合成の声にもどる
 
-import CLIPS from './20261209_crowd_clips_v2.js?v=1';
+import CLIPS from './20261209_crowd_clips_v2.js?v=2';
 import { buildCrowdSounds as buildSynth } from './20261209_arena_crowd_sound_v2.js?v=20261209b';
 
 export function buildCrowdSounds(ac, dest, opts = {}) {
@@ -40,13 +41,13 @@ export function buildCrowdSounds(ac, dest, opts = {}) {
   }
 
   let amb = null, ambWant = false, tens = 0;
-  const ambLevel = () => (opts.ambVol ?? 0.45) * (1 + tens * 1.2); // 体育館の録音は小さめに録れているので v3（0.22）より上げる
+  const ambLevel = () => (opts.ambVol ?? 0.22) * (1 + tens * 1.4);
   function ambience(on) {
     ambWant = on;
     if (on && !amb) {
-      if (!buf.gym) { ready.then(() => ambWant && buf.gym && ambience(true)); return; }
-      const b = buf.gym, s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = b; s.loop = true; s.loopStart = 0.3; s.loopEnd = Math.max(1.3, b.duration - 0.3);
+      if (!buf.buzz) { ready.then(() => ambWant && buf.buzz && ambience(true)); return; }
+      const b = buf.buzz, s = ac.createBufferSource(), g = ac.createGain();
+      s.buffer = b; s.loop = true; s.loopStart = Math.min(0.5, b.duration * 0.1); s.loopEnd = Math.max(s.loopStart + 1, b.duration - 0.5);
       g.gain.value = 0; s.connect(g).connect(master); s.start(0, s.loopStart); g.gain.linearRampToValueAtTime(ambLevel(), ac.currentTime + 1.2); amb = { s, g };
     } else if (!on && amb) {
       const p = amb; amb = null; const t = ac.currentTime; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0, t + 0.8); p.s.stop(t + 0.9);
@@ -58,10 +59,10 @@ export function buildCrowdSounds(ac, dest, opts = {}) {
     ready, master,
     buffers: { get cheer() { return buf.cheer || buf.big || null; }, get ooh() { return buf.oh || null; }, raw: buf }, // ゲーム本体は v2 の名前で「音ができたか」を見る
     cheer(level = 1) {
-      if (level >= 3 && buf.ouen) {
-        const p = play('ouen', { vol: 1.5, rate: rr(0.98, 1.02), len: 9, fade: 2.5 });
-        play('big', { vol: 0.75, len: 5, fade: 2 });
-        play('applause', { vol: 0.6, at: 2.5, len: 4, fade: 1.5 });
+      if (level >= 3 && buf.big) {
+        const p = play('big', { vol: 1.1, rate: rr(0.98, 1.02), len: 8, fade: 2.5 });
+        play('cheer', { vol: 0.7, rate: rr(1.02, 1.06), at: 0.3, len: 5, fade: 2 });
+        play('applause', { vol: 0.65, at: 2.0, len: 5, fade: 2 });
         return p;
       }
       if (level >= 2 && buf.big) {

@@ -3096,7 +3096,7 @@ function arenaSound() {
   if (!arenaOn) return null;
   if (!ARENA_SND && !arenaSndLoading) {
     arenaSndLoading = true;
-    import('./assets/20261209_arena_crowd_sound_v4.js?v=1') /* v4＝無料効果音で遊ぼう！の体育館の録音（経験者 2026-12-09「他のサイトにして」） */.then(m => { ARENA_SND = m.buildCrowdSounds(ac(), outNode(null, 0.35), { mobile: IS_TOUCH }); if (CROWD && arenaOn) ARENA_SND.ambience(true); }).catch(() => {});
+    import('./assets/20261209_arena_crowd_sound_v4.js?v=2') /* v4＝無料効果音で遊ぼう！のイベント歓声＋効果音ラボ（経験者 2026-12-09。体育館の録音3つは「微妙だからなしで」で外した） */.then(m => { ARENA_SND = m.buildCrowdSounds(ac(), outNode(null, 0.35), { mobile: IS_TOUCH }); if (CROWD && arenaOn) ARENA_SND.ambience(true); }).catch(() => {});
   }
   return ARENA_SND;
 }
