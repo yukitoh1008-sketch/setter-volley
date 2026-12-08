@@ -150,6 +150,40 @@
     .card.wide{padding:12px 18px} .scr{font-size:20px;margin-bottom:6px} .card .lead{margin-bottom:6px}
     .posGrid,.menuGrid{gap:8px;margin:4px 0} .posGrid button,.menuGrid button{padding:8px 12px;gap:2px}
     .posGrid button b,.menuGrid button b{font-size:17px} .btns{margin-top:8px} .logo{font-size:40px} .logo span{font-size:54px} .tap{margin-top:18px} }
+  /* 作戦ボード（2026-12-08） */
+  .pbCard{width:min(1100px,96vw)!important;max-width:none!important}
+  .pbTabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .pbTabs button{font-size:14px;padding:6px 12px}
+  .pbTabs button.tuned::after{content:"・調整";font-size:11px;opacity:.8}
+  .pbCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 18px}
+  .pbCol h3{margin:6px 0 4px}
+  .pbRow{display:flex;align-items:center;gap:3px;margin:3px 0}
+  .pbRow.hid .pbName{opacity:.45}
+  .pbS{font-size:12px;padding:3px 5px;min-width:24px;flex:none;background:rgba(255,255,255,.05);color:#cfc6b2;border:1px solid rgba(239,230,210,.2);box-shadow:none}
+  .pbS.on{color:#e2c487;border-color:#c9a45c}
+  .pbS:disabled{opacity:.3}
+  .pbName{flex:1;min-width:0;font-size:14px;padding:4px 6px;background:rgba(0,0,0,.35);color:#efe6d2;border:1px solid rgba(239,230,210,.2);border-radius:2px}
+  .pbTune{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-top:6px}
+  #pbCv{background:rgba(0,0,0,.25);border:1px solid rgba(239,230,210,.15);max-width:100%}
+  .pbCtl{flex:1;min-width:280px}
+  .pbLbl{margin:10px 0 4px;font-size:14px}
+  .pbLbl small{color:#948a76}
+  .pbRng{width:100%;-webkit-appearance:none;appearance:none;height:10px;border-radius:5px;background:rgba(255,255,255,.12);outline:none}
+  .pbRng::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#efe6d2;border:2px solid #222}
+  .pbFull{position:relative;height:8px;border-radius:4px;opacity:.45;margin-top:4px}
+  .pbFull span{position:absolute;top:-3px;height:14px;border:1px solid #efe6d2;border-radius:3px;box-sizing:border-box}
+  .pbFull i{position:absolute;top:-5px;width:3px;height:18px;margin-left:-1px;background:#fff}
+  .pbFullL{display:flex;justify-content:space-between;font-size:11px;color:#948a76;margin-bottom:6px}
+  .pbNum{margin-top:10px;font-size:13px} .pbNum td{padding:2px 12px 2px 0}
+  .pbNum select.pbName{width:100%}
+  .pbCombo{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:6px 0;border:1px solid rgba(239,230,210,.16);background:rgba(255,255,255,.03)}
+  .pbCombo div{flex:1} .pbCombo small{display:block;color:#b9b09c;font-size:12px}
+  .pbOrd{margin:4px 0 6px 20px;padding:0;font-size:13px} .pbOrd small{color:#948a76}
+  .pbWarn{margin:8px 0;padding:6px 10px;border:1px solid #c8361f;color:#f0b5a8;font-size:13px;background:rgba(200,54,31,.1)}
+  .pbMakeCv{cursor:crosshair;touch-action:none}
+  .pbWide{display:block;width:100%;box-sizing:border-box}
+  .pbRot{border-collapse:collapse;font-size:13px} .pbRot td{padding:4px 10px;text-align:center;border:1px solid rgba(239,230,210,.15)}
+  .pbRot td.ok{color:#e2c487} .pbRot td.ng{color:#e0533a}
   /* ===== スマホ（タッチ操作） ===== */
   .touch-only{display:none}
   body.touch .touch-only{display:revert}
@@ -285,6 +319,7 @@
 <div id="replayUI" class="hidden"><div class="bar top"></div><div class="bar bot"></div><div class="rpMark">● REPLAY</div><div id="rpCap"></div><div id="rpSpd"></div><div class="rpSkip">タップ／キーでスキップ</div></div>
 <div id="tutBox" class="hidden"></div>
 <div id="tutOver"></div>
+<div id="playbook" class="overlay menu hidden"><div class="card wide pbCard" id="pbCard"></div></div>
 <div id="rotate" class="overlay hidden"><div>スマホを<b>横向き</b>にしてください<br><span style="font-size:14px;color:#bbb">（縦向きだと画面が狭すぎます）</span></div></div>
 <!-- 試合以外の画面（経験者 2026-12-08「アプリの試合以外の部分を作ろう」）。画面の分け方は 20261208_試合以外の画面の整理_v1.md -->
 <div id="title" class="overlay menu boot">
@@ -317,6 +352,7 @@
       <button data-k="戦" data-go="prep"><b>実践</b><small>試合をする</small></button>
       <button data-k="録" data-go="records"><b>記録</b><small>試合の成績</small></button>
       <button data-k="鑑" data-go="zukan"><b>図鑑</b><small>用語とコツ</small></button>
+      <button data-k="策" data-go="playbook"><b>作戦ボード</b><small>トスの並び・名前・テンポを自分好みに</small></button>
     </div>
     <div class="btns"><button class="sub back" data-go="home">← ポジション選び</button><button class="sub" data-go="howto">遊び方</button><button class="sub" data-go="settings">設定</button></div>
   </div>
@@ -993,6 +1029,7 @@ function legIK(M, k, Tg) {
   const Hh = th.getWorldPosition(_ik[0]), K = ca.getWorldPosition(_ik[1]), A = ft.getWorldPosition(_ik[2]);
   const l1 = Hh.distanceTo(K), l2 = K.distanceTo(A), d = clamp(Hh.distanceTo(Tg), Math.abs(l1 - l2) + 1e-3, (l1 + l2) * 0.995);
   const kh = _ik[3].subVectors(Hh, K), ka = _ik[4].subVectors(A, K), ax = _ik[5].crossVectors(kh, ka);
+  if (!window.__ikOld && ax.lengthSq() < 1e-6 * kh.lengthSq() * ka.lengthSq()) { const B = M.map['ball_' + k]; if (B) { const fw = B.getWorldPosition(_ik[6]).sub(A); fw.y = 0; if (fw.lengthSq() > 1e-8) ax.crossVectors(kh, _ik[7].copy(ka).addScaledVector(fw.normalize(), -0.05)); } } /* 脚がまっすぐ伸びきっていると曲げる向きが決まらず、ひざが曲がらないまま足を運んでいた。つま先の向きへひざを出す向きで曲げる（経験者 2026-12-08 点検：その場で向きを変える1歩で、脚が棒のまま床をすっていた） */
   if (ax.lengthSq() > 1e-12) { ax.normalize(); const cur = kh.angleTo(ka), des = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1)); rotWorld(ca, _ikq[0].setFromAxisAngle(ax, des - cur)); } // ひざの曲げ
   ft.getWorldPosition(A); th.getWorldPosition(Hh);
   const u1 = _ik[6].subVectors(A, Hh).normalize(), u2 = _ik[7].subVectors(Tg, Hh).normalize();
@@ -1118,8 +1155,8 @@ function plantStep(M, k, S, P, other, T) {
   if (P.tp) { P.x = A.x; P.z = A.z; P.yw = footYaw(M, k); P.st = null; P.tp = false; } /* 点の間の並び直しなどで体が瞬間移動したら（1コマで30cm以上）、足もその場に置き直す。前の場所から1歩で運ぶと、止まっているのに足が1コマ20cm床をすべっていた。離れた量で決めると、ゆっくり止まるときの大きな1歩まで置き直してしまう */
   if (P.st == null && (Math.hypot(A.x - P.x, A.z - P.z) > PLANT_GAP || (P.yw != null && Math.abs(wrapA(P.yw - footYaw(M, k))) > 0.6)) && !(other && other.st != null)) { P.st = T; P.fx = P.x; P.fz = P.z; P.fyw = P.yw ?? footYaw(M, k); } // 片足ずつ踏みかえる
   if (P.st != null) {
-    const q = clamp((T - P.st) / PLANT_STEP, 0, 1), e = q * q * (3 - 2 * q);
-    legIK(M, k, new V3(P.fx + (A.x - P.fx) * e, A.y + up + 0.06 * Math.sin(Math.PI * q), P.fz + (A.z - P.fz) * e)); rotFootYaw(M, k, wrapA(P.fyw - footYaw(M, k)) * (1 - e));
+    const q = clamp((T - P.st) / PLANT_STEP, 0, 1), qh = window.__plantOld ? q : Math.min(1, q / 0.75), e = qh * qh * (3 - 2 * qh); /* 横の運びは1歩の最初の75%で終え、残りはまっすぐ下ろす。なぜ：経験者 2026-12-08 点検（すべり悪化）。下りきる直前まで横へ動いていたため、床すれすれで最後の見張りに止められ、あとで30cm引きずって戻していた */
+    legIK(M, k, new V3(P.fx + (A.x - P.fx) * e, A.y + up + (window.__plantOld ? 0.06 : clamp(0.25 * Math.hypot(A.x - P.fx, A.z - P.fz), 0.06, 0.14)) * Math.sin(Math.PI * q), P.fz + (A.z - P.fz) * e)); /* 大きな1歩ほど高く上げる（2026-12-08 点検：その場で90°向きを変える57cmの1歩でも6cmしか上げず、つま先が床すれすれのまま運ばれていた） */ rotFootYaw(M, k, wrapA(P.fyw - footYaw(M, k)) * (1 - e));
     if (q >= 1) { P.x = A.x; P.z = A.z; P.yw = footYaw(M, k); P.st = null; }
   } else { legIK(M, k, new V3(P.x, A.y + up, P.z)); if (P.yw != null) rotFootYaw(M, k, wrapA(P.yw - footYaw(M, k))); }
   { const F = M.map['foot_' + k].getWorldPosition(_fyA); P.sx = F.x; P.sz = F.z; } // 実際に見えている足の位置（離すときに使う）
@@ -1138,7 +1175,8 @@ function footFinal(g, M) {
     const release = () => { S.on = false; S.rel = T; S.ox = S.x - A.x; S.oz = S.z - A.z; S.dy = S.yw != null ? wrapA(S.yw - yw) : 0; S.rd = clamp(Math.hypot(S.ox, S.oz) / 3, 0.08, 0.16); };
     if (S.on && (!ground || low > FOOT_FLOOR + 0.02 || Math.hypot(S.x - A.x, S.z - A.z) > 0.4)) release();
     const fading = S.rel != null && T >= S.rel && T - S.rel < S.rd;
-    if (!S.on && !fading && ground && fresh && fd[k][2] < FOOT_FLOOR + 0.012 && low < FOOT_FLOOR + 0.012) {
+    const stepping = !window.__plantOld && ud.gl && ud.gl[k] && ud.gl[k].pl && ud.gl[k].pl.st != null; /* 置いた足の踏みかえ（plantStep）の途中は止めない。なぜ：2026-12-08 点検。踏みかえの1歩を床すれすれで止めてしまい、あとで45cm引きずって戻していた */
+    if (!S.on && !fading && !stepping && ground && fresh && fd[k][2] < FOOT_FLOOR + 0.012 && low < FOOT_FLOOR + 0.012) {
       const rise = Math.max(0, low - fd[k][2]), mv = Math.hypot(A.x - fd[k][0], A.z - fd[k][1]);
       if (mv > 0.025 + 3 * rise) { S.on = true; S.x = fd[k][0]; S.z = fd[k][1]; S.yw = fd[k][3]; S.rel = null; }
     }
@@ -2023,8 +2061,8 @@ const H = {
            atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.30 },
   right: { name: 'ライト',   key: '3', home: new V3(4.0, 0, 4.4),
            prep: () => setterFront() ? new V3(4.2, 0, 8.0) : new V3(5.4, 0, 4.8),
-           atk:  () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6), ft: 1.0 },
-  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 8.0), atk: () => new V3(-0.8, 3.32, 3.6), ft: 1.05 },
+           atk:  () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.6, 3.42, 0.6), ft: 1.0 },
+  pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 8.0), atk: () => new V3(-0.8, 3.32, 2.5), ft: 1.05 },
 };
 const ORDER = ['left', 'quick', 'right', 'pipe'];
 // ================= トスの種類 =================
@@ -2045,8 +2083,8 @@ const VARS = {
     rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
   },
   right: {
-    open: { name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.7, 3.42, 0.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 3.6) : new V3(3.6, 3.42, 0.6) },
+    open: { back: () => setterFront(), name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.7, 3.42, 0.6) },
+    par:  { back: () => setterFront(), name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.6, 3.42, 0.6) },
     // Cセミ＝セッターの後ろ、CクイックとDクイックの間（前衛のときだけ）。Cクイックの囮の一拍あと
     semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
     // レフト側のセミ（移動時間差）：ライトがミドルの囮（AかB）の後ろを回ってレフト側へ入り、セミを打つ（経験者が見せてくれた動画、2026-12-04。ライトが前衛のときだけ）
@@ -2056,16 +2094,18 @@ const VARS = {
     lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
   },
   pipe: {
-    open: { name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.32, 3.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.45, offTol: 0.6, pos: () => new V3(-0.8, 3.32, 3.6) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
+    // バックアタックの打点（経験者 2026-12-08「バックアタックのトスは普通アタックラインより50cmくらい前だよ」）：前は3.3〜3.6m（3mラインより後ろ）で打っていた。
+    //   ボールはネットから2.5m（3mラインの50cm前）。踏み切りは3mラインの後ろ（打点の約1.1m後ろ＝3.6m）で、空中で前へ流れて打つ。バックブロードは前へ流れないので2.85m（踏み切り3.1m）
+    open: { back: true, name: 'オープン', tempo: '高い', ft: 1.3, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-0.8, 3.32, 2.5) },
+    par:  { back: true, name: '平行', tempo: '中くらい', ft: 0.93, lead: 0.45, offTol: 0.6, pos: () => new V3(-0.8, 3.32, 2.5) }, // クイックの囮のあとに打つリズムを保つ（クイックと一緒に0.12秒早めた）
     // バックレフト：後衛の左（3mラインの後ろ）から打つバックアタック。レフトの選手と重ならないよう少し内側
     // ビック（経験者 2026-12-04）：後衛のファーストテンポ。クイックと同じ時刻に踏み切り、前へ跳ぶぶん打つのはクイックより0.12秒遅い。打つ横の位置は各クイックの真後ろ
-    bickA: { name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.32, 3.3) },
-    bickB: { name: 'Bビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.51, ft: 0.48, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.32, 3.3) },
-    bickC: { name: 'Cビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.32, 3.3) },
+    bickA: { back: true, name: 'Aビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.32, 2.5) },
+    bickB: { back: true, name: 'Bビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.51, ft: 0.48, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.32, 2.5) },
+    bickC: { back: true, name: 'Cビック', tempo: '速い', lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, own: true, rise: 0.45, ft: 0.42, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.32, 2.5) },
     // バックブロード：パイプの位置あたりから右（セッターの後ろ側）へ流れながら、3mラインの後ろで片足踏み切り。via＝3mラインを越えない道筋
-    bbroad: { name: 'バックブロード', tempo: '速め', ft: 0.75, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, own: true, rise: 0.45, drift: 1.0, via: T => new V3(T.x - 1.6, 0, 5.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.2, -2.8, 3.8), 3.20, 3.3) },
-    bleft: { name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.32, 3.6) },
+    bbroad: { name: 'バックブロード', tempo: '速め', ft: 0.75, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, own: true, rise: 0.45, drift: 1.0, via: T => new V3(T.x - 1.6, 0, 5.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.2, -2.8, 3.8), 3.20, 2.85) },
+    bleft: { back: true, name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.32, 2.5) },
   },
   quick: {
     A: { name: 'Aクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
@@ -2082,6 +2122,7 @@ const VARS = {
   },
 };
 const VAR_ORDER = { left: ['open', 'par', 'semi', 'bsemi', 'B', 'rsemi'], right: ['open', 'par', 'semi', 'C', 'lsemi'], pipe: ['open', 'par', 'bleft', 'bickA', 'bickB', 'bickC', 'bbroad'], quick: ['A', 'B', 'C', 'D', 'broad', 'solo'] };
+for (const k in VARS) for (const id in VARS[k]) VARS[k][id].kid = id; // kid＝動きの種類。自作のトス（作戦ボード）は、もとにしたトスの kid を受けつぐ（ブロード・セミのカーブなど、動きの決まりを種類の名前で見ている所がそのまま効く。2026-12-08）
 // ================= サイン（作戦） =================
 // サーブの前に作戦を決めると、4人の種類がまとめて決まる。サインの「本命」へ上げると、
 // 全員が同じリズムで入るので精度とタイミングに少し余裕が出る。パスが上がってから変えると、その本は効かない
@@ -2108,11 +2149,15 @@ function setSign(id, quiet = false) {
 }
 // 使える種類（ライトのセミは前衛のときだけ）
 // 助走の行き先（踏み切る位置）。ブロードは打点より横流れの分だけ手前で踏み切る
-const takeoffOf = (vd, hit) => new V3(hit.x - (vd.drift || 0), 0, hit.z + 0.35);
+// back＝後衛から打つバックアタック（true か、ライトのように後衛のときだけ true を返す関数）。前へ流れて打つので、踏み切りは打点の約1.1m後ろ（3mラインの後ろ）。
+// なぜ：打点を3mラインの50cm前に直したら（経験者 2026-12-08）、囮で跳ぶパイプが線の前で踏み切っていた。打つ人は planSpike で同じ所に合わせ直す
+const BACK_PRE = 0.77; // 0.77＝打点の35cm後ろからさらに後ろへ（ボールが体の0.52m前＋空中で前へ流れる半分の0.6m −0.35m）
+const isBackVar = vd => !!vd.back && !vd.drift && (typeof vd.back === 'function' ? vd.back() : true);
+const takeoffOf = (vd, hit) => new V3(hit.x - (vd.drift || 0), 0, hit.z + 0.35 + (isBackVar(vd) ? BACK_PRE : 0));
 // 同じ打点を2人で取り合わない：相手がその打点の種類を選んでいるあいだは、こちらはその種類を選べない
 const CLASH = { left: { semi: ['right', 'lsemi'], rsemi: ['right', 'semi'], B: ['quick', 'B'] }, right: { lsemi: ['left', 'semi'], semi: ['left', 'rsemi'], C: ['quick', 'C'] }, quick: { B: ['left', 'B'], C: ['right', 'C'] } };
 const usable = (k, v) => !!VARS[k][v] && !(VARS[k][v].frontOnly && setterFront());
-const clashOf = (k, v) => { const c = (CLASH[k] || {})[v]; return !!c && !!game.vars && game.vars[c[0]] === c[1] && usable(c[0], c[1]); };
+const clashOf = (k, v) => { const c = (CLASH[k] || {})[v]; if (VARS[k][v] && VARS[k][v].my) return !!game.vars && ORDER.some(o => o !== k && game.vars[o] && usable(o, game.vars[o]) && pbNear(k, v, o, game.vars[o])); return !!c && !!game.vars && game.vars[c[0]] === c[1] && usable(c[0], c[1]); }; // 自作のトスは、打つ所とテンポでぶつかりを調べる
 const varsOf = k => VAR_ORDER[k].filter(v => usable(k, v) && !clashOf(k, v));
 function varDef(k, v = null) {
   let id = v || (game.vars && game.vars[k]) || VAR_ORDER[k][0];
@@ -2127,8 +2172,8 @@ for (const k of ORDER) {
 H.quick.prep = (b = me.pos) => varDef('quick').prep(b);
 // 種類の切り替え。ラリー中（パスが来ている間）なら、その選手の助走もやり直す
 function setVar(k, dir) {
-  const list = varsOf(k); if (list.length < 2) return;
-  const cur = varDef(k).id, i = Math.max(0, list.indexOf(cur));
+  const cur = varDef(k).id, list = varsOf(k).filter(id => !pbHidden(k, id) || id === cur); if (list.length < 2) return; // 作戦ボードで隠した種類は、Q / E の切り替えに出さない
+  const i = Math.max(0, list.indexOf(cur));
   setVarTo(k, list[(i + dir + list.length) % list.length]);
 }
 function setVarTo(k, id, fromSign = false) {
@@ -2146,6 +2191,398 @@ function setVarTo(k, id, fromSign = false) {
   }
   if (!fromSign) { updateSel(); SND.tick(); }
 }
+// ================= 作戦ボード（経験者 2026-12-08「上げるトスについてを編集できる画面をつくりたい」） =================
+// 決めたこと（20261208_トス編集画面の整理_v1.md）：開くのはメニューからだけ。今あるトスの調整は「本物でありえる範囲」だけ。テンポは マイナス→ファースト→セカンド→サード のグラデーションで決める。
+// トスもサインも名前を変えられる（経験者「作ったトスに名前をつけられるようにしよう（今あるトスも名前変更可）」）。相手は、調整したトスも今までどおりに読む。
+// 保存はその端末の中だけ（localStorage の ovd_playbook）。ゲームの元の値は PB_ORIG に残し、保存のたびに元の値から作り直す（調整を重ねても値がずれていかない）
+const PB_KEY = 'ovd_playbook', PB_BASE = new V3(1.0, 0, 1.0); // PB_BASE：Aパスが返る所（セッターがトスする位置の目安）
+const PB_ORIG = {}; for (const k of ORDER) { PB_ORIG[k] = {}; for (const id in VARS[k]) { const v = VARS[k][id]; PB_ORIG[k][id] = { name: v.name, short: v.short, ft: v.ft, pos: v.pos, tempo: v.tempo }; } }
+const PB_ORDER0 = JSON.parse(JSON.stringify(VAR_ORDER)), PB_SIGN0 = SIGNS.map(s => ({ id: s.id, name: s.name })), PB_VARS0 = { left: 'par', right: 'par', pipe: 'par', quick: 'A' };
+const pbEmpty = () => ({ names: {}, order: {}, hidden: {}, def: {}, tune: {}, signOrder: null, signHidden: [], signNames: {}, combos: [], customs: [] }); // combos＝自分で作ったコンビ（サイン）、customs＝自分で作ったトス
+function loadPB() { if (/[?&](check|toss|block|cdef)=1/.test(location.search)) return pbEmpty(); /* 点検は元のトスで（結果を前とくらべるため） */ try { return Object.assign(pbEmpty(), JSON.parse(localStorage.getItem(PB_KEY) || '{}')); } catch (e) { return pbEmpty(); } }
+let PB = loadPB();
+// テンポ：踏み切りがトスより何秒あとか（飛ぶ時間 − 踏み切りから打つまで）。前は「速い・速め・中くらい・高い」の言葉だけだった
+const PB_TEMPO = [[-0.06, 'マイナス', [200, 54, 31]], [0.15, 'ファースト', [232, 132, 58]], [0.75, 'セカンド', [201, 164, 92]], [9, 'サード', [91, 143, 214]]];
+const pbTakeoff = (k, id, ft) => ft - (VARS[k][id].rise || 0.33);
+const tempoOf = t => PB_TEMPO.find(x => t < x[0])[1];
+function tempoColor(t) { // −0.25〜1.5秒を、4つの色のあいだでなめらかに混ぜる
+  const P = [[-0.25, 0], [-0.06, 0], [0.05, 1], [0.15, 1], [0.45, 2], [0.75, 2], [1.0, 3], [1.5, 3]], C = PB_TEMPO.map(x => x[2]);
+  let i = 0; while (i < P.length - 2 && t > P[i + 1][0]) i++;
+  const u = clamp((t - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1), a = C[P[i][1]], b = C[P[i + 1][1]];
+  return `rgb(${a.map((c, j) => Math.round(c + (b[j] - c) * u)).join(',')})`;
+}
+// 本物でありえる範囲（経験者 2026-12-08 の答え）：飛ぶ時間は種類ごとに元の値のまわりだけ。クイックは狭く、オープンは広い
+function pbRange(k, id) {
+  const o = PB_ORIG[k][id], v = VARS[k][id], f = o.ft;
+  const ft = v.quick || v.own && v.fast && f < 0.5 ? [Math.max(0.24, f - 0.06), f + 0.10] : v.fast ? [f - 0.12, f + 0.15] : f < 1.1 ? [f - 0.15, f + 0.25] : [Math.max(1.0, f - 0.3), f + 0.3];
+  return { ft, dx: [-0.6, 0.6], dz: [-0.2, 0.5], zMin: k === 'pipe' ? (VARS[k][id].kid === 'bbroad' ? 2.8 : 2.3) : 0.4 }; // 後衛は踏み切りが3mラインの後ろになる所まで（前へ流れるので打点は線の前でよい）、前衛はネットに近すぎない
+}
+const pbKey = (k, id) => k + '.' + id;
+// ---- 新しいトス（段4。経験者 2026-12-08「新しいトスを作る」）：もとにするトスを選び、打つ所とテンポを変えた自分のトスを作る ----
+// 助走の道筋と跳び方（まっすぐ／背中を回る移動／片足で流れる／一人時間差）は、もとにしたトスのまま。なぜ：動き（Blender の動き・助走の道筋・相手のブロックの読み）は種類ごとに作り込んであり、
+//   もとの動きを借りれば新しいトスでも選手が正しく入れる。違う動きにしたいときは、その動きのトスを「もと」に選ぶ
+// 打つ所はもとの打つ所から横 ±1.8m、ネットからは前衛 0.4〜2.6m・後衛は踏み切りが3mラインの後ろになる所（2.3m）〜4.0m。テンポは動きの種類ごとの「本物でありえる範囲」
+const PB_MAKE_MAX = 12;
+const PB_FRONT = { 'right.open': new V3(3.7, 3.42, 0.6), 'right.par': new V3(3.6, 3.42, 0.6) }; // ライトのオープン・平行は、セッターが前衛のとき後衛の位置になる。作るトスは前衛のときの位置から（ライトが前衛のときだけ使える）
+const pbPos0 = (k, id, b = PB_BASE) => PB_FRONT[pbKey(k, id)] ? PB_FRONT[pbKey(k, id)].clone() : PB_ORIG[k][id].pos(b);
+function pbMakeRange(k, base) {
+  const B = VARS[k][base], f = PB_ORIG[k][base].ft, p = pbPos0(k, base), q = pbPos0(k, base, new V3(PB_BASE.x - 1, 0, PB_BASE.z + 0.4));
+  const cls = B.quick || B.own && B.fast && f < 0.5 ? 'q' : B.fast ? 'f' : 's';
+  return { cls, rel: Math.abs(q.x - p.x) > 0.3, p, // rel＝打つ所がセッターの位置について動く（クイック・セミ）。オープン・平行などはコートの決まった所
+    ft: cls === 'q' ? [0.24, 0.55] : cls === 'f' ? [B.solo ? 0.6 : 0.45, 1.0] : [0.6, 1.9], // 平行・オープンのもとからは、速い平行（0.6秒）〜高いオープン（1.9秒）
+    x: [Math.max(-4.2, p.x - 1.8), Math.min(4.2, p.x + 1.8)], z: k === 'pipe' ? [B.kid === 'bbroad' ? 2.8 : 2.3, 4.0] : [0.4, 2.6] };
+}
+// 自動の名前（経験者の呼び分け：A〜Bの間＝Aセミ、B〜平行＝Bセミ、C〜D＝Cセミ、D〜平行＝Dセミ）。Aはセッターの1m左、Bは2.5m左、Cは0.8m右、Dは2.2m右
+function pbAutoName(k, p, tk) {
+  const rx = p.x - PB_BASE.x, zone = rx < -1.75 ? 'B' : rx < -0.1 ? 'A' : rx < 1.5 ? 'C' : 'D', wL = p.x < -3.0, wR = p.x > 3.0;
+  if (k === 'pipe') return tk < 0.15 ? zone + 'ビック' : wL ? 'バックレフト' : wR ? 'バックライト' : tk < 0.75 ? '速いパイプ' : 'パイプ';
+  if (tk < 0.15) return wL || wR ? (wL ? 'レフト' : 'ライト') + 'の速い平行' : zone + 'クイック';
+  if (tk < 0.75) return wL || wR ? '平行' : rx < -2.5 ? 'Bセミ' : rx < -0.1 ? 'Aセミ' : rx < 2.2 ? 'Cセミ' : 'Dセミ';
+  return wL || wR ? 'オープン' : zone + 'の高いトス';
+}
+function pbMakeVar(c) {
+  const B = VARS[c.k] && VARS[c.k][c.base], O = PB_ORIG[c.k] && PB_ORIG[c.k][c.base]; if (!B || B.my || !O) return null;
+  const R = pbMakeRange(c.k, c.base), ft = clamp(c.ft, R.ft[0], R.ft[1]), x = clamp(c.x, R.x[0], R.x[1]), z = clamp(c.z, R.z[0], R.z[1]), y = R.p.y, rise = B.rise || 0.33;
+  const pos = R.rel ? (b = me.pos) => new V3(clamp(b.x + x - PB_BASE.x, -4.2, 4.2), y, clamp(b.z + z - PB_BASE.z, R.z[0], R.z[1])) : () => new V3(x, y, z);
+  let name = c.name; if (!name) { const a = pbAutoName(c.k, new V3(x, y, z), ft - rise); name = a; for (let n = 2; Object.entries(VARS[c.k]).some(([id, v]) => id !== c.id && v.name === name); n++) name = a + n; }
+  const v = Object.assign({}, B, { my: true, base: c.base, name, short: name, ft, pos, tempo: tempoOf(ft - rise),
+    lead: clamp(B.lead + O.ft - ft, -0.6, 1.3), // 走り出しは、もとのトスと同じ助走の長さになるように（トスが遅いほど遅く走り出す）
+    fast: ft < 0.8, tol: ft < 0.45 ? 0.25 : ft < 0.8 ? 0.3 : undefined, offTol: ft < 0.45 ? 0.45 : ft < 0.8 ? 0.5 : ft < 1.1 ? 0.6 : 0.9, pow: ft >= 1.1 ? 0.93 : undefined }); // 速いトスほど、ずれて打てる幅は狭い（今あるトスと同じ段階）
+  if (c.k === 'right') { v.frontOnly = true; v.back = false; } // ライトの自作トスは前衛のときだけ
+  return v;
+}
+function pbBuildCustoms() { // 保存のたびに作り直す（もとのトスを調整しても、自作トスはもとの元の値から作る）
+  for (const k of ORDER) for (const id of Object.keys(VARS[k])) if (VARS[k][id].my) { delete VARS[k][id]; delete PB_ORIG[k][id]; }
+  for (const c of PB.customs || []) { const v = pbMakeVar(c); if (!v) continue; VARS[c.k][c.id] = v; PB_ORIG[c.k][c.id] = { name: v.name, short: v.short, ft: v.ft, pos: v.pos, tempo: v.tempo }; }
+}
+const pbCustomIds = k => (PB.customs || []).filter(c => c.k === k && VARS[k][c.id]).map(c => c.id);
+// 自作トスは、ほかの人が選んでいる種類と打つ所が90cmより近く、踏み切りもほぼ同じ時刻なら選べない（同じ所に2人が入らない）
+function pbNear(k1, v1, k2, v2) {
+  const a = VARS[k1][v1], b = VARS[k2][v2]; if (!a || !b) return false;
+  const p = a.pos(PB_BASE), q = b.pos(PB_BASE);
+  return Math.hypot(p.x - q.x, p.z - q.z) < 0.9 && Math.abs((a.ft - (a.rise || 0.33)) - (b.ft - (b.rise || 0.33))) < 0.2;
+}
+// 動きの言葉（もとにしたトスから）
+const pbMoveText = B => B.cross ? 'セッターの背中を回って入る（移動）' : B.drift ? '片足で踏み切り、横へ流れながら打つ' : B.solo ? '跳ぶふりをして、一拍おいて本当に跳ぶ（一人時間差）' : B.kid === 'semi' && B === VARS.left.semi ? '外から回って内へ切り込む' : B.via ? '回りこんで入る' : 'まっすぐ入る';
+let pbMake = null; // 作っている／直しているトス（null＝一覧）
+function makeHTML() {
+  const L = PB.customs || [];
+  if (!pbMake) {
+    let h = `<p class="lead">もとにするトスを選んで、打つ所とテンポを変えた自分のトスを作る。助走と跳び方は、もとにしたトスと同じ。作ったトスは試合の Q / E（スマホははじく向き）・並び・コンビにそのまま出る。</p>`;
+    h += L.length ? L.map(c => { const v = VARS[c.k][c.id]; if (!v) return ''; const tk = v.ft - (v.rise || 0.33); return `<div class="pbCombo"><div><b>${pbEsc(v.name)}</b><small>${H[c.k].name}・<span style="color:${tempoColor(tk)}">${tempoOf(tk)}</span>・もと：${pbEsc(PB_ORIG[c.k][c.base].name)}</small></div><button class="pbS" data-pbm="edit" data-arg="${c.id}">直す</button><button class="pbS" data-pbm="del" data-arg="${c.id}">消す</button></div>`; }).join('') : `<p class="lead" style="opacity:.7">まだ作ったトスはない。</p>`;
+    h += L.length < PB_MAKE_MAX ? `<div class="pbTabs">${ORDER.map(k => `<button class="mode on" data-pbm="new" data-arg="${k}">${H[k].name}のトスを作る</button>`).join('')}</div>` : `<p class="lead">作れるのは${PB_MAKE_MAX}本まで。</p>`;
+    return h;
+  }
+  const c = pbMake, R = pbMakeRange(c.k, c.base), B = VARS[c.k][c.base];
+  return `<p class="lead">${H[c.k].name}のトス。図の上を押して（なぞって）打つ所を決める。明るい四角の中で動かせる。</p><div class="pbTune"><canvas id="pbCv" class="pbMakeCv" width="360" height="330"></canvas><div class="pbCtl">`
+    + `<div class="pbLbl">もとにするトス <small>（助走と跳び方はこのトスと同じ）</small></div><select class="pbName pbWide" data-pbmbase>${PB_ORDER0[c.k].map(id => `<option value="${id}" ${c.base === id ? 'selected' : ''}>${pbEsc(PB_ORIG[c.k][id].name)}（${pbMoveText(VARS[c.k][id])}）</option>`).join('')}</select>`
+    + `<div class="pbLbl">名前</div><input class="pbName pbWide" maxlength="14" data-pbmname value="${pbEsc(c.name || '')}" placeholder="">`
+    + `<div id="pbTempo"></div><input type="range" class="pbRng" data-pbmft min="${R.ft[0].toFixed(2)}" max="${R.ft[1].toFixed(2)}" step="0.01" value="${clamp(c.ft, R.ft[0], R.ft[1]).toFixed(2)}" style="background:linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => tempoColor(R.ft[0] - (B.rise || 0.33) + (R.ft[1] - R.ft[0]) * i / 12)).join(',')})">`
+    + `<div id="pbNum"></div><div id="pbMakeWarn"></div>`
+    + `<div class="btns"><button data-pbm="save" id="pbMakeSave">保存</button><button class="sub" data-pbm="cancel">やめる</button></div></div></div>`;
+}
+// 動かしている途中は、図・テンポ・数字だけ書きかえる（スライダーを作り直すと指が外れる）
+function pbMakeLive() {
+  const c = pbMake; if (!c || !$('pbCv')) return;
+  const v = pbMakeVar(c), B = VARS[c.k][c.base], R = pbMakeRange(c.k, c.base), tk = v.ft - (v.rise || 0.33), p = v.pos(PB_BASE), h0 = 2.45, vy = (p.y - h0 + 0.5 * G * v.ft * v.ft) / v.ft, apex = vy > 0 && vy / G < v.ft ? h0 + vy * vy / (2 * G) : Math.max(h0, p.y);
+  const full = `linear-gradient(90deg,${Array.from({ length: 21 }, (_, i) => tempoColor(-0.25 + 1.75 * i / 20)).join(',')})`, fx = x => clamp((x + 0.25) / 1.75 * 100, 0, 100), a = fx(R.ft[0] - (B.rise || 0.33)), b = fx(R.ft[1] - (B.rise || 0.33));
+  $('pbTempo').innerHTML = `<div class="pbLbl">テンポ <b style="color:${tempoColor(tk)}">${tempoOf(tk)}</b>　<small>踏み切りがトスの${tk < 0 ? (-tk).toFixed(2) + '秒前' : tk.toFixed(2) + '秒後'}</small></div>`
+    + `<div class="pbFull" style="background:${full}"><span style="left:${a.toFixed(1)}%;width:${(b - a).toFixed(1)}%"></span><i style="left:${fx(tk).toFixed(1)}%"></i></div><div class="pbFullL"><span>マイナス</span><span>ファースト</span><span>セカンド</span><span>サード</span></div>`;
+  const nm = $('pbCard').querySelector('[data-pbmname]'); if (nm) nm.placeholder = `空なら自動：${c.name ? pbMakeVar(Object.assign({}, c, { name: '' })).name : v.name}`;
+  const rx = p.x - PB_BASE.x, to = takeoffOf(v, p), from = H[c.k].home, run = Math.hypot(to.x - from.x, to.z - from.z), tRun = v.ft - (v.rise || 0.33) + v.lead, spd = run / Math.max(0.1, tRun);
+  $('pbNum').innerHTML = `<table class="pbNum"><tr><td>助走</td><td>${pbMoveText(B)} <small>（もとと同じ）</small></td></tr><tr><td>使える場面</td><td>${v.frontOnly ? (c.k === 'right' ? 'ライトが前衛のとき（セッターが後衛）だけ' : 'セッターが後衛のときだけ') : 'いつでも'}</td></tr>`
+    + `<tr><td>打つ所</td><td>${R.rel ? `セッターの${Math.abs(rx) < 0.05 ? '正面' : Math.abs(rx).toFixed(1) + 'm' + (rx < 0 ? '左' : '右')}` : `コートの${p.x < 0 ? '左' : '右'}から${(4.5 - Math.abs(p.x)).toFixed(1)}m`}・ネットから${Math.round(p.z * 100)}cm・高さ${p.y.toFixed(2)}m</td></tr>`
+    + `<tr><td>飛ぶ時間</td><td>${v.ft.toFixed(2)}秒 <small>（動かせるのは ${R.ft[0].toFixed(2)}〜${R.ft[1].toFixed(2)}秒）</small></td></tr><tr><td>トスの一番高い所</td><td>約${apex.toFixed(1)}m</td></tr><tr><td>助走の速さ</td><td>秒速${spd.toFixed(1)}m <small>（${run.toFixed(1)}mを${tRun.toFixed(2)}秒）</small></td></tr></table>`;
+  const warn = []; if (spd > 7) warn.push('助走が間に合わない（秒速7mより速く走る必要がある）。打つ所を近づけるか、テンポを遅くする');
+  $('pbMakeWarn').innerHTML = warn.length ? `<div class="pbWarn">⚠ ${warn.join('<br>⚠ ')}</div>` : ''; const sv = $('pbMakeSave'); if (sv) sv.disabled = warn.length > 0;
+  drawMake(v, R, p, to, tk);
+}
+function drawMake(v, R, p, to, tk) {
+  const cv = $('pbCv'), c = cv.getContext('2d'), W = cv.width, Hh = cv.height, S = 34, ox = W / 2, oy = 14, X = x => ox + x * S, Z = z => oy + z * S;
+  c.clearRect(0, 0, W, Hh); c.fillStyle = 'rgba(255,255,255,.03)'; c.fillRect(X(-4.5), Z(0), 9 * S, 4.6 * S);
+  c.strokeStyle = 'rgba(239,230,210,.5)'; c.lineWidth = 1; c.strokeRect(X(-4.5), Z(0), 9 * S, 4.6 * S);
+  c.beginPath(); c.moveTo(X(-4.5), Z(3)); c.lineTo(X(4.5), Z(3)); c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = '#efe6d2'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(-5), Z(0)); c.lineTo(X(5), Z(0)); c.stroke();
+  c.fillStyle = '#948a76'; c.font = '11px sans-serif'; c.fillText('ネット', X(4.6) - 34, Z(0) - 3); c.fillText('3mライン', X(4.5) - 48, Z(3) - 3);
+  c.fillStyle = 'rgba(239,230,210,.08)'; c.strokeStyle = 'rgba(239,230,210,.35)'; c.lineWidth = 1; c.fillRect(X(R.x[0]), Z(R.z[0]), (R.x[1] - R.x[0]) * S, (R.z[1] - R.z[0]) * S); c.strokeRect(X(R.x[0]), Z(R.z[0]), (R.x[1] - R.x[0]) * S, (R.z[1] - R.z[0]) * S); // 動かせる範囲
+  for (const id of PB_ORDER0[pbMake.k]) { const q = pbPos0(pbMake.k, id); c.fillStyle = 'rgba(239,230,210,.2)'; c.beginPath(); c.arc(X(q.x), Z(q.z), 4, 0, 7); c.fill(); } // 今あるトスの打つ所（薄く）
+  const col = tempoColor(tk), from = H[pbMake.k].home;
+  c.strokeStyle = col; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(X(from.x), Z(from.z)); if (v.via) { const w = v.via(p); c.quadraticCurveTo(X(w.x), Z(w.z), X(to.x), Z(to.z)); } else c.lineTo(X(to.x), Z(to.z)); c.stroke(); c.setLineDash([]); // 助走
+  c.lineWidth = 2; c.beginPath(); c.moveTo(X(PB_BASE.x), Z(PB_BASE.z)); c.lineTo(X(p.x), Z(p.z)); c.stroke();
+  c.fillStyle = '#c8361f'; c.beginPath(); c.arc(X(PB_BASE.x), Z(PB_BASE.z), 7, 0, 7); c.fill(); c.fillStyle = '#efe6d2'; c.fillText('セッター', X(PB_BASE.x) + 9, Z(PB_BASE.z) + 4);
+  c.fillStyle = col; c.beginPath(); c.arc(X(p.x), Z(p.z), 9, 0, 7); c.fill(); c.fillStyle = '#efe6d2'; c.fillText(v.name, X(p.x) - 20, Z(p.z) + 23);
+  const by = Hh - 8, sy = 17, d = Math.hypot(p.x - PB_BASE.x, p.z - PB_BASE.z), sx = (W - 40) / Math.max(4.5, d), h0 = 2.45, vy = (p.y - h0 + 0.5 * G * v.ft * v.ft) / v.ft;
+  c.strokeStyle = 'rgba(239,230,210,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(10, by); c.lineTo(W - 10, by); c.stroke();
+  c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 30; i++) { const tt = v.ft * i / 30, y = h0 + vy * tt - 0.5 * G * tt * tt, px = 20 + d * i / 30 * sx, py = by - y * sy; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke();
+  c.fillStyle = '#948a76'; c.fillText('横から見たトス（高さ）', 12, by - 92);
+}
+function makeStart(k, base, c0) { const R = pbMakeRange(k, base), p = R.p; pbMake = Object.assign({ id: null, k, base, name: '', ft: PB_ORIG[k][base].ft, x: p.x, z: clamp(p.z, R.z[0], R.z[1]) }, c0 || {}); }
+function makeClick(act, arg) {
+  if (act === 'new') makeStart(arg, PB_VARS0[arg]);
+  else if (act === 'edit') { const c = PB.customs.find(x => x.id === arg); if (c) pbMake = JSON.parse(JSON.stringify(c)); }
+  else if (act === 'cancel') pbMake = null;
+  else if (act === 'del') {
+    const c = PB.customs.find(x => x.id === arg), v = c && VARS[c.k][c.id]; if (!c || !confirm(`トス「${v ? v.name : ''}」を消します。よろしいですか？（このトスを使っているコンビは、もとのトスに置きかわる）`)) return;
+    return pbSet(() => {
+      PB.customs = PB.customs.filter(x => x.id !== arg); const key = pbKey(c.k, c.id);
+      delete PB.names[key]; if (PB.order[c.k]) PB.order[c.k] = PB.order[c.k].filter(x => x !== arg); if (PB.hidden[c.k]) PB.hidden[c.k] = PB.hidden[c.k].filter(x => x !== arg); if (PB.def[c.k] === arg) delete PB.def[c.k];
+      for (const cb of PB.combos || []) if (cb.vars[c.k] === arg) { cb.vars[c.k] = c.base; cb.desc = cb.desc || ''; }
+      if (game.vars && game.vars[c.k] === arg) game.vars[c.k] = c.base;
+    });
+  }
+  else if (act === 'save') {
+    const c = pbMake; if (!pbMakeVar(c)) return;
+    pbSet(() => {
+      PB.customs = PB.customs || [];
+      if (c.id) { const i = PB.customs.findIndex(x => x.id === c.id); if (i >= 0) PB.customs[i] = c; }
+      else { let n = 1; while (PB.customs.some(x => x.id === 'myt' + n)) n++; c.id = 'myt' + n; PB.customs.push(c); }
+    });
+    pbMake = null;
+  }
+  renderPlaybook();
+}
+// 図を押す・なぞる：打つ所を動かす（動かせる範囲の中に止める）
+function makeDrag(e) {
+  const cv = $('pbCv'), r = cv.getBoundingClientRect(), R = pbMakeRange(pbMake.k, pbMake.base);
+  const x = ((e.clientX - r.left) * cv.width / r.width - cv.width / 2) / 34, z = ((e.clientY - r.top) * cv.height / r.height - 14) / 34;
+  pbMake.x = Math.round(clamp(x, R.x[0], R.x[1]) * 20) / 20; pbMake.z = Math.round(clamp(z, R.z[0], R.z[1]) * 20) / 20; pbMakeLive();
+}
+let pbMakeDown = false;
+document.addEventListener('pointerdown', e => { if (pbTab === 'make' && pbMake && e.target && e.target.id === 'pbCv') { pbMakeDown = true; e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); makeDrag(e); e.preventDefault(); } });
+document.addEventListener('pointermove', e => { if (pbMakeDown && pbMake && $('pbCv')) makeDrag(e); });
+document.addEventListener('pointerup', () => { pbMakeDown = false; });
+document.addEventListener('pointercancel', () => { pbMakeDown = false; });
+function applyPB() {
+  pbBuildCustoms();
+  for (const k of ORDER) for (const id in VARS[k]) {
+    const o = PB_ORIG[k][id], v = VARS[k][id], nm = PB.names[pbKey(k, id)], t = PB.tune[pbKey(k, id)];
+    v.name = nm || o.name; v.short = nm || o.short;
+    if (t) {
+      const R = pbRange(k, id); v.ft = clamp(t.ft ?? o.ft, R.ft[0], R.ft[1]);
+      const dx = clamp(t.dx || 0, R.dx[0], R.dx[1]), dz = clamp(t.dz || 0, R.dz[0], R.dz[1]);
+      v.pos = dx || dz ? (b = me.pos) => { const p = o.pos(b); p.x = clamp(p.x + dx, -4.2, 4.2); p.z = Math.max(R.zMin, p.z + dz); return p; } : o.pos;
+      v.tempo = t.ft != null && Math.abs(t.ft - o.ft) > 0.005 ? tempoOf(pbTakeoff(k, id, v.ft)) : o.tempo;
+    } else { v.ft = o.ft; v.pos = o.pos; v.tempo = o.tempo; }
+    const all = [...PB_ORDER0[k], ...pbCustomIds(k)]; VAR_ORDER[k] = [...(PB.order[k] || []).filter(x => all.includes(x)), ...all.filter(x => !(PB.order[k] || []).includes(x))]; // 自作のトスは後ろに足す
+  }
+  // 自分で作ったコンビ：サインの一覧の後ろに足す（試合のサインのメニュー・Z の切り替えにそのまま出る）
+  for (let i = SIGNS.length - 1; i >= 0; i--) if (SIGNS[i].my) SIGNS.splice(i, 1);
+  for (const c of PB.combos || []) SIGNS.push({ id: c.id, name: c.name, desc: c.desc || comboDesc(c), vars: Object.assign({}, c.vars), main: c.main, my: true });
+  const so = PB.signOrder || [], base = id => { const i = PB_SIGN0.findIndex(s => s.id === id); return i >= 0 ? i : 50 + (PB.combos || []).findIndex(c => c.id === id); };
+  SIGNS.sort((a, b) => { const ia = so.indexOf(a.id), ib = so.indexOf(b.id); return (ia < 0 ? 99 + base(a.id) : ia) - (ib < 0 ? 99 + base(b.id) : ib); });
+  for (const s of SIGNS) if (!s.my) s.name = PB.signNames[s.id] || PB_SIGN0.find(x => x.id === s.id).name;
+  try { updateSel(); } catch (e) {} // 起動の途中（game がまだ作られていない）では何もしない
+}
+function savePB() { try { localStorage.setItem(PB_KEY, JSON.stringify(PB)); } catch (e) {} applyPB(); }
+const pbHidden = (k, id) => (PB.hidden[k] || []).includes(id);
+const signShown = () => SIGNS.filter(s => s.id === 'free' || s.id === game.sign || !PB.signHidden.includes(s.id));
+const pbDefVars = () => { const o = Object.assign({}, PB_VARS0); for (const k of ORDER) if (PB.def[k] && VARS[k][PB.def[k]]) o[k] = PB.def[k]; return o; };
+applyPB();
+
+// ---- 画面 ----
+let pbTab = 'order', pbK = 'left', pbId = 'par';
+const pbEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderPlaybook() {
+  const tabs = [['order', '並びと名前'], ['tune', 'トスの調整'], ['make', '新しいトス'], ['combo', 'コンビ']];
+  let h = `<h2 class="scr">作戦ボード　<small>セッター</small></h2><div class="pbTabs">${tabs.map(([id, nm]) => `<button class="mode ${pbTab === id ? 'on' : ''}" data-pbtab="${id}">${nm}</button>`).join('')}</div>`;
+  if (pbTab === 'order') {
+    h += `<p class="lead">試合中に Q / E（スマホははじく向き）で選ぶトスの順番・見せるかどうか・ラリーの始めに選ばれている「いつもの」トスを決める。名前はそのまま書きかえられる（空にすると元の名前）。★＝いつもの、↺＝元の名前にもどす。</p><div class="pbCols">`;
+    for (const k of ORDER) {
+      h += `<div class="pbCol"><h3>${H[k].name}</h3>`;
+      VAR_ORDER[k].forEach((id, i) => {
+        const o = PB_ORIG[k][id], nm = PB.names[pbKey(k, id)], def = (PB.def[k] || PB_VARS0[k]) === id, hid = pbHidden(k, id);
+        h += `<div class="pbRow ${hid ? 'hid' : ''}"><button class="pbS" data-pbmv="${k}|${id}|-1" ${i ? '' : 'disabled'}>▲</button><button class="pbS" data-pbmv="${k}|${id}|1" ${i < VAR_ORDER[k].length - 1 ? '' : 'disabled'}>▼</button>`
+          + `<input class="pbName" maxlength="14" data-pbname="${k}|${id}" value="${pbEsc(nm || o.name)}" title="元の名前：${pbEsc(o.name)}">`
+          + `<button class="pbS ${def ? 'on' : ''}" data-pbdef="${k}|${id}" title="いつもの">★</button><button class="pbS ${hid ? '' : 'on'}" data-pbhide="${k}|${id}" ${def ? 'disabled' : ''} title="見せる">${hid ? '隠す' : '見せる'}</button>`
+          + (nm ? `<button class="pbS" data-pbrename="${k}|${id}" title="元の名前にもどす">↺</button>` : '') + `</div>`;
+      });
+      h += `</div>`;
+    }
+    h += `<div class="pbCol"><h3>サイン</h3>`;
+    SIGNS.forEach((s, i) => {
+      const o = PB_SIGN0.find(x => x.id === s.id) || s, nm = s.my ? null : PB.signNames[s.id], hid = PB.signHidden.includes(s.id); // 自分で作ったコンビは、名前をそのまま書きかえる（元の名前は無い）
+      h += `<div class="pbRow ${hid ? 'hid' : ''}"><button class="pbS" data-pbsmv="${s.id}|-1" ${i ? '' : 'disabled'}>▲</button><button class="pbS" data-pbsmv="${s.id}|1" ${i < SIGNS.length - 1 ? '' : 'disabled'}>▼</button>`
+        + `<input class="pbName" maxlength="14" data-pbsname="${s.id}" value="${pbEsc(nm || o.name)}" title="元の名前：${pbEsc(o.name)}">`
+        + (s.id === 'free' ? '' : `<button class="pbS ${hid ? '' : 'on'}" data-pbshide="${s.id}">${hid ? '隠す' : '見せる'}</button>`) + (nm ? `<button class="pbS" data-pbsrename="${s.id}">↺</button>` : '') + `</div>`;
+    });
+    h += `</div></div>`;
+  } else if (pbTab === 'tune') {
+    if (!VARS[pbK][pbId] || VARS[pbK][pbId].my) pbId = PB_ORDER0[pbK].includes(VAR_ORDER[pbK][0]) ? VAR_ORDER[pbK][0] : PB_ORDER0[pbK][0]; // 自作のトスは「新しいトス」で直す
+    const v = VARS[pbK][pbId], R = pbRange(pbK, pbId), t = PB.tune[pbKey(pbK, pbId)] || {}, tk = pbTakeoff(pbK, pbId, v.ft);
+    const grad = n => { const a = pbTakeoff(pbK, pbId, R.ft[0]), b = pbTakeoff(pbK, pbId, R.ft[1]); return `linear-gradient(90deg,${Array.from({ length: n + 1 }, (_, i) => tempoColor(a + (b - a) * i / n)).join(',')})`; };
+    h += `<p class="lead">今あるトスを、本物でありえる範囲で調整する。変えると試合のトスもそのとおりに飛ぶ。</p>`
+      + `<div class="pbTabs">${ORDER.map(k => `<button class="mode ${pbK === k ? 'on' : ''}" data-pbk="${k}">${H[k].name}</button>`).join('')}</div>`
+      + `<div class="pbTabs">${VAR_ORDER[pbK].filter(id => !VARS[pbK][id].my).map(id => `<button class="mode ${pbId === id ? 'on' : ''} ${PB.tune[pbKey(pbK, id)] ? 'tuned' : ''}" data-pbid="${id}">${pbEsc(VARS[pbK][id].name)}</button>`).join('')}</div>`
+      + `<div class="pbTune"><canvas id="pbCv" width="360" height="300"></canvas><div class="pbCtl">`
+      + `<label class="pbLbl">名前 <input class="pbName" maxlength="14" data-pbname="${pbK}|${pbId}" value="${pbEsc(v.name)}"></label>`
+      + `<div id="pbTempo"></div>`
+      + `<input type="range" class="pbRng" style="background:${grad(12)}" data-pbft min="${R.ft[0].toFixed(2)}" max="${R.ft[1].toFixed(2)}" step="0.01" value="${v.ft.toFixed(2)}">`
+      + `<div class="pbLbl">打つ場所：横 <small>（← レフト側 ／ ライト側 →）</small> <b id="pbDxV"></b></div><input type="range" class="pbRng" data-pbdx min="${R.dx[0]}" max="${R.dx[1]}" step="0.05" value="${t.dx || 0}">`
+      + `<div class="pbLbl">打つ場所：ネットから <small>（近い ／ 離れる）</small> <b id="pbDzV"></b></div><input type="range" class="pbRng" data-pbdz min="${R.dz[0]}" max="${R.dz[1]}" step="0.05" value="${t.dz || 0}">`
+      + `<div id="pbNum"></div><div class="btns"><button class="sub" data-pbreset>元にもどす</button></div></div></div>`;
+  }
+  else if (pbTab === 'make') h += makeHTML();
+  else if (pbTab === 'combo') h += comboHTML();
+  h += `<div class="btns"><button class="sub" data-go="posMenu">メニューへもどる</button></div>`;
+  $('pbCard').innerHTML = h;
+  if (pbTab === 'tune') pbLive();
+  if (pbTab === 'combo' && pbCombo) drawCombo();
+  if (pbTab === 'make' && pbMake) pbMakeLive();
+}
+// スライダーを動かしている途中でも、スライダー自体は作り直さずに、図・テンポ・数字だけ書きかえる（作り直すと指が外れて動かせない）
+function pbLive() {
+  const v = VARS[pbK][pbId], o = PB_ORIG[pbK][pbId], R = pbRange(pbK, pbId), t = PB.tune[pbKey(pbK, pbId)] || {}, tk = pbTakeoff(pbK, pbId, v.ft);
+  const p = v.pos(PB_BASE), h0 = 2.45, vy = (p.y - h0 + 0.5 * G * v.ft * v.ft) / v.ft, apex = vy > 0 && vy / G < v.ft ? h0 + vy * vy / (2 * G) : Math.max(h0, p.y); // 上がりきる前に打つ（クイック）なら、打つ所が一番高い
+  const full = `linear-gradient(90deg,${Array.from({ length: 21 }, (_, i) => tempoColor(-0.25 + 1.75 * i / 20)).join(',')})`, fx = x => clamp((x + 0.25) / 1.75 * 100, 0, 100);
+  const a = fx(pbTakeoff(pbK, pbId, R.ft[0])), b = fx(pbTakeoff(pbK, pbId, R.ft[1]));
+  $('pbTempo').innerHTML = `<div class="pbLbl">テンポ <b style="color:${tempoColor(tk)}">${tempoOf(tk)}</b>　<small>踏み切りがトスの${tk < 0 ? (-tk).toFixed(2) + '秒前' : tk.toFixed(2) + '秒後'}</small></div>`
+    + `<div class="pbFull" style="background:${full}"><span style="left:${a.toFixed(1)}%;width:${(b - a).toFixed(1)}%"></span><i style="left:${fx(tk).toFixed(1)}%"></i></div>`
+    + `<div class="pbFullL"><span>マイナス</span><span>ファースト</span><span>セカンド</span><span>サード</span></div>`;
+  $('pbDxV').textContent = `${Math.round((t.dx || 0) * 100)}cm`; $('pbDzV').textContent = `${Math.round((t.dz || 0) * 100)}cm`;
+  $('pbNum').innerHTML = `<table class="pbNum"><tr><td>飛ぶ時間</td><td>${v.ft.toFixed(2)}秒 <small>（元 ${o.ft.toFixed(2)}秒・動かせるのは ${R.ft[0].toFixed(2)}〜${R.ft[1].toFixed(2)}秒）</small></td></tr><tr><td>トスの一番高い所</td><td>約${apex.toFixed(1)}m</td></tr><tr><td>打つ所</td><td>ネットから${Math.round(p.z * 100)}cm・高さ${p.y.toFixed(2)}m</td></tr></table>`;
+  drawPB();
+}
+// 上から見たコート（ネットが上）に、セッター・打つ所・トスの線を描く。下に横から見たトスの山なり
+function drawPB() {
+  const cv = $('pbCv'); if (!cv) return; const c = cv.getContext('2d'), W = cv.width, Hh = cv.height, S = 34, ox = W / 2, oy = 14;
+  const X = x => ox + x * S, Z = z => oy + z * S;
+  c.clearRect(0, 0, W, Hh); c.fillStyle = 'rgba(255,255,255,.03)'; c.fillRect(X(-4.5), Z(0), 9 * S, 4.6 * S);
+  c.strokeStyle = 'rgba(239,230,210,.5)'; c.lineWidth = 1; c.strokeRect(X(-4.5), Z(0), 9 * S, 4.6 * S);
+  c.beginPath(); c.moveTo(X(-4.5), Z(3)); c.lineTo(X(4.5), Z(3)); c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = '#efe6d2'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(-5), Z(0)); c.lineTo(X(5), Z(0)); c.stroke();
+  c.fillStyle = '#948a76'; c.font = '11px sans-serif'; c.fillText('ネット', X(4.6) - 34, Z(0) - 3); c.fillText('3mライン', X(4.5) - 48, Z(3) - 3);
+  // ほかの種類の打つ所（薄く）
+  for (const id of VAR_ORDER[pbK]) { if (id === pbId) continue; const q = VARS[pbK][id].pos(PB_BASE); c.fillStyle = 'rgba(239,230,210,.18)'; c.beginPath(); c.arc(X(q.x), Z(q.z), 4, 0, 7); c.fill(); }
+  const v = VARS[pbK][pbId], p = v.pos(PB_BASE), col = tempoColor(pbTakeoff(pbK, pbId, v.ft));
+  c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(X(PB_BASE.x), Z(PB_BASE.z)); c.lineTo(X(p.x), Z(p.z)); c.stroke();
+  c.fillStyle = '#c8361f'; c.beginPath(); c.arc(X(PB_BASE.x), Z(PB_BASE.z), 7, 0, 7); c.fill(); c.fillStyle = '#efe6d2'; c.fillText('セッター', X(PB_BASE.x) + 9, Z(PB_BASE.z) + 4);
+  c.fillStyle = col; c.beginPath(); c.arc(X(p.x), Z(p.z), 8, 0, 7); c.fill(); c.fillStyle = '#efe6d2'; c.fillText(H[pbK].name + 'が打つ所', X(p.x) - 30, Z(p.z) + 22);
+  // 横から見た山なり（下の帯。横軸＝セッターからの距離、縦＝高さ）
+  const by = Hh - 8, sy = 19, d = Math.hypot(p.x - PB_BASE.x, p.z - PB_BASE.z), sx = (W - 40) / Math.max(4.5, d), h0 = 2.45, vy = (p.y - h0 + 0.5 * G * v.ft * v.ft) / v.ft;
+  c.strokeStyle = 'rgba(239,230,210,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(10, by); c.lineTo(W - 10, by); c.stroke();
+  c.strokeStyle = col; c.lineWidth = 2; c.beginPath();
+  for (let i = 0; i <= 30; i++) { const tt = v.ft * i / 30, y = h0 + vy * tt - 0.5 * G * tt * tt; const px = 20 + d * i / 30 * sx, py = by - y * sy; i ? c.lineTo(px, py) : c.moveTo(px, py); }
+  c.stroke(); c.fillStyle = '#948a76'; c.fillText('横から見たトス（高さ）', 12, by - 100);
+}
+function pbSet(fn) { fn(); savePB(); renderPlaybook(); }
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#playbook [data-pbtab],#playbook [data-pbmv],#playbook [data-pbdef],#playbook [data-pbhide],#playbook [data-pbrename],#playbook [data-pbsmv],#playbook [data-pbshide],#playbook [data-pbsrename],#playbook [data-pbk],#playbook [data-pbid],#playbook [data-pbreset],#playbook [data-pbc],#playbook [data-pbm]');
+  if (!t) return; const d = t.dataset;
+  if (d.pbtab) { pbTab = d.pbtab; renderPlaybook(); return; }
+  if (d.pbk) { pbK = d.pbk; pbId = VAR_ORDER[pbK][0]; renderPlaybook(); return; }
+  if (d.pbid) { pbId = d.pbid; renderPlaybook(); return; }
+  if (d.pbreset != null) return pbSet(() => { delete PB.tune[pbKey(pbK, pbId)]; });
+  if (d.pbc) return comboClick(d.pbc, d.arg);
+  if (d.pbm) return makeClick(d.pbm, d.arg);
+  if (d.pbmv) { const [k, id, dir] = d.pbmv.split('|'); return pbSet(() => { const a = [...VAR_ORDER[k]], i = a.indexOf(id), j = i + +dir; [a[i], a[j]] = [a[j], a[i]]; PB.order[k] = a; }); }
+  if (d.pbdef) { const [k, id] = d.pbdef.split('|'); return pbSet(() => { PB.def[k] = id; PB.hidden[k] = (PB.hidden[k] || []).filter(x => x !== id); }); }
+  if (d.pbhide) { const [k, id] = d.pbhide.split('|'); return pbSet(() => { const a = PB.hidden[k] || []; PB.hidden[k] = a.includes(id) ? a.filter(x => x !== id) : [...a, id]; }); }
+  if (d.pbrename) { const [k, id] = d.pbrename.split('|'); return pbSet(() => { delete PB.names[pbKey(k, id)]; }); }
+  if (d.pbsmv) { const [id, dir] = d.pbsmv.split('|'); return pbSet(() => { const a = SIGNS.map(s => s.id), i = a.indexOf(id), j = i + +dir; [a[i], a[j]] = [a[j], a[i]]; PB.signOrder = a; }); }
+  if (d.pbshide) { const id = d.pbshide; return pbSet(() => { const a = PB.signHidden; PB.signHidden = a.includes(id) ? a.filter(x => x !== id) : [...a, id]; }); }
+  if (d.pbsrename) { const id = d.pbsrename; return pbSet(() => { delete PB.signNames[id]; }); }
+});
+// 名前：打ち終わった（フォーカスが外れた・Enter）ときに保存。空にしたら元の名前へ
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.closest || !t.closest('#playbook')) return; const d = t.dataset;
+  if (d.pbname) { const [k, id] = d.pbname.split('|'), nm = t.value.trim(); pbSet(() => { if (!nm || nm === PB_ORIG[k][id].name) delete PB.names[pbKey(k, id)]; else PB.names[pbKey(k, id)] = nm; }); }
+  if (d.pbsname) { const id = d.pbsname, nm = t.value.trim(), my = (PB.combos || []).find(c => c.id === id); pbSet(() => { if (my) { if (nm) my.name = nm; } else if (!nm || nm === PB_SIGN0.find(x => x.id === id).name) delete PB.signNames[id]; else PB.signNames[id] = nm; }); }
+  if (d.pbcf && pbCombo) { pbCombo[d.pbcf] = t.value.trim(); }
+  if (d.pbmname != null && pbMake) { pbMake.name = t.value.trim(); pbMakeLive(); }
+  if (d.pbmbase != null && pbMake) { const m = pbMake; makeStart(m.k, t.value, { id: m.id, name: m.name }); renderPlaybook(); } // もとを変えたら、打つ所とテンポはそのトスの値から
+  if (d.pbcv && pbCombo) { pbCombo.vars[d.pbcv] = t.value; renderPlaybook(); }
+});
+// スライダー：動かしているあいだも図と数字を更新する
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.closest || !t.closest('#playbook') || t.type !== 'range') return; const d = t.dataset, key = pbKey(pbK, pbId);
+  if (d.pbmft != null) { if (pbMake) { pbMake.ft = +t.value; pbMakeLive(); } return; } // 新しいトスのテンポ（保存は「保存」を押したとき）
+  const cur = PB.tune[key] || (PB.tune[key] = {});
+  if (d.pbft != null) cur.ft = +t.value; if (d.pbdx != null) cur.dx = +t.value; if (d.pbdz != null) cur.dz = +t.value;
+  const o = PB_ORIG[pbK][pbId]; if (Math.abs((cur.ft ?? o.ft) - o.ft) < 0.005 && !cur.dx && !cur.dz) delete PB.tune[key];
+  savePB(); pbLive();
+  const tb = $('pbCard').querySelector(`[data-pbid="${pbId}"]`); if (tb) tb.classList.toggle('tuned', !!PB.tune[key]);
+});
+function openPlaybook() { renderPlaybook(); }
+
+// ---- コンビ（経験者 2026-12-08「コンビへ進む」）：4人のトスと本命を決めて、自分のサインとして試合で出せるようにする ----
+// 相手は、自分で作ったコンビも今あるサインと同じように読む（経験者の答え）。本命へ上げたときの余裕（精度・タイミング）も今あるサインと同じ
+const COMBO_MAX = 8;
+let pbCombo = null; // 直しているコンビ（null＝一覧）
+function comboDesc(c) { return ORDER.map(k => `${H[k].name}：${(VARS[k][c.vars[k]] || {}).name || '—'}${c.main === k ? '★' : ''}`).join('　'); } // function にしておく（起動の途中の applyPB からも呼ぶため）
+function comboOK(c) { // 使えるローテーション・ぶつかり（2人が同じ所に入る）を調べる
+  const rot0 = game.rot, rows = [], warn = [];
+  for (const r of [1, 6, 5, 4, 3, 2]) {
+    game.rot = r; const bad = [];
+    for (const k of ORDER) { const v = c.vars[k]; if (!usable(k, v)) bad.push(`${H[k].name}の${VARS[k][v].name}（${setterFront() ? 'セッターが前衛' : 'セッターが後衛'}のときは使えない）`); }
+    rows.push({ r, front: setterFront(), bad });
+  }
+  game.rot = rot0;
+  for (const k of ORDER) { const cl = (CLASH[k] || {})[c.vars[k]]; if (cl && c.vars[cl[0]] === cl[1] && ORDER.indexOf(k) < ORDER.indexOf(cl[0])) warn.push(`${H[k].name}の${VARS[k][c.vars[k]].name}と${H[cl[0]].name}の${VARS[cl[0]][cl[1]].name}は同じ所に入る`); }
+  // 打つ所が近くても、踏み切る時刻が0.2秒以上ちがえばよい（時間差は、囮のクイックのすぐ横を一拍あとに打つもの）
+  const P = ORDER.map(k => [k, VARS[k][c.vars[k]].pos(PB_BASE), pbTakeoff(k, c.vars[k], VARS[k][c.vars[k]].ft)]);
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const a = P[i][1], b = P[j][1]; if (Math.hypot(a.x - b.x, a.z - b.z) < 0.9 && Math.abs(P[i][2] - P[j][2]) < 0.2 && !warn.some(w => w.includes(H[P[i][0]].name) && w.includes(H[P[j][0]].name))) warn.push(`${H[P[i][0]].name}と${H[P[j][0]].name}の打つ所が90cmより近く、踏み切る時刻もほぼ同じ（ぶつかる）`); }
+  return { rows, warn };
+}
+function comboHTML() {
+  const L = PB.combos || [];
+  if (!pbCombo) {
+    let h = `<p class="lead">4人それぞれのトスと本命（★）を決めて、自分のサインを作る。作ったコンビは試合のサインのメニュー（Z）に出る。本命へ上げると、今あるサインと同じく精度とタイミングに少し余裕が出る。</p>`;
+    h += L.length ? L.map(c => `<div class="pbCombo"><div><b>${pbEsc(c.name)}</b><small>${pbEsc(c.desc || comboDesc(c))}</small></div><button class="pbS" data-pbc="edit" data-arg="${c.id}">直す</button><button class="pbS" data-pbc="del" data-arg="${c.id}">消す</button></div>`).join('') : `<p class="lead" style="opacity:.7">まだ作ったコンビはない。</p>`;
+    h += L.length < COMBO_MAX ? `<div class="pbTabs"><button class="mode on" data-pbc="new">新しく作る</button>${PB_SIGN0.filter(x => x.id !== 'free').map(x => `<button class="mode" data-pbc="from" data-arg="${x.id}">「${pbEsc(signOf(x.id).name)}」をもとに</button>`).join('')}</div>` : `<p class="lead">作れるのは${COMBO_MAX}つまで。</p>`;
+    return h;
+  }
+  const c = pbCombo, ok = comboOK(c), T = ORDER.map(k => { const vd = VARS[k][c.vars[k]]; return { k, vd, t: pbTakeoff(k, c.vars[k], vd.ft) }; }).sort((a, b) => a.t - b.t);
+  let h = `<div class="pbTune"><canvas id="pbCv" width="360" height="348"></canvas><div class="pbCtl">`
+    + `<label class="pbLbl">名前 <input class="pbName" maxlength="14" data-pbcf="name" value="${pbEsc(c.name)}" placeholder="例：レフト時間差"></label>`
+    + `<label class="pbLbl">説明 <input class="pbName" maxlength="40" data-pbcf="desc" value="${pbEsc(c.desc || '')}" placeholder="空なら自動（${pbEsc(comboDesc(c))}）"></label>`
+    + `<table class="pbNum">${ORDER.map(k => `<tr><td>${H[k].name}</td><td><select class="pbName" data-pbcv="${k}">${VAR_ORDER[k].map(id => `<option value="${id}" ${c.vars[k] === id ? 'selected' : ''}>${pbEsc(VARS[k][id].name)}</option>`).join('')}</select></td><td><button class="pbS ${c.main === k ? 'on' : ''}" data-pbc="main" data-arg="${k}">★本命</button></td></tr>`).join('')}</table>`
+    + `<div class="pbLbl">踏み切る順番 <small>（トスが手から離れた時を0秒）</small></div><ol class="pbOrd">${T.map(x => `<li><b style="color:${tempoColor(x.t)}">${H[x.k].name}・${pbEsc(x.vd.name)}</b> <small>${tempoOf(x.t)}・${x.t < 0 ? (-x.t).toFixed(2) + '秒前' : x.t.toFixed(2) + '秒後'}</small></li>`).join('')}</ol>`
+    + (ok.warn.length ? `<div class="pbWarn">⚠ ${ok.warn.join('<br>⚠ ')}</div>` : '')
+    + `<div class="pbLbl">使えるローテーション</div><table class="pbRot"><tr>${ok.rows.map(x => `<td class="${x.bad.length ? 'ng' : 'ok'}" title="${pbEsc(x.bad.join('／'))}">S${x.r}<br>${x.bad.length ? '×' : '○'}</td>`).join('')}</tr></table>`
+    + (ok.rows.some(x => x.bad.length) ? `<div class="pbLbl"><small>×のローテーションでは、使えない人だけ平行（ミドルはAクイック）になる：${pbEsc([...new Set(ok.rows.flatMap(x => x.bad))].join('／'))}</small></div>` : '')
+    + `<div class="btns"><button data-pbc="save" ${ok.warn.length ? 'disabled' : ''}>保存</button><button class="sub" data-pbc="cancel">やめる</button></div>${ok.warn.length ? '<div class="pbLbl"><small>同じ所に入る組み合わせは保存できない</small></div>' : ''}</div></div>`;
+  return h;
+}
+function comboClick(act, arg) {
+  if (act === 'new') pbCombo = { id: null, name: '', desc: '', vars: Object.assign({}, PB_VARS0), main: 'left' };
+  else if (act === 'from') { const s = signOf(arg); pbCombo = { id: null, name: s.name + '（自分用）', desc: '', vars: Object.assign({}, PB_VARS0, s.vars), main: s.main || 'left' }; }
+  else if (act === 'edit') { const c = PB.combos.find(x => x.id === arg); if (c) pbCombo = JSON.parse(JSON.stringify(c)); }
+  else if (act === 'del') { const c = PB.combos.find(x => x.id === arg); if (c && confirm(`コンビ「${c.name}」を消します。よろしいですか？`)) { pbSet(() => { PB.combos = PB.combos.filter(x => x.id !== arg); PB.signHidden = PB.signHidden.filter(x => x !== arg); if (PB.signOrder) PB.signOrder = PB.signOrder.filter(x => x !== arg); if (game.sign === arg) game.sign = 'free'; }); return; } }
+  else if (act === 'main') pbCombo.main = arg;
+  else if (act === 'cancel') pbCombo = null;
+  else if (act === 'save') {
+    const c = pbCombo; if (!c.name) { c.name = `コンビ${(PB.combos || []).length + 1}`; }
+    pbSet(() => {
+      PB.combos = PB.combos || [];
+      if (c.id) { const i = PB.combos.findIndex(x => x.id === c.id); PB.combos[i] = c; }
+      else { let n = 1; while (PB.combos.some(x => x.id === 'my' + n)) n++; c.id = 'my' + n; PB.combos.push(c); }
+    });
+    if (game.sign === c.id) setSign(c.id, true); // 試合で選んでいるコンビを直したら、4人の種類も直す
+    pbCombo = null;
+  }
+  renderPlaybook();
+}
+// 4人の助走（待つ所 → 踏み切り）と打つ所を、上から見たコートに描く（ネットが上、奥行き9m）
+function drawCombo() {
+  const cv = $('pbCv'); if (!cv || !pbCombo) return; const c = cv.getContext('2d'), W = cv.width, S = 34, ox = W / 2, oy = 12, X = x => ox + x * S, Z = z => oy + z * S;
+  c.clearRect(0, 0, W, cv.height); c.fillStyle = 'rgba(255,255,255,.03)'; c.fillRect(X(-4.5), Z(0), 9 * S, 9 * S);
+  c.strokeStyle = 'rgba(239,230,210,.5)'; c.lineWidth = 1; c.strokeRect(X(-4.5), Z(0), 9 * S, 9 * S);
+  c.setLineDash([4, 4]); c.beginPath(); c.moveTo(X(-4.5), Z(3)); c.lineTo(X(4.5), Z(3)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = '#efe6d2'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(-5), Z(0)); c.lineTo(X(5), Z(0)); c.stroke();
+  c.font = '11px sans-serif'; c.fillStyle = '#948a76'; c.fillText('ネット', X(4.6) - 34, Z(0) - 2); c.fillText('3mライン', X(4.5) - 48, Z(3) - 3);
+  c.fillStyle = '#c8361f'; c.beginPath(); c.arc(X(PB_BASE.x), Z(PB_BASE.z), 7, 0, 7); c.fill();
+  for (const k of ORDER) {
+    const vd = VARS[k][pbCombo.vars[k]], hit = vd.pos(PB_BASE), to = takeoffOf(vd, hit), from = H[k].home, col = tempoColor(pbTakeoff(k, pbCombo.vars[k], vd.ft)), main = pbCombo.main === k;
+    c.strokeStyle = col; c.lineWidth = main ? 3 : 1.5; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(X(from.x), Z(from.z));
+    if (vd.via) { const w = vd.via(hit); c.quadraticCurveTo(X(w.x), Z(w.z), X(to.x), Z(to.z)); } else c.lineTo(X(to.x), Z(to.z));
+    c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(X(to.x), Z(to.z)); c.lineTo(X(hit.x), Z(hit.z)); c.stroke();
+    c.fillStyle = 'rgba(239,230,210,.6)'; c.beginPath(); c.arc(X(from.x), Z(from.z), 4, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(X(hit.x), Z(hit.z), main ? 9 : 7, 0, 7); c.fill();
+    c.fillStyle = '#efe6d2'; c.fillText(H[k].name + (main ? '★' : ''), X(hit.x) + ({ left: -34, quick: -4 }[k] ?? -14), Z(hit.z) + (k === 'quick' ? 24 : -12)); // ネット際のレフトとクイックの名前が重ならないよう、クイックは下に出す
+  }
+  c.fillStyle = '#948a76'; c.fillText('点線＝助走（待つ所から踏み切りまで）・丸＝打つ所・色＝テンポ', 8, cv.height - 6);
+}
+
 // ================= ローテーション =================
 // セッターがいるポジション番号（1=右後ろ 6=真ん中後ろ 5=左後ろ 4=左前 3=真ん中前 2=右前）
 // サイドアウト（相手サーブで得点）するたびに 1→6→5→4→3→2→1 と時計回りに回る
@@ -2196,7 +2633,7 @@ const wallX = (b, Tx) => {
 function semiCutter(b) {
   if (rally.phase !== 'pass') return null;
   const k = b === B[0] ? 'left' : b === B[2] ? 'right' : null; if (!k) return null;
-  const hh = H[k], id = varDef(k).id;
+  const hh = H[k], id = varDef(k).kid;
   if (!(k === 'left' ? id === 'semi' || id === 'bsemi' : id === 'semi')) return null;
   return hh.plan && hh.plan.pre && now > hh.plan.t0 ? hh : null;
 }
@@ -3481,7 +3918,7 @@ function setPlan(h, to, tp, tStart = null, rise = 0.33) { // rise＝踏み切っ
   if (h === H.left && !leftShifted(h.pos, -1) && !window.__noPrepDist) { const P = h.prep(); dist = Math.max(dist, Math.hypot(P.x - h.pos.x, P.z - h.pos.z) + Math.hypot(to.x - P.x, to.z - P.z) * 1.15); }
   const t0 = sdR && leftShifted(h.pos, sdR) ? now : Math.max(now, Math.min(tStart != null ? tStart : t1 - 0.7, t1 - dist / (VMAX * 0.92))); // 寄っていたレフト・ライトは、いつもの待ち位置（コートの外の後ろ）へ戻らず、その場から図の道すじで走り出す（経験者 2026-12-06「これが正しいルート」）
   h.plan = { from: h.pos.clone(), to: to.clone(), t0, t1: Math.max(t1, t0 + 0.05), tp, rise };
-  if (h === H.left) h.plan.semi = varDef('left').id === 'semi'; // Aセミは内から入るカーブ（pathAt）
+  if (h === H.left) h.plan.semi = varDef('left').kid === 'semi'; // Aセミは内から入るカーブ（pathAt）
   if (h === H.quick && quickCurveOn()) { /* C・Dクイック：センターからライトへカーブする道のり（まっすぐより長い）に合わせて、走り出しを早める */
     h.plan.qc = true; const L = quickCurveLen(h.pos, to), t0b = Math.max(now, Math.min(h.plan.t0, t1 - L / (VMAX * 0.92)));
     h.plan.t0 = t0b; h.plan.t1 = Math.max(t1, t0b + 0.05);
@@ -3622,9 +4059,9 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
   rally.setVar = vd;
   const base = rally.setFrom ? vd.pos(rally.setFrom) : vd.pos(), a = rand(0, Math.PI * 2); // setFrom＝自分以外（リベロ）が上げる場所。クイックの打点は上げる人の前
   const eQ = (1 - q) * 1.5 * rand(0.4, 1), uD = rand(0.3, 1), errR = eQ + (quickFail ? 1.0 : 0) + (qD != null ? quickSpread(qD) * uD : 0); // クイック：ネットから遠いほどぶれる（quickSpread）
-  // 後衛の攻撃（パイプ・ライト(バック)）は、トスが乱れても3mラインより後ろに落とす（アタックラインの反則を起こさない）
+  // 後衛の攻撃（パイプ・ライト(バック)）は、トスが乱れても打点を2.3m（バックブロードは2.8m）より前にしない。踏み切りが3mラインの後ろに残り、アタックラインの反則を起こさない（2026-12-08 打点を線の50cm前に直した）
   const backRow = id === 'pipe' || (id === 'right' && setterFront());
-  const T = new V3(base.x + Math.cos(a) * errR, base.y + rand(-0.15, 0.15) * (1 - q), clamp(base.z + Math.sin(a) * errR * 0.8, backRow ? 3.3 : 0.12, 6));
+  const T = new V3(base.x + Math.cos(a) * errR, base.y + rand(-0.15, 0.15) * (1 - q), clamp(base.z + Math.sin(a) * errR * 0.8, backRow ? (vd.kid === 'bbroad' ? 2.8 : 2.3) : 0.12, 6));
   const tf = vd.ft * (1 + (1 - q) * 0.1) * (jump ? 0.85 : 1); // ジャンプトスは速い
   launch(ball.pos.clone(), velTo(ball.pos, T, tf), tf, resolveAttack);
   rally.T = T; rally.base = base; rally.hitTime = now + tf; rally.setTf = tf; // setTf：トスから打つまで（相手の守る位置を2段トスの位置にするか）
@@ -3646,7 +4083,7 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
       else if (hh.plan && hh.plan.pre && now >= hh.plan.t0) hh.plan = { from: hh.pos.clone(), to: takeoffOf(vd, T), t0: now, t1: Math.max(now + 0.05, now + tf - (vd.rise || 0.33)), tp: now + tf, rise: vd.rise, via: hh.plan.via && now < hh.plan.t0 + (hh.plan.t1 - hh.plan.t0) * 0.5 ? hh.plan.via : null, fake: hh.plan.fake, retake: true }; /* retake：走っている途中から作り直した予定。体がもう内側（x>−2）にいても「右へ寄っていたレフト」と取りちがえない（取りちがえて3mラインの手前を回る道に切りかわり、40cm後ろへ引き戻されていた。2026-12-06 経験者「Aセミの助走カーブ逆に」の確かめで見つけた） */
       else { setPlan(hh, takeoffOf(vd, T), now + tf, null, vd.rise); if (vd.fakeFt) hh.plan.fake = now + vd.fakeFt; }
       hh.plan.drift = vd.drift || 0;
-      if (id === 'left') hh.plan.semi = vd.id === 'semi'; if (id === 'quick' && quickCurveOn()) hh.plan.qc = true; /* トスで助走を作り直しても、Aセミ・C/Dクイックのカーブを続ける。なぜ：作り直しで印が消え、Aセミがふつうのレフトのカーブ（外へふくらむ）に戻って、トスの瞬間に40cm後ろへ引き戻されていた（2026-12-06 経験者「Aセミの助走カーブ逆に」の確かめで見つけた） */
+      if (id === 'left') hh.plan.semi = vd.kid === 'semi'; if (id === 'quick' && quickCurveOn()) hh.plan.qc = true; /* トスで助走を作り直しても、Aセミ・C/Dクイックのカーブを続ける。なぜ：作り直しで印が消え、Aセミがふつうのレフトのカーブ（外へふくらむ）に戻って、トスの瞬間に40cm後ろへ引き戻されていた（2026-12-06 経験者「Aセミの助走カーブ逆に」の確かめで見つけた） */
       if (!vd.fakeFt) hh.plan.fake = null;
     } else if (!(hh.plan && hh.plan.pre)) {
       const a2 = hh.atk(), to2 = new V3(a2.x, 0, a2.z + 0.35); let tp2 = k === 'quick' ? now + 0.30 : now + tf + rand(-0.15, 0.1);
@@ -3860,23 +4297,26 @@ function planSpike(id, T, tf) {
     kind = { straight: 'spike', cross: 'spike_rcross', inner: 'spike_rinner' }[rally.course];
   }
   // ブロード・バックブロード（経験者 2026-12-06）：片足で踏み切り、体の横で打つ形。打点3.30m。コートの左（クロス）へ打つときは体をレフト側へ向ける（35°）
-  if (kind === 'spike' && ((id === 'quick' && varDef('quick').id === 'broad') || (id === 'pipe' && varDef('pipe').id === 'bbroad'))) {
+  if (kind === 'spike' && ((id === 'quick' && varDef('quick').kid === 'broad') || (id === 'pipe' && varDef('pipe').kid === 'bbroad'))) {
     kind = 'spike_broad'; rally.course = grnd() < 0.4 ? 'straight' : 'cross'; p.yawFix = rally.course === 'cross' ? BROAD_YAW : 0;
   }
   // バックアタック（パイプ・後衛のライト）は、コースにかかわらずバックアタックの形（前へ跳び、体の前で打つ）
   if (/^spike(_straight|_inner|_rcross|_rinner)?$/.test(kind) && (id === 'pipe' || (id === 'right' && setterFront()))) { kind = 'spike_back'; rally.course = null; }
   // 確かめ用：game.testKind で形を決め打ちできる（ふだんは空）
   if (game.testKind) { kind = game.testKind; rally.course = { spike: spikeYaw(p) ? 'straight' : 'cross', spike_straight: 'straight', spike_inner: 'inner', spike_rcross: 'cross', spike_rinner: 'inner' }[kind] || null; }
-  rally.atkKind = kind; rally.kindWhy = why; p.kind = kind;
+  // 後衛のフェイント・プッシュ：結果（落とし方）はそのままで、体の動きはバックアタックの形（3mラインの後ろで踏み切り、前へ流れる）にする。
+  // なぜ：バックアタックの打点を3mラインの50cm前（2.5m）に直したら（経験者 2026-12-08）、フェイントの形のままだと線の前（2.6m）で踏み切ってしまい、アタックラインの反則になる
+  const mk = (kind === 'spike_feint' || kind === 'spike_push') && (id === 'pipe' || (id === 'right' && setterFront())) && !game.testKind ? 'spike_back' : kind;
+  rally.atkKind = kind; rally.kindWhy = why; p.kind = mk;
   // 形ごとに、打つ瞬間のボールの位置（体から見て）が少しちがう。その差だけ体をずらして、手をボールに合わせる
-  const k = SPIKE_BALL[kind] || SPIKE_BALL.spike;
+  const k = SPIKE_BALL[mk] || SPIKE_BALL.spike;
   // 踏み切り位置は「打点の0.35m後ろ」で決めてあるので、打つ瞬間の手の前にボールが来るよう、形ごとの「体から見たボールの位置」だけ体をずらす
   // （経験者 2026-12-05「ちゃんと指におさまってるか確認して」のあと、スパイクも見直した。前は全員、手とボールが約20cmずれていた）
   // ライトは体を左（コートの内側）へ向けて跳ぶので、体から見たボールの位置もその向きへ回す
   const yw = spikeYaw(p), cs = Math.cos(yw), sn = Math.sin(yw);
   if (!p.keep) { p.to.x -= SPK_S.x * (k[0] * cs + k[1] * sn); p.to.z += -0.35 - SPK_S.z * (-k[0] * sn + k[1] * cs); } // keep＝クイックが合わなかった：もう跳んでいる場所のまま（ずらすと空中で瞬間移動する）
-  if (kind === 'spike_back') p.to.z -= SPK_S.z * BACK_FWD / 2; // 打つまでに前へ流れる分だけ、後ろで踏み切る
-  setSpikeKind(hh.mesh, kind);
+  if (mk === 'spike_back') p.to.z -= SPK_S.z * BACK_FWD / 2 + (isBackVar(varDef(id)) && !p.keep ? BACK_PRE : 0); // 打つまでに前へ流れる分だけ、後ろで踏み切る（takeoffOf で先に足した分は引く）
+  setSpikeKind(hh.mesh, mk);
 }
 const SPK_S = { x: -1, z: -1 };
 // ライトが打つときの体の向き（+＝左＝コートの内側）。経験者（2026-12-05）「ライトのときそもそもレフトとおなじくらい角度つけて助走入るわ」
@@ -4332,7 +4772,7 @@ function leftRouteAt(out, F, T, a, sd = -1) {
 /* ミドルのC・Dクイックの助走：センターから入って、ライト（セッターの後ろ）へカーブする。
    なぜ：経験者 2026-12-06「ミドルのC,Dクイックはセンターからライトにむかってカーブして助走して」。前はセッターの右後ろで待って、ほぼまっすぐネットへ入っていた。
    2次ベジェ1本：はじめはネットへまっすぐ（制御点が待ち位置の真上）、途中から右へ曲がって踏み切り位置へ。試験用 window.__noQuickCurve で前の道すじ */
-const quickCurveOn = () => !window.__noQuickCurve && ['C', 'D'].includes(varDef('quick').id);
+const quickCurveOn = () => !window.__noQuickCurve && ['C', 'D'].includes(varDef('quick').kid);
 const quickCtl = (F, T) => new V3(Math.min(F.x, T.x), 0, T.z + (F.z - T.z) * 0.5);
 function quickCurveAt(out, F, T, a) { const c = quickCtl(F, T), b = 1 - a; return out.set(b * b * F.x + 2 * a * b * c.x + a * a * T.x, 0, b * b * F.z + 2 * a * b * c.z + a * a * T.z); }
 function quickCurveLen(F, T) { let L = 0; const q = new V3(), r = new V3().copy(F); for (let i = 1; i <= 20; i++) { quickCurveAt(q, F, T, i / 20); L += Math.hypot(q.x - r.x, q.z - r.z); r.copy(q); } return L; }
@@ -4518,7 +4958,7 @@ function liberoSecondSet() {
     const Q = ball.pos.clone(), tgt = new V3(S.x, 2.3, S.z), tf = 1.4;
     { const tc = now + tf, ls = rally.liberoSet, rp = runSetPlan(libero.position, tgt, tf, false); if (rp) { ls.to = rp.to; ls.runV = rp.v; ls.t0 = rp.t0; tgt.y = RCK.runset_l.ball.y; } /* 触れる高さを動きの手の高さ（約2.1m）にそろえる */ later(tf - 0.5, () => { if (rally.liberoSet === ls && ls.runV) runSetClip(libero, tc, tgt, () => setterFront() && me.y < 0.05 && me.pos.z >= 2.2 && me.pos.z <= 4.5 ? me.pos : libQ ? H.quick.atk() : H[libId].atk()); }); } // 前へ走り込みながら上げる（ランニングオーバー。経験者 2026-12-07「セッター以外の2段トス」）
     // 経験者 2026-12-06「リベロもクイック上げる」：4本に1本くらいはクイックへ。ミドルはリベロが触る時刻に合わせて、自分のクイックと同じように先に助走に入る
-    const qv = ['A', 'B', 'C', 'D'].includes(varDef('quick').id) ? varDef('quick').id : 'A', libQ = grnd() < 0.25;
+    const qv = ['A', 'B', 'C', 'D'].includes(varDef('quick').kid) ? varDef('quick').kid : 'A', libQ = grnd() < 0.25;
     rally.libQ = libQ ? qv : null;
     // 上げる先はパスの時点で決める（ランニングオーバーで、触れる前から体を行き先へ向けるため。経験者 2026-12-07）
     // 前衛のレフト・ライトを中心に、ときどきパイプ。半分はブロックの薄い方へ、半分はばらす
@@ -4776,13 +5216,13 @@ const OPP_SETS = [
   { id: 'broad', name: 'ブロード（相手のミドルが横へ流れながら打つ）', who: 1, x: S => S.x - 2.4, tSet: 0.62, z: -0.6, y: 3.30, dL: 0.09, fast: true, quick: true, drift: -1.0, early: S => new V3(S.x + 1.0, 0, -1.4), w: p => 0.7 * p * p },
   { id: 'solo', name: '一人時間差（相手のミドルが跳ぶふりをしてから打つ）', who: 1, x: S => S.x + 1.0, tSet: 0.68, fakeFt: 0.30, z: -0.5, dL: 0.09, fast: true, quick: true, solo: true, w: p => 0.6 * p * p },
   // 後衛（バックアタック）：後衛のアウトサイド（diggers[0]）が3mラインの後ろから跳ぶ。打点は前衛より低い（3.32m）
-  { id: 'pipe', name: 'パイプ（バックアタック）', who: 'back', x: S => S.x + 0.8, tSet: 1.3, z: -3.6, y: 3.32, dL: 0.02, w: p => 0.8 },
-  { id: 'pipeP', name: 'パイプ（速いバックアタック）', who: 'back', x: S => S.x + 0.8, tSet: 0.93, z: -3.6, y: 3.32, dL: 0.05, w: p => 1.0 * p },
-  { id: 'bleft', name: 'バックレフト（バックアタック）', who: 'back', x: () => rand(2.6, 3.2), tSet: 1.15, z: -3.6, y: 3.32, dL: 0.02, w: p => 0.6 },
-  { id: 'bickA', name: 'Aビック（後衛のファーストテンポ）', who: 'back', x: S => S.x + 1.0, tSet: 0.42, rise: 0.45, z: -3.3, y: 3.32, dL: 0.09, fast: true, w: p => 0.7 * p * p },
-  { id: 'bickB', name: 'Bビック（後衛のファーストテンポ）', who: 'back', x: S => S.x + 2.5, tSet: 0.48, rise: 0.51, z: -3.3, y: 3.32, dL: 0.09, fast: true, w: p => 0.4 * p * p },
-  { id: 'bickC', name: 'Cビック（後衛のファーストテンポ）', who: 'back', x: S => S.x - 0.8, tSet: 0.42, rise: 0.45, z: -3.3, y: 3.32, dL: 0.09, fast: true, w: p => 0.4 * p * p },
-  { id: 'bbroad', name: 'バックブロード（後衛が横へ流れながら打つ）', who: 'back', x: S => S.x - 1.2, tSet: 0.75, rise: 0.45, z: -3.3, y: 3.20, dL: 0.07, fast: true, drift: -1.0, w: p => 0.4 * p * p },
+  { id: 'pipe', name: 'パイプ（バックアタック）', who: 'back', x: S => S.x + 0.8, tSet: 1.3, z: -2.5, y: 3.32, dL: 0.02, w: p => 0.8 },
+  { id: 'pipeP', name: 'パイプ（速いバックアタック）', who: 'back', x: S => S.x + 0.8, tSet: 0.93, z: -2.5, y: 3.32, dL: 0.05, w: p => 1.0 * p },
+  { id: 'bleft', name: 'バックレフト（バックアタック）', who: 'back', x: () => rand(2.6, 3.2), tSet: 1.15, z: -2.5, y: 3.32, dL: 0.02, w: p => 0.6 },
+  { id: 'bickA', name: 'Aビック（後衛のファーストテンポ）', who: 'back', x: S => S.x + 1.0, tSet: 0.42, rise: 0.45, z: -2.5, y: 3.32, dL: 0.09, fast: true, w: p => 0.7 * p * p },
+  { id: 'bickB', name: 'Bビック（後衛のファーストテンポ）', who: 'back', x: S => S.x + 2.5, tSet: 0.48, rise: 0.51, z: -2.5, y: 3.32, dL: 0.09, fast: true, w: p => 0.4 * p * p },
+  { id: 'bickC', name: 'Cビック（後衛のファーストテンポ）', who: 'back', x: S => S.x - 0.8, tSet: 0.42, rise: 0.45, z: -2.5, y: 3.32, dL: 0.09, fast: true, w: p => 0.4 * p * p },
+  { id: 'bbroad', name: 'バックブロード（後衛が横へ流れながら打つ）', who: 'back', x: S => S.x - 1.2, tSet: 0.75, rise: 0.45, z: -2.85, y: 3.20, dL: 0.07, fast: true, drift: -1.0, w: p => 0.4 * p * p },
 ];
 // 速攻の助走に間に合わないか：今の位置から踏み切り位置まで、踏み切りの時刻までに秒速6mで着けないとき
 function oppQuickLate(K, ax, tf) {
@@ -5076,6 +5516,7 @@ function gameOver() {
 
 function newGame(timeScale, guide) {
   game.timeScale = timeScale; game.guide = guide; game.score = { us: 0, opp: 0 }; game.tend = 0; game.serving = 'opp'; game.rot = 1; game.twoRead = 0; game.oppDef = 0.3; game.soloRead = 0; game.combo = 0; rec.frames = []; SET_EVENTS = []; game.digestN = 0; game.lastDigestPt = -9; pendingReplay = null;
+  game.vars = pbDefVars(); game.sign = 'free'; // 作戦ボードの「いつもの」トスで始める（2026-12-08）
   game.setNo = 1; game.sets = { us: 0, opp: 0 }; game.setScores = []; game.runM = 0;
   game.timeouts = { us: 2, opp: 2 }; game.subs = { us: 0, opp: 0 }; game.streak = 0;
   game.stats = { sets: { left: 0, quick: 0, right: 0, pipe: 0 }, kills: { left: 0, quick: 0, right: 0, pipe: 0 }, qSum: 0, qN: 0, attacks: 0, jumpSets: 0, aces: 0, serveFaults: 0, myBlocks: 0, myBlockTouches: 0, twoTries: 0, twoKills: 0, varSets: {}, covers: 0, blockOuts: 0, oneTouch: 0, myOneTouch: 0, myDigs: 0, myCovers: 0, underSets: 0, directs: 0, directKills: 0, jousts: 0, joustWins: 0, netIns: 0, timeouts: 0, pinch: 0 };
@@ -5118,7 +5559,7 @@ function updateSel() {
   $('tpGrid').innerHTML = ['left', 'quick', 'right', 'pipe', 'two'].map(cell).join('');
   const sg = signOf(game.sign);
   $('signBtn').innerHTML = `サイン：<b>${sg.name}</b>${IS_TOUCH ? ' ▼' : '（Z）'}`;
-  $('signMenu').innerHTML = SIGNS.map(x => `<div class="sg ${x.id === sg.id ? 'on' : ''}" data-s="${x.id}"><b>${x.name}</b><span>${x.desc}</span></div>`).join('');
+  $('signMenu').innerHTML = signShown().map(x => `<div class="sg ${x.id === sg.id ? 'on' : ''}" data-s="${x.id}"><b>${x.name}</b><span>${x.desc}</span></div>`).join('');
 }
 function updateInfo() {
   $('info').innerHTML = `ローテ：<b>S${game.rot}（${setterFront() ? '前衛' : '後衛'}）</b><br>パス：<b>${rally.grade ? rally.grade + 'パス' : '—'}</b><br>直前のトス精度：<b>${rally.lastQ != null ? rally.lastQ + '%' : '—'}</b><br>ガイド：${game.guide ? 'ON' : 'OFF'}（G）<br>タイムアウト：残り${game.timeouts ? game.timeouts.us : 2}（T）<br>メンバーチェンジ：残り${6 - (game.subs ? game.subs.us : 0)}（P＝ピンチサーバー）<br>視線アシスト：${game.viewAssist ? 'ON' : 'OFF'}（V）<br>ダイジェスト：${game.digest ? 'ON' : 'OFF'}（R）<br>音：${game.muted ? 'OFF' : 'ON'}（M）`;
@@ -5462,7 +5903,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG') { game.guide = !game.guide; updateInfo(); }
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && game.state === 'play' && rally.phase === 'myserve' && !game.charging) { setServeType(e.code === 'KeyE' ? 1 : -1); return; }
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && game.state === 'play') { if (game.sel === 'two') setTwoType(e.code === 'KeyE' ? 1 : -1); else setVar(game.sel, e.code === 'KeyE' ? 1 : -1); }
-  if (e.code === 'KeyZ' && game.state === 'play') { const i = SIGNS.findIndex(x => x.id === game.sign); setSign(SIGNS[(i + 1) % SIGNS.length].id); }
+  if (e.code === 'KeyZ' && game.state === 'play') { const L = signShown(), i = L.findIndex(x => x.id === game.sign); setSign(L[(i + 1) % L.length].id); } // 作戦ボードで隠したサインは飛ばす
   if (e.code === 'KeyF') doDive();
   if (e.code === 'KeyR') { setDigest(!game.digest); updateInfo(); }
   if (e.code === 'KeyN' && game.tut) tutNext(true);
@@ -5530,7 +5971,12 @@ updateModeInfo(); document.addEventListener('fullscreenchange', updateModeInfo);
 // レフト・ライト・パイプ：上＝オープン（高い）、そのまま＝平行、下＝セミ（時間差）。レフトの←＝Bセミ
 // クイック：←＝B（セッターの前で離れた位置）、そのまま＝A、→＝C（セッターの後ろ）、↘＝D（後ろの離れた位置）、
 //           ↑＝ブロード（移動攻撃）、↓＝一人時間差。パイプ：←＝バックレフト
-function flickOptions(k) {
+function flickOptions(k) { // 作戦ボードで隠した種類は、はじく向きから外す（そのままの向き＝center は残す）
+  const o = flickOptions0(k); if (k !== 'two') for (const d in o) if (d !== 'center' && pbHidden(k, o[d])) delete o[d];
+  if (k !== 'two') { const free = ['upLeft', 'upRight', 'downLeft', 'downRight', 'left', 'right', 'down', 'up'].filter(d => !o[d]); for (const id of VAR_ORDER[k]) if (VARS[k][id].my && !pbHidden(k, id) && varsOf(k).includes(id) && free.length) o[free.shift()] = id; } // 自作のトスは、空いている向き（まず斜め上）に入れる
+  return o;
+}
+function flickOptions0(k) {
   if (k === 'two') return { center: 'feint', up: 'hit', down: 'push', left: 'toss', right: 'back' }; // ツー：そのまま＝フェイント、↑＝打つ、↓＝押し込み、←＝トスの形から、→＝バックトス
   if (k === 'quick') { const q = { center: 'A', left: 'B', right: 'C', downRight: 'D', up: 'broad', down: 'solo' }, ok = varsOf('quick'); for (const d in q) if (!ok.includes(q[d])) delete q[d]; return q; } // サイドがBやCを打つときは、ミドルはそれを選べない
   if (k === 'pipe') return { center: 'par', up: 'open', left: 'bleft', down: 'bickA', downLeft: 'bickB', right: 'bickC', downRight: 'bbroad' }; // ビックはクイックと同じ考え方の向き
@@ -5543,7 +5989,7 @@ function flickOptions(k) {
   if (k === 'right' && varsOf(k).includes('C')) o.downRight = 'C';
   return o;
 }
-const FLICK_OFS = { center: [0, 0], up: [0, -62], down: [0, 62], left: [-90, 0], right: [90, 0], downRight: [90, 62], downLeft: [-90, 62] };
+const FLICK_OFS = { center: [0, 0], up: [0, -62], down: [0, 62], left: [-90, 0], right: [90, 0], downRight: [90, 62], downLeft: [-90, 62], upRight: [90, -62], upLeft: [-90, -62] };
 let flick = null;
 function flickLabel(k, id) {
   if (k === 'two') { const tt = TWO_TYPES[id]; return `${tt.short || tt.name}<small>${tt.fsub || tt.hand + '・' + tt.sub}</small>`; }
@@ -5579,6 +6025,8 @@ addEventListener('pointermove', e => {
     const ang = Math.atan2(dy, dx) * 180 / Math.PI;
     if (o.downRight && ang > 25 && ang < 65) dir = 'downRight';
     else if (o.downLeft && ang > 115 && ang < 155) dir = 'downLeft';
+    else if (o.upRight && ang > -65 && ang < -25) dir = 'upRight'; // 斜め上は自作のトス
+    else if (o.upLeft && ang > -155 && ang < -115) dir = 'upLeft';
     else if (o[cand]) dir = cand;
   }
   if (dir !== flick.dir) { flick.dir = dir; showFlickGuide(); }
@@ -5678,7 +6126,7 @@ if (IS_TOUCH) {
 }
 // ================= 試合以外の画面の切り替え（2026-12-08） =================
 // 起動 → ホーム（ポジション選び）→ ポジションのメニュー → 鍛錬／実践（試合の準備）／記録／図鑑。遊び方・設定はどこからでも開け、「もどる」で開いた画面へ帰る
-const SCREENS = ['title', 'home', 'posMenu', 'training', 'prep', 'records', 'zukan', 'howto', 'settings'];
+const SCREENS = ['title', 'home', 'posMenu', 'training', 'prep', 'records', 'zukan', 'howto', 'settings', 'playbook']; // playbook＝作戦ボード（経験者 2026-12-08。開くのはメニューからだけ）
 let screenNow = 'title', screenBack = 'home';
 function hideMenus() { for (const id of SCREENS) hide(id); }
 function goScreen(id) {
@@ -5688,6 +6136,7 @@ function goScreen(id) {
   if (id === 'prep') bgmPlay('kiai'); else if (id !== 'title') bgmPlay('issen');
   if (id === 'records') renderRecords();
   if (id === 'settings') renderSettings();
+  if (id === 'playbook') renderPlaybook();
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go]'); if (b) goScreen(b.dataset.go === 'back' ? screenBack : b.dataset.go); });
 // 起動画面：iPhone は画面に一度さわるまで音を出せないので、ここでのタップで音を使えるようにしてから BGM を始める
@@ -6010,7 +6459,7 @@ function update(dt) {
         if (p.corr) { const w = sstep(clamp((a - p.corr.a) / Math.max(1e-3, 1 - p.corr.a), 0, 1)); h.pos.addScaledVector(p.corr.v, 1 - w); if (w >= 1) p.corr = null; }
         if (p.drift && now > p.t1) h.pos.x = p.to.x + p.drift * clamp((now - p.t1) / Math.max(0.05, p.tp - p.t1), 0, 1); // ブロード：片足で踏み切って横へ流れる
         if (p.kind === 'spike_back' && isFinite(p.tp) && now > p.tp - (p.rise || 0.33)) { const r = p.rise || 0.33; h.pos.z = p.to.z + SPK_S.z * BACK_FWD * clamp((now - p.tp + r) / (2 * r), 0, 1); } // バックアタック：踏み切ってから前へ流れて、着地する（踏み切る前はふつうの助走。2026-12-06 以前はトスが上がった瞬間に踏み切り位置へ跳んでいた）
-        if (isFinite(p.tp) && h._spk !== p.tp && now < p.tp && (h._spk != null || now > (p.fake ? p.fake + 0.2 : p.tp - CLIP_LEAD.spike - 0.02))) { spikeClip(h.mesh, p.tp, false, p.kind || ((k === 'quick' && varDef('quick').id === 'broad') || (k === 'pipe' && varDef('pipe').id === 'bbroad') ? 'spike_broad' : 'spike'), p.rise || 0.33); h._spk = p.tp; } // ブロードはトスの前から、ブロードの助走（左→右→左）で動く
+        if (isFinite(p.tp) && h._spk !== p.tp && now < p.tp && (h._spk != null || now > (p.fake ? p.fake + 0.2 : p.tp - CLIP_LEAD.spike - 0.02))) { spikeClip(h.mesh, p.tp, false, p.kind || ((k === 'quick' && varDef('quick').kid === 'broad') || (k === 'pipe' && varDef('pipe').kid === 'bbroad') ? 'spike_broad' : 'spike'), p.rise || 0.33); h._spk = p.tp; } // ブロードはトスの前から、ブロードの助走（左→右→左）で動く
         const u = (now - p.tp) / (p.rise || 0.33), pk = spikeJump(rally.sel === k && rally.T ? rally.hitY ?? rally.T.y : varDef(k).pos().y, p.kind || 'spike'), jy = Math.abs(u) < 1 ? pk * (1 - u * u) : 0; // 踏み切り（tp−rise）から打点（tp）へ上がって下りる
         const uf = p.fake ? (now - p.fake) / 0.2 : 9;
         if (jy > 0) { h.y = jy; arms[0].rotation.x = 2.6; arms[1].rotation.x = now < p.tp ? 3.0 : 0.6; } // 跳んで、打つ腕を振り下ろす
@@ -6151,7 +6600,7 @@ function update(dt) {
       if (wingRun(b, goal) && (b.y || 0) < 0.02) { sp = zSp = WING_RUN; run = true; swinging = false; } // 遠いときは走って寄る（経験者 2026-12-06「端の人が速く寄る」）
     }
     else if (b.middle && rally.midCommit) { goal = clamp(rally.commitX, -4, 4); sp = 4.5; } // A1：クイックの選手に合わせて先に跳ぶ（コミット）
-    else if (b.middle && varDef('quick').id === 'broad' && H.quick.plan && H.quick.plan.pre && now > H.quick.plan.t0 && rally.phase === 'pass') {
+    else if (b.middle && varDef('quick').kid === 'broad' && H.quick.plan && H.quick.plan.pre && now > H.quick.plan.t0 && rally.phase === 'pass') {
       goal = clamp(0.5 * H.quick.pos.x + 0.5 * (0.55 * lureX + 0.45 * game.tend), -3.5, 3.5); sp = 2.2; // ブロードの選手の横移動につられて引っ張られる
     }
     else if (b.middle && !window.__noQuickMark && rally.phase === 'pass' && rally.quickReady && H.quick.plan) { goal = clamp(0.85 * (H.quick.plan.to.x + (H.quick.plan.drift || 0)) + 0.15 * (0.55 * lureX + 0.45 * game.tend), -3.5, 3.5); sp = 2.8; } /* クイックのマーク：パスが上がったら、こちらのクイックの選手の正面へ付く（セッターの体の向きにも少し引っぱられる）。
