@@ -69,6 +69,7 @@
   #tutBox .wd b{color:#ffe9a8}
   body.touch #tutBox .wd{font-size:10.5px;padding:4px 6px;line-height:1.4;cursor:pointer}
   body.touch #tutBox .wd .wh{font-size:11px;margin:0}
+  #tutBox .fk{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:4px 0 4px 10px;font-size:12px} #tutBox .fk span{color:#8fbaff}
   #tutBox .ok{color:#5dff8f;font-weight:bold;margin-top:4px}
   #tutBox .bt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   #tutBox button{font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
@@ -6000,8 +6001,15 @@ const TUT = [
   { title: 'トス先を選ぶ', text: () => `トス先を<b>クイック</b>に変えてから上げよう（${T_('<b>2</b> キー', '右上のパネルの<b>クイック</b>をタップ')}）。クイックの選手はトスの直後に跳ぶので、<b>ネット際</b>で上げる`,
     setup: () => { tutFeed(); },
     on: (ev, d) => ev === 'set' && (d.id === 'quick' ? tutDone('クイック！') : tutHint('クイックを選んでから上げよう')) },
-  { title: 'トスの種類', text: () => `レフトに<b>オープン（高いトス）</b>を上げよう（${T_('<b>1</b> キーでレフト → <b>Q／E</b> でオープン', 'パネルの<b>レフト</b>に指を置いて<b>上へはじく</b>')}）。高いトスは確実だが、ブロックがそろう`,
-    setup: () => { tutFeed(); },
+  // 経験者 2026-12-09「チュートリアルでオープンを選ぶ操作がわかりにくい」。直したこと：
+  //  ・前はステップに入るとすぐパスが飛んできて、慌てて選ぶことになった → オープンを選ぶまでパスを出さない（選んだら来る）
+  //  ・はじく向きで何になるかが書いていなかった → 向きと種類の小さな図を出す
+  //  ・選べたかが分かりにくかった → 選べたら「オープンになった！」と出す
+  { title: 'トスの種類', text: () => `レフトに<b>オープン（高いトス）</b>を上げよう。高いトスは確実だが、ブロックがそろう<br>`
+      + T_('① <b>1</b> キーでレフトを選び、<b>Q</b> を押す（Q／E を押すたびに種類が変わる。パネルのレフトの下が「<b>オープン・高い</b>」になればOK）<br>② 選ぶとパスが来る。頭の上でトス',
+           '① パネルの<b>レフト</b>に指を置いたまま、<b>上へずらして離す</b><div class="fk"><span>↑ 上へ</span>オープン（高い）<span>● そのまま離す</span>平行（速い）<span>↓ 下へ</span>セミ</div>② 「<b>オープン・高い</b>」に変わるとパスが来る。頭の上でトス'),
+    setup: () => { const t = game.tut; t.waitOpen = !(game.sel === 'left' && varDef('left').id === 'open'); if (!t.waitOpen) tutFeed(); },
+    tick: () => { const t = game.tut; if (t.waitOpen && game.sel === 'left' && varDef('left').id === 'open') { t.waitOpen = false; flashToss('オープンになった！ パスが来る', '#9dffcf'); /* 選べたら説明はたたんで、コートと文字を見せる */ $('tutBox').classList.add('min'); later(0.9, tutFeed); } },
     on: (ev, d) => ev === 'set' && (d.id === 'left' && d.vd.id === 'open' ? tutDone('オープン！') : tutHint('レフトのオープンを選んでから上げよう')) },
   { title: 'ジャンプトス', text: () => `ボールが来る<b>少し前にジャンプ</b>して、<b>頂点で</b>トス（${T_('<b>Shift</b>／右クリック', '青い<b>ジャンプ</b>ボタン')}）。トスが速くなり、ブロックが遅れる`,
     setup: () => { game.vars.left = 'par'; updateSel(); tutFeed(); },
@@ -6047,7 +6055,7 @@ const TUT_TOUCH = [
   { gest: { side: 'L', label: '左半分をなぞって歩く' } },
   { tp: () => [['#btnToss', '頭の上に来たらタップ']] },
   { tp: () => game.sel === 'quick' ? [['#btnToss', 'ネット際でトス']] : [['.tp[data-k="quick"]', 'まずクイックをタップ']] },
-  { tp: () => game.sel === 'left' && varDef('left').id === 'open' ? [['#btnToss', 'トス']] : [['.tp[data-k="left"]', '指を置いて ↑ はじく']] },
+  { tp: () => game.sel === 'left' && varDef('left').id === 'open' ? (game.tut && game.tut.waitOpen ? [] : [['#btnToss', 'トス']]) : [['.tp[data-k="left"]', '指を置いたまま ↑ へずらす']] },
   { tp: () => [['#btnJump', '① 少し前にジャンプ'], ['#btnToss', '② 頂点でトス']] },
   { tp: () => [['#read', 'ミドルの位置を見る'], ['#btnToss', 'いない側へトス']] },
   { tp: () => rally.phase === 'defense' ? [['#btnJump', '打つ瞬間にジャンプ']] : [], gest: { side: 'L', label: 'ネット際へ移動' } },
