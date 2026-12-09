@@ -148,6 +148,15 @@
   .pos.lock{opacity:.5;cursor:default}
   .pos em{font-style:normal;font-size:12px;color:#f5c542}
   .chap h3{margin:12px 0 6px}
+  .menuGrid button.main{grid-column:1/-1;padding:22px 24px} .menuGrid button.main b{font-size:34px} .menuGrid button.main small{font-size:15px}
+  body.touch .menuGrid button.main{padding:14px 16px} body.touch .menuGrid button.main b{font-size:26px}
+  .firstTag{display:none;font-style:normal;font-size:12px;font-weight:bold;color:#1a1a1a;background:#f5c542;padding:2px 8px;border-radius:10px;margin-top:2px}
+  body.firstTime .firstTag{display:inline-block} body.firstTime .menuGrid button[data-go="training"]{animation:firstGlow 1.6s ease-in-out infinite}
+  @keyframes firstGlow{0%,100%{box-shadow:0 0 0 0 rgba(245,197,66,0)}50%{box-shadow:0 0 0 3px rgba(245,197,66,.7)}}
+  .card .menuGrid button.main{border-color:#c9a45c;background:linear-gradient(90deg,rgba(200,54,31,.28),rgba(200,54,31,.06))} .card .menuGrid button.main:hover{border-color:#e2c487}
+  /* 試合に入る前の確認は、スクロールしなくても見えるよう画面の真ん中に重ねる */
+  #firstAsk{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)} #firstAsk.hidden{display:none}
+  #firstAsk .fa{max-width:420px;margin:0 16px;padding:18px 20px;border:1px solid #c9a45c;border-radius:4px;background:#16140f;color:#efe6d2} #firstAsk p{margin:0 0 10px;line-height:1.6}
   .lessons{display:flex;flex-wrap:wrap;gap:8px}
   button.lesson{font-size:14px;padding:8px 14px;background:#2a344d;color:#fff;display:flex;gap:6px;align-items:center}
   button.lesson b{color:#f5c542}
@@ -392,12 +401,14 @@
     <h2 class="scr">セッター</h2>
     <p class="lead">パスの下に入り、相手ブロックの薄いところへ配球して試合に勝つ。</p>
     <div class="menuGrid">
-      <button data-k="鍛" data-go="training"><b>鍛錬</b><small>動きの「なぜ」を学び、1つの技術をくり返す</small></button>
-      <button data-k="戦" data-go="prep"><b>実践</b><small>試合をする</small></button>
+      <!-- 経験者 2026-12-09「実践がメインコンテンツだからボタンでかくしよう」→ 実践を先頭・横いっぱいに。「はじめてやった人は鍛錬へ誘導しよう」→ 鍛錬に案内の札 -->
+      <button data-k="戦" data-go="prep" class="main"><b>実践</b><small>試合をする</small></button>
+      <button data-k="鍛" data-go="training"><b>鍛錬</b><small>動きの「なぜ」を学び、1つの技術をくり返す</small><i class="firstTag">はじめての人はここから</i></button>
       <button data-k="録" data-go="records"><b>記録</b><small>試合の成績</small></button>
       <button data-k="鑑" data-go="zukan"><b>図鑑</b><small>用語とコツ</small></button>
       <button data-k="策" data-go="playbook"><b>作戦ボード</b><small>トスの並び・名前・テンポを自分好みに</small></button>
     </div>
+    <div id="firstAsk" class="hidden"><div class="fa"><p>はじめてなら、先に<b>鍛錬のチュートリアル</b>（全10ステップ）で操作を覚えるのがおすすめ。</p><div class="btns"><button id="firstTut">チュートリアルをやる</button><button id="firstSkip" class="sub">このまま試合へ</button></div></div></div>
     <div class="btns"><button class="sub back" data-go="home">← ポジション選び</button><button class="sub" data-go="howto">遊び方</button><button class="sub" data-go="settings">設定</button></div>
   </div>
 </div>
@@ -6309,6 +6320,7 @@ function tutNext(skip) {
   t.i++;
   if (t.i >= TUT.length) {
     t.busy = true; resetRally(); rally.phase = 'tut'; tutRender(); flashMsg('チュートリアル完了！', '試合を始めよう', '#7fffb0');
+    try { localStorage.setItem('ovd_tut_done', '1'); } catch (e) {} // 経験者 2026-12-09「はじめてやった人は鍛錬へ誘導」→ 終えた人には案内を出さない
     if (!IS_TOUCH && document.pointerLockElement) document.exitPointerLock(); // ボタンを押せるようにマウスを自由にする
     return;
   }
@@ -6816,7 +6828,12 @@ if (IS_TOUCH) {
 const SCREENS = ['title', 'home', 'posMenu', 'training', 'prep', 'records', 'zukan', 'howto', 'settings', 'playbook']; // playbook＝作戦ボード（経験者 2026-12-08。開くのはメニューからだけ）
 let screenNow = 'title', screenBack = 'home';
 function hideMenus() { for (const id of SCREENS) hide(id); }
+// はじめての人（チュートリアルを終えていない・試合の記録もない）には、鍛錬へ案内する（経験者 2026-12-09「はじめてやった人は鍛錬へ誘導しよう」）
+function isFirstTime() { try { return !localStorage.getItem('ovd_tut_done') && !JSON.parse(localStorage.getItem('ovd_records') || '[]').length; } catch (e) { return false; } }
+let firstAsked = false; // 「このまま試合へ」を選んだら、この起動中はもう聞かない
 function goScreen(id) {
+  if (id === 'prep' && screenNow === 'posMenu' && isFirstTime() && !firstAsked) { show('firstAsk'); return; } // いきなり試合に入る前に一度だけ聞く
+  hide('firstAsk'); document.body.classList.toggle('firstTime', isFirstTime());
   if ((id === 'howto' || id === 'settings') && screenNow !== 'howto' && screenNow !== 'settings') screenBack = screenNow;
   screenNow = id; hideMenus(); show(id); hide('over'); hide('pause'); hide('hud'); hide('touch');
   game.state = 'title'; // 後ろでコートをゆっくり回して映す
@@ -6825,6 +6842,8 @@ function goScreen(id) {
   if (id === 'settings') renderSettings();
   if (id === 'playbook') renderPlaybook();
 }
+$('firstTut').onclick = () => { hide('firstAsk'); startTutorial(); };
+$('firstSkip').onclick = () => { firstAsked = true; goScreen('prep'); };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go]'); if (b) goScreen(b.dataset.go === 'back' ? screenBack : b.dataset.go); });
 // 起動画面：iPhone は画面に一度さわるまで音を出せないので、ここでのタップで音を使えるようにしてから BGM を始める
 let booted = false;
