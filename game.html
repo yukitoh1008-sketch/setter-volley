@@ -3438,6 +3438,20 @@ function ballSpinVis(p0, v0, w, ex) {
   if (p0.y > 1.7 && v0.y > 2) return back.multiplyScalar(vr(0.5, 2.5));
   return back.multiplyScalar(vr(5, 14)).add(new V3(0, vr(-3, 3), 0));
 }
+// あなたがブロックアウトを拾う（経験者 2026-12-09「ブロックアウト自分で拾えない」）
+// 前は拾いに行けるのが味方とリベロだけで、あなたが球の所まで走っても素通りしていた。
+// 毎コマ、球が手の届く高さ（0.25〜1.6m）にあって、あなたの体から手の届く距離（立って1.0m・飛び込み中1.7m）にあれば、あなたが拾う。
+// 味方が同じ球へ走っていても、先に触れたあなたを優先する（味方の追いかけは取り消し）。2本目はいつもどおりリベロがトス
+function myBlockOutDig() {
+  const m = rally.boMine; if (!m) return;
+  if (now > m.until || !ball.seg || game.state !== 'play') { rally.boMine = null; return; }
+  const y = ball.pos.y, reach = meDiving() ? 1.7 : 1.0;
+  if (y < 0.25 || y > 1.6 || me.y > 0.3 || ball.pos.z < 0) return;
+  if (Math.hypot(me.pos.x - ball.pos.x, me.pos.z - ball.pos.z) > reach) return;
+  rally.boMine = null; rally.boChase = null; ball.seg = null;
+  game.stats.boSaves = (game.stats.boSaves || 0) + 1;
+  myDig(ball.pos.clone(), meDiving()); // 文字は myDig の「あなたがレシーブ！」だけ（試合中の文字を増やさない）
+}
 function updateBall() {
   const s = ball.seg; if (!s) return;
   const t = now - s.t0;
@@ -3547,7 +3561,8 @@ function startRally() {
     libero.position.set(-2.6, 0, 6.6); // サーブの視界を塞がないよう左後ろへ
     later(0.8, () => {
       SND.whistle(); rally.phase = 'myserve'; rally.serveT0 = now;
-      if (onceInMatch('myserve')) flashMsg('あなたのサーブ', IS_TOUCH ? '下のパネルをタップでサーブの種類を選び、右半分をなぞって狙い、トスボタンを押すとトス、打つ高さで離して打つ' : 'Q / E でサーブの種類を選び、マウスで狙い、スペース（左クリック）を押すとトス、打つ高さで離して打つ', '#8fbaff');
+      // 経験者 2026-12-09「サーブの時の説明がいらん」→ 試合では出さない（操作はチュートリアルと遊び方で覚える）。チュートリアルの中だけ出す
+      if (game.tut && onceInMatch('myserve')) flashMsg('あなたのサーブ', IS_TOUCH ? '下のパネルをタップでサーブの種類を選び、右半分をなぞって狙い、トスボタンを押すとトス、打つ高さで離して打つ' : 'Q / E でサーブの種類を選び、マウスで狙い、スペース（左クリック）を押すとトス、打つ高さで離して打つ', '#8fbaff');
     });
   } else if (game.serving === 'us') {
     // 味方（パイプの選手）がサーブ。あなたは自分のポジションで待つ
@@ -3555,7 +3570,7 @@ function startRally() {
     rally.mateServePlan = mateServePlan(); H.pipe.pos.set(2.6, 0, rally.mateServePlan.z0); // サーブの種類で助走の長さが違うので、待つ位置も種類で決める（2026-12-08） libero.position.set(-2.6, 0, 6.6);
     me.yaw = 0; me.pitch = 0.05;
     if (setterFront()) me.pos.set(2.6, 0, 0.7); // 前衛：ローテーションに関係なく、サーブの前からライトのネット際で待つ（規則7.4）
-    later(0.8, () => { SND.whistle(); if (onceInMatch('mateserve' + setterFront())) flashMsg('味方のサーブ', setterFront() ? `あなたは前衛。相手の攻撃ではブロックに跳ぼう（${IS_TOUCH ? 'ジャンプボタン' : 'Shift'}）` : '相手の攻撃に備えよう', '#8fbaff'); });
+    later(0.8, () => { SND.whistle(); if (game.tut && onceInMatch('mateserve' + setterFront())) flashMsg('味方のサーブ', setterFront() ? `あなたは前衛。相手の攻撃ではブロックに跳ぼう（${IS_TOUCH ? 'ジャンプボタン' : 'Shift'}）` : '相手の攻撃に備えよう', '#8fbaff'); });
     later(1.2, aiServeStart); // トスと助走の動きのぶん、前より早く始める（打つのはだいたい同じ頃）
   } else {
     // 相手のサーブ：3人（レフト・リベロ・パイプ）で並んで受ける。サーブが打たれるまでは自分の位置で待つ
@@ -3563,7 +3578,7 @@ function startRally() {
     rally.recvSpots = { left: new V3(-2.9, 0, 6.0), pipe: new V3(2.2, 0, 6.4) };
     H.left.pos.copy(rally.recvSpots.left); H.pipe.pos.copy(rally.recvSpots.pipe); libero.position.set(-0.2, 0, 6.6);
     later(0.8, SND.whistle);
-    later(0.9, () => { if (rally.phase === 'prep' && onceInMatch('hold')) flashToss('サーブが打たれるまで、自分の位置で待つ（ローテーションの順番を守る）', '#ffe9a8'); });
+    later(0.9, () => { if (rally.phase === 'prep' && game.tut && onceInMatch('hold')) flashToss('サーブが打たれるまで、自分の位置で待つ（ローテーションの順番を守る）', '#ffe9a8'); });
     later(1.0, oppServeToss);
   }
   lookAtMiddle();
@@ -4535,6 +4550,7 @@ function blockOutFly(P, blockSide, onEnd) {
                    : new V3(clamp(P.x + rand(-2, 2), -6, 6), BALL_R, blockSide * rand(10, 12.5)); // エンドラインの奥へ
     // 4割は指先に当たって高く舞い、ゆっくり外へ落ちる（実際のブロックアウトで追いかけて拾えるのは、ほとんどこの球。2026-12-08「届く球は全部」）
     const pop = grnd() < 0.4, Q = ball.pos.clone(), tf = pop ? rand(1.3, 1.9) : rand(0.8, 1.05);
+    if (blockSide > 0) rally.boMine = { until: now + tf + 0.05 }; // こちら側へ出たブロックアウトは、あなたも走って拾える（経験者 2026-12-09「ブロックアウト自分で拾えない」）。見張りは myBlockOutDig
     if (blockOutChase(Q, L, tf, blockSide, onEnd)) return; // 届く人がいれば拾いに行く（経験者 2026-12-08「届く球は全部」）
     if (!window.__noBoChase && !game.tut) { // 届かなくても、いちばん近い人は落ちる所へ追う（経験者 2026-12-09「届きそうなボールを取りにいかないし取りに行く素振りすら見せてない」）
       let g = null, bd = 1e9; for (const c of (blockSide > 0 ? [libero, ...ORDER.map(k => H[k].mesh)] : [...diggers])) { if (!c || !c.visible || c.position.y > 0.05) continue; const d = Math.hypot(c.position.x - L.x, c.position.z - L.z); if (d < bd) { bd = d; g = c; } }
@@ -4612,7 +4628,7 @@ function blockOutChase(Q, L, tf, side, onEnd, opt = {}) {
     const gp = b.h ? b.h.pos : b.g.position, ok = b.key === 'dive' ? diving(b.g) || Math.hypot(gp.x - b.P.x, gp.z - b.P.z) < 1.6 : !!(c && c.clip) && (b.key !== 'foot' || Math.hypot(gp.x - c.S.x, gp.z - c.S.z) < 0.5); // 走って受ける形は、受ける所に着いていたときだけ
     const sv = ok && grnd() < BO_SAVE[b.key] * (opt.saveK || 1), lg2 = CHASE_LOG(); if (lg2) { const M = b.g.userData.rig && b.g.userData.rig.model, gap = M ? Math.min(...['hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'foot_l', 'foot_r'].map(n => M.map[n] ? M.map[n].getWorldPosition(new V3()).distanceTo(ball.pos) : 9)) : null; lg2.push({ t: +now.toFixed(2), boHit: b.key, who: PEOPLE.indexOf(b.g), ok, save: sv, gap: gap && +gap.toFixed(2) }); } // 点検用：手・前腕・足のいちばん近い所とボールの距離
     if (sv) {
-      SND.bump();
+      SND.bump(); rally.boMine = null; // 味方が拾ったら、あなたの拾う見張りは終わり
       if (opt.onSave) { opt.onSave(b); return; }
       game.stats.boSaves = (game.stats.boSaves || 0) + 1;
       if (side > 0) { flashMsg('ブロックアウトを拾った！', 'もう一度トスを上げよう', '#9dffcf'); rally.def = null; rally.oppAtk = null; doPass([0.1, 0.35, 0.55], 0); }
@@ -7013,11 +7029,11 @@ function update(dt) {
   me.pos.x = clamp(me.pos.x, -6.4, 6.4); // コートの外（フリーゾーン）まで走れる。はじいたボールを追いかけるため
   const serveWait = game.serving === 'us' && game.rot === 1 && (rally.phase === 'prep' || rally.phase === 'myserve');
   if (serveWait && !rally.mySv) { const zt = myServeStartZ(serveType()), dz = zt - me.pos.z; me.pos.z += Math.sign(dz) * Math.min(Math.abs(dz), 3.0 * dt); } // 選んだサーブの助走の長さぶん、後ろへ歩いて下がる（2026-12-08）
-  me.pos.z = serveWait ? clamp(me.pos.z, 8.5, 13.0) : clamp(me.pos.z, 0.35, 10.5); // サーブ前はエンドラインの外
+  me.pos.z = serveWait ? clamp(me.pos.z, 8.5, 13.0) : clamp(me.pos.z, 0.35, 12.5); // サーブ前はエンドラインの外。ラリー中はエンドラインの3.5m後ろまで走れる（前は1.5mまで。ブロックアウトは奥へ3.5mまで飛ぶので追いつけなかった。経験者 2026-12-09「ブロックアウト自分で拾えない」）
   if (game.state === 'play' && !game.tut) game.runM = (game.runM || 0) + Math.hypot(me.pos.x - runX0, me.pos.z - runZ0); // 走った距離（床の上の移動）
 
   runTimers();
-  updateBall();
+  myBlockOutDig(); updateBall();
   blockWatch(); // 当たらない判定の強打が、ブロッカーの手・体に当たっていないか
 
   // 自分のサーブ：パワーは0→100%→0%を行き来する。ボールは打つまで手元に持つ
