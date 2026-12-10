@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "セッターズ・アイ",
-  "short_name": "セッターバレー",
+  "name": "ドラマチックバレー～コート上の激動～",
+  "short_name": "ドラマチックバレー",
   "start_url": "./game.html",
   "scope": "./",
   "display": "standalone",
@@ -24,5 +24,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "description": "Dramatic Volleyball: First Person"
 }

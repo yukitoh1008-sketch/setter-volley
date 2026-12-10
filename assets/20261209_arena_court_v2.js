@@ -62,13 +62,13 @@ export function buildArena(THREE, opts = {}) {
   // ---------------- 広告ボード（光る板） ----------------
   // ボールが外へ出ても当たり判定はない（見た目だけ）。文字は全部このゲームの中のもの（実在の会社名は使わない）
   const adTex = canvasTex(1024, 64, (x, w, h) => {
-    const words = ['俺たちのバレー道', 'NICE TOSS!', 'SETTER', '一本集中', 'VOLLEY ROAD', '司令塔'];
+    const words = ['ドラマチックバレー', 'NICE TOSS!', 'SETTER', '一本集中', 'DRAMATIC VOLLEYBALL', '司令塔']; // アプリ名（2026-12-11 に「俺たちのバレー道」から変更）
     const cols = ['#0d2a52', '#3a0d1e', '#0f3a2a'];
     const bw = w / words.length;
     words.forEach((t, i) => {
       x.fillStyle = cols[i % cols.length]; x.fillRect(i * bw, 0, bw, h);
       x.fillStyle = i % 2 ? '#ffd35a' : '#e8f2ff'; x.font = 'bold 34px "Meiryo UI",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(t, i * bw + bw / 2, h / 2 + 1);
+      x.fillText(t, i * bw + bw / 2, h / 2 + 1, bw - 14); // 長い文字は枠の幅に縮める（前は「俺たちのバレー道」の両端が切れていた）
     });
   });
   adTex.wrapS = THREE.RepeatWrapping;
@@ -188,7 +188,7 @@ export function buildArena(THREE, opts = {}) {
     x.fillStyle = g; x.fillRect(0, 0, w, h);
     x.strokeStyle = '#3b78c8'; x.lineWidth = 4; x.strokeRect(4, 4, w - 8, h - 8);
     x.fillStyle = '#ffffff'; x.font = 'bold 54px "Meiryo UI",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('俺たちのバレー道', w / 2, h * 0.42);
+    x.fillText('ドラマチックバレー', w / 2, h * 0.42);
     x.fillStyle = '#ffd35a'; x.font = 'bold 26px "Meiryo UI",sans-serif'; x.fillText('LET\'S GO!  一本集中', w / 2, h * 0.75);
   });
   const visionMat = keep(new THREE.MeshBasicMaterial({ map: visionTex, color: 0xaaaaaa }));
