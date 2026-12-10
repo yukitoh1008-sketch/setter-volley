@@ -151,6 +151,7 @@
   .rSc{font-size:20px;font-weight:bold}.rSets{font-size:12px;color:#9aa3b5}
   .resNav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}.resNav button{padding:5px 12px;font-size:12px;border-radius:8px;margin:0;background:rgba(255,255,255,.05);color:#a8adb9;border:1px solid rgba(217,183,112,.18);box-shadow:none}
   .resNav button.on{color:#f3d58e;border-color:#c9a14e;background:rgba(201,161,78,.16)}
+  body.glanceMode #read{display:none} /* ちら見モード：相手ミドルの位置は文字で出さない */
   #resBody{grid-column:1/3;min-height:0;overflow:auto;position:relative;display:flex;flex-direction:column}#resBody>*{flex:none}#resBody>.rTop,#resBody>.rFlow,#resBody>.rAlloc,#resBody>.rStats,#resBody>.rExp{flex:1;min-height:0}#resBody>.guideBar{flex:none;margin:0 0 6px;padding:4px 10px;font-size:12px;line-height:1.4}
   #resNext{grid-column:1;justify-self:start;align-self:center;margin:0}
   #overCard.res .btns{grid-column:2;margin:0;justify-content:flex-end}
@@ -759,6 +760,7 @@
       <tr><td>BGM の音量</td><td><input type="range" id="setBgm" min="0" max="100" step="5"> <span id="setBgmV"></span></td></tr>
       <tr><td>効果音</td><td><button id="setSe" class="mode"></button></td></tr>
       <tr style="display:none"><td>コート</td><td><button id="setCourtNeo" class="mode">近未来</button> <button id="setCourtArena" class="mode">アリーナ（観客あり）</button></td></tr>
+      <tr><td>ちら見モード<br><small style="color:#9aa3b5;font-weight:normal">Aパスのとき相手コートを一瞬見る。<br>相手ミドルの位置は文字で出ない（むずかしい）</small></td><td><button id="setGlance" class="mode"></button></td></tr>
       <tr><td>ボタンの配置</td><td><button id="setLayout" class="mode">動かす・大きさを変える</button></td></tr>
       <tr><td>記録</td><td><button id="setClear" class="mode">記録を消す</button></td></tr>
     </table>
@@ -8285,7 +8287,23 @@ function meNetGuard(dt) {
   me.netMinZ = want > (me.netMinZ || 0) || !armsFwd ? (armsFwd ? want : Math.max(want, (me.netMinZ || 0) - 1.5 * dt)) : me.netMinZ; // 腕を引いたら、ゆっくり元へ
   if (me.pos.z < me.netMinZ) me.pos.z += Math.min(me.netMinZ - me.pos.z, 6.0 * dt); // 下がる速さは秒速6mまで
 }
-const _ntF = new V3(), _ntU = new V3(), _ntL = new V3(), _ntC = new V3(), NECK_TILT_MAX = 0.6, NECK_TILT_K = 0.7; // 首をかしげる見え方。本物どおりの傾きの7割・最大約34°（経験者 2026-12-11「傾き少し弱めて」。前は10割・最大46°）。上限は、真横より後ろへ顔を回したとき空がぐるっと回らないように
+// ちら見モード（経験者 2026-12-11「設定で変えられるモードとしてAパスが返ってきたときに相手コートをちらっとみてからトスをあげられるモードをつくってほしい　このほうがリアルに近いがむずすぎるから」）
+// 決めごと（経験者）：ちら見は自動／パネルの「相手ミドル：○○」は出さない（自分の目で見たブロッカーで決める）／Aパスのときだけ
+// Aパスが上がりきった（落ちはじめた）ところで、目線が相手のレフトが見えるところまで一瞬向いて（0.15秒で向き・0.25秒見て・0.2秒で戻る）、ボールへ戻る。そのあいだボールは視界から外れる
+let GLANCE_ON = (() => { try { return localStorage.getItem('ovd_glance') === '1'; } catch (e) { return false; } })();
+function setGlance(on) { GLANCE_ON = !!on; try { localStorage.setItem('ovd_glance', on ? '1' : '0'); } catch (e) {} document.body.classList.toggle('glanceMode', GLANCE_ON); }
+document.body.classList.toggle('glanceMode', GLANCE_ON);
+const _glT = new V3(), GL_IN = 0.15, GL_HOLD = 0.25, GL_OUT = 0.2;
+function glanceK() {
+  const g = rally.glance; if (!g || replay || game.state !== 'play') return 0;
+  const t = now - g.t0, e = x => x * x * (3 - 2 * x);
+  return t < 0 || t > GL_IN + GL_HOLD + GL_OUT ? 0 : t < GL_IN ? e(t / GL_IN) : t < GL_IN + GL_HOLD ? 1 : e(1 - (t - GL_IN - GL_HOLD) / GL_OUT);
+}
+function glanceStart() { // Aパスが落ちはじめた瞬間に1回だけ
+  if (!GLANCE_ON || game.tut || rally.glance || rally.phase !== 'pass' || rally.grade !== 'A' || !ball.seg || ball.seg !== rally.passSeg) return;
+  if (velAt(ball.seg, now - ball.seg.t0).y < 0) rally.glance = { t0: now };
+}
+const _ntF = new V3(), _ntU = new V3(), _ntL = new V3(), _ntC = new V3(), NECK_TILT_MAX = 0.4, NECK_TILT_K = 0.7, EYE_SIDE = 0.7, EYE_UP = 0.6, EYE_DOWN = 0.6; // 目で届く範囲：横へ約40°・上へ約35°。首の傾きは最大約23° // 首をかしげる見え方。本物どおりの傾きの7割・最大約34°（経験者 2026-12-11「傾き少し弱めて」。前は10割・最大46°）。上限は、真横より後ろへ顔を回したとき空がぐるっと回らないように
 function updateMeBody() {
   meBody.position.set(me.pos.x, me.y, me.pos.z);
   const dv = meBody.userData.dive, diving = dv && now - dv.t0 < dv.end;
@@ -8817,12 +8835,14 @@ function renderRecords() {
 function renderSettings() {
   $('setBgm').value = Math.round(bgmVol * 100); $('setBgmV').textContent = Math.round(bgmVol * 100);
   $('setSe').textContent = game.muted ? 'オフ' : 'オン'; $('setSe').classList.toggle('on', !game.muted);
+  $('setGlance').textContent = GLANCE_ON ? 'オン' : 'オフ'; $('setGlance').classList.toggle('on', GLANCE_ON);
   $('setCourtNeo').classList.toggle('on', courtKind !== 'arena'); $('setCourtArena').classList.toggle('on', courtKind === 'arena');
 }
 $('setCourtNeo').onclick = () => { setCourt('neo'); renderSettings(); };
 $('setCourtArena').onclick = () => { setCourt('arena'); renderSettings(); };
 $('setBgm').oninput = () => { setBgmVol($('setBgm').value / 100); $('setBgmV').textContent = $('setBgm').value; };
 $('setSe').onclick = () => { setMuted(!game.muted); if (typeof updateMuteBtn === 'function') updateMuteBtn(); renderSettings(); };
+$('setGlance').onclick = () => { setGlance(!GLANCE_ON); renderSettings(); }; // ちら見モード（経験者 2026-12-11）
 $('setLayout').onclick = () => startLayoutEdit(); // ボタンの配置の編集画面（経験者 2026-12-09）
 $('setClear').onclick = () => { if (confirm('試合の記録をすべて消します。元にもどせません。よろしいですか？')) { try { localStorage.removeItem('ovd_records'); } catch (e) {} } };
 $('btnEasy').onclick = () => newGame(0.8, true);
@@ -9399,11 +9419,31 @@ function update(dt) {
     } }
   { const ck = crashK(), ct = me.crash ? now - me.crash.t0 : 0; // 突っ込んだ：頭がはね上がり、ぐらっと傾いて揺れる
     camera.rotation.set(me.pitch + me.lookUp + ck * (0.22 + 0.08 * Math.sin(ct * 38)), me.yaw + (me.lookSide || 0) + ck * 0.07 * Math.sin(ct * 29), ck * 0.28 * Math.sin(ct * 21 + 0.6)); }
+  glanceStart();
+  const glK = glanceK(); let glS = 0, glP = 0;
+  if (glK > 0) { // ちら見：相手のレフト（こちらから見て右、x＝＋3あたりの前衛）が見えるところまで目線を向ける。ミドルとレフトの間（レフト寄り）を見るので、ミドルも視界に入る
+    //   （経験者 2026-12-11「相手のレフトがみえるまで首向ける」。前は相手ミドルを見ていた）
+    const M = _glT.copy(B[1].mesh.position).lerp(B[2].mesh.position, 0.75), dx = M.x - camera.position.x, dy = 1.7 - camera.position.y, dz = M.z - camera.position.z;
+    glS = clamp(wrapA(Math.atan2(-dx, -dz) - me.yaw), -2.45, 2.45); glP = Math.atan2(dy, Math.hypot(dx, dz)); // 体から見た、ちら見の先の向き（首の傾きにも使う）。首＋目で届くのは左右へ約140°まで
+    // 首は背中側を通って回れないので、体の正面側を通って向ける（近い方へ回すと、体の後ろを通ることがある）
+    const sNow = me.setLook != null ? me.lookSide || 0 : 0; camera.rotation.y += (glS - sNow) * glK;
+    camera.rotation.x += (Math.atan2(dy, Math.hypot(dx, dz)) - camera.rotation.x) * glK;
+  }
   // トスの円で顔だけ横へ向けるとき、上を向いていれば首の回る軸も後ろへ傾いている。その軸で回すので、顔は斜めに動き、首をかしげた見え方になる
   //   （経験者 2026-12-11「上を向いている時に顔を向けるから顔は斜めに動き首は傾げる状態になるよね」→ A：本物どおり。低い球（上を向いていない）は今のまま）
   //   見ている先（ボール）は今までと同じ。首の軸を傾けた回し方（体の向き → 上を向く → 首を回す）で、その先を見たときの「傾き」だけを足す
-  if (me.setLook != null && !replay && game.state === 'play' && !window.__noNeckTilt) {
-    const P = me.pitch + me.lookUp, s = me.lookSide || 0;
+  if ((me.setLook != null || glK > 0) && !replay && game.state === 'play' && !window.__noNeckTilt) {
+    // ボールは基本「目」で追う（上の球は上目づかい、パスは横目）。首が回るのは、目だけでは届かない分だけ。傾きは首の分から出す
+    //   （経験者 2026-12-11「ボールは基本目で追うからそんな首を動かさない　上にあるボールも基本は上目づかいだしレシーブされたボールも基本横目で見る」）
+    //   目で届く範囲（EYE_SIDE・EYE_UP）の先を首が受け持つ。目を動かしても景色は傾かない
+    // ちら見の間は、ボールの向きからちら見の先へ移っていく向きで同じように計算する（経験者 2026-12-11「チラ見もレシーブされたボール同様に首傾く」）
+    const Pb = me.pitch + me.lookUp, sb = me.setLook != null ? me.lookSide || 0 : 0;
+    const P0 = Pb + (glP - Pb) * glK, s0 = sb + (glS - sb) * glK;
+    // 首は「目だけでは届かなくなったとき」にだけ動く（前の首の向きを、目で届く範囲に入るところまでしか動かさない）。
+    //   ちら見で目線が下がっても、目を下へ動かせば届くので、首は上を向いたまま横へ回る → ボールを見ていたときと同じように首が傾く
+    if (me.headP == null) { me.headP = 0; me.headS = 0; }
+    me.headP = clamp(me.headP, P0 - EYE_UP, P0 + EYE_DOWN); me.headS = clamp(me.headS, s0 - EYE_SIDE, s0 + EYE_SIDE);
+    const P = Math.max(0, me.headP), s = me.headS;
     if (P > 0.02 && Math.abs(s) > 0.01) {
       const F = _ntF.set(-Math.sin(s) * Math.cos(P), Math.sin(P), -Math.cos(s) * Math.cos(P)); // 体から見た、見ている向き
       const pp = Math.atan2(Math.sin(P), Math.max(0.02, Math.cos(s)) * Math.cos(P)); // その向きを「上を向いてから首を回す」で作ったときの、上を向いた角度
@@ -9412,7 +9452,7 @@ function update(dt) {
       const r = clamp(Math.atan2(_ntC.crossVectors(L, U).dot(F), L.dot(U)) * NECK_TILT_K, -NECK_TILT_MAX, NECK_TILT_MAX);
       camera.rotateZ(-r); me.neckTilt = r;
     } else me.neckTilt = 0;
-  } else me.neckTilt = 0;
+  } else { me.neckTilt = 0; me.headP = null; }
   if (!replay && game.state === 'play' && meBody.userData.rig.model) {
     // 一人称でも自分の体を映す。目は頭の骨の付け根から上へ8cm・前へ3cm（頭の中。顔の面は内側から見えない。前へ出しすぎると、額の前に構えた手が目より後ろになって見えない）（体の動きと一緒に動く）。しゃがみの分だけ下げる
     meBody.visible = true; heroAura.visible = false; for (const h of hands) h.visible = false;
@@ -9577,7 +9617,7 @@ addEventListener('pointerup', e => { const d = layEdit && layEdit.drag; if (!d |
 addEventListener('touchstart', e => { if (layEdit && LAYOUT_ITEMS.some(([id]) => $(id) && $(id).contains(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true, passive: false });
 // パソコンはホイールでも大きさを変えられる
 addEventListener('wheel', e => { if (!layEdit) return; const L = layoutOf(layEdit.sel); L.s = clamp(Math.round((L.s - Math.sign(e.deltaY) * 0.05) * 100) / 100, 0.6, 1.6); applyLayout(); saveLayout(); renderLayBar(); }, { passive: true });
-window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, VARS, ourOverpass: () => ourOverpass(), doJump: () => doJump(), meJousting: () => meJousting(), diveWould: () => { const sp = Math.hypot(me.vel.x, me.vel.z), f = facing(); return !!diveAimPick(sp > 1 ? me.vel.x / sp : f.x, sp > 1 ? me.vel.z / sp : f.z); }, standDigSoon: () => standDigSoon(), blockOutFly: (P, s, cb) => blockOutFly(P, s, cb), shankPass: () => shankPass(), posAt: (s, t) => posAt(s, t), doDive: () => doDive(), meDiving: () => meDiving(), minatoRescue: () => minatoRescue(), doPass: (w, a, s) => doPass(w, a, s), gameOver: () => gameOver(), newGame: (a, b) => newGame(a, b), expNext, gainExp, TIER_EXP, clubAfterMatch: w => clubAfterMatch(w), CLUB: () => CLUB, courseCheck: (n, read) => { const c = { straight: 0, cross: 0, inner: 0 }; for (let i = 0; i < n; i++) c[pickCourse(-3, -1, [-3.2], [{ x: 3, z: 7.5 }, { x: -3, z: 7 }, { x: 0, z: 8 }], 'L', read).course]++; return c; }, photoHide: () => [...HIDE_IN_REPLAY(), ...hands], photoVenue: k => useVenue(k), standSpot: () => standSpot(), shankPass: () => shankPass(), oppStepCheck: n => { const c = {}; for (let i = 0; i < n; i++) { const K = pickOppSet(0.3 + 0.7 * (i % 7) / 6, [null, 'A', 'B', 'C'][i % 4]); c[K.id] = (c[K.id] || 0) + 1; } return { lv: game.team && game.team.lv, step: oppStep(), c }; }, /* 点検用：レベルごとに選ばれるトス */ /* カード写真の撮影用（tools/card_pose_v1.js） */ meMesh: () => meMesh(), logoURL, teamKit, oppKitNow, applyUni, get CLUB() { return CLUB; }, get pbMake() { return pbMake; }, makeTier, makeDist, pbMakeVar, pbMakeLive, pbPos0, makeHard, slotPid, mateStat, clubBonus, clubDrillDone, tutNext, flickAll, updateSel, skPicto, SK_SETTER, SK_MATE, renderClub, skTake, skState, clubAfterMatch, skPtsLeft, expNext, clubPromos, gameOver, serveType, twoType, setServeType, signShown, flickOptions0, clubPreset, clubOn, skMe, skMate, varsOf, tossErrK, runK, assistR, matePowK, mateBlkK, rcvAdj, OPP_TEAMS, TS, srvW, startLayoutEdit, applyLayout,  serveAimCtx, atkLate, SERVE_K, SPIKE_UPK, SPIKE_BALL, ARM_FIX, get armNums() { return { TOUCH_LO, TOUCH_HI, BLOCK_JUMP_H, SPIKE_UP, NET_H }; }, get diggers() { return diggers; }, bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, setGlance, glanceK, VARS, ourOverpass: () => ourOverpass(), doJump: () => doJump(), meJousting: () => meJousting(), diveWould: () => { const sp = Math.hypot(me.vel.x, me.vel.z), f = facing(); return !!diveAimPick(sp > 1 ? me.vel.x / sp : f.x, sp > 1 ? me.vel.z / sp : f.z); }, standDigSoon: () => standDigSoon(), blockOutFly: (P, s, cb) => blockOutFly(P, s, cb), shankPass: () => shankPass(), posAt: (s, t) => posAt(s, t), doDive: () => doDive(), meDiving: () => meDiving(), minatoRescue: () => minatoRescue(), doPass: (w, a, s) => doPass(w, a, s), gameOver: () => gameOver(), newGame: (a, b) => newGame(a, b), expNext, gainExp, TIER_EXP, clubAfterMatch: w => clubAfterMatch(w), CLUB: () => CLUB, courseCheck: (n, read) => { const c = { straight: 0, cross: 0, inner: 0 }; for (let i = 0; i < n; i++) c[pickCourse(-3, -1, [-3.2], [{ x: 3, z: 7.5 }, { x: -3, z: 7 }, { x: 0, z: 8 }], 'L', read).course]++; return c; }, photoHide: () => [...HIDE_IN_REPLAY(), ...hands], photoVenue: k => useVenue(k), standSpot: () => standSpot(), shankPass: () => shankPass(), oppStepCheck: n => { const c = {}; for (let i = 0; i < n; i++) { const K = pickOppSet(0.3 + 0.7 * (i % 7) / 6, [null, 'A', 'B', 'C'][i % 4]); c[K.id] = (c[K.id] || 0) + 1; } return { lv: game.team && game.team.lv, step: oppStep(), c }; }, /* 点検用：レベルごとに選ばれるトス */ /* カード写真の撮影用（tools/card_pose_v1.js） */ meMesh: () => meMesh(), logoURL, teamKit, oppKitNow, applyUni, get CLUB() { return CLUB; }, get pbMake() { return pbMake; }, makeTier, makeDist, pbMakeVar, pbMakeLive, pbPos0, makeHard, slotPid, mateStat, clubBonus, clubDrillDone, tutNext, flickAll, updateSel, skPicto, SK_SETTER, SK_MATE, renderClub, skTake, skState, clubAfterMatch, skPtsLeft, expNext, clubPromos, gameOver, serveType, twoType, setServeType, signShown, flickOptions0, clubPreset, clubOn, skMe, skMate, varsOf, tossErrK, runK, assistR, matePowK, mateBlkK, rcvAdj, OPP_TEAMS, TS, srvW, startLayoutEdit, applyLayout,  serveAimCtx, atkLate, SERVE_K, SPIKE_UPK, SPIKE_BALL, ARM_FIX, get armNums() { return { TOUCH_LO, TOUCH_HI, BLOCK_JUMP_H, SPIKE_UP, NET_H }; }, get diggers() { return diggers; }, bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   setRandom(f) { grnd = f || Math.random; }, leftRoutePts, leftShifted, quickCurveAt, VAR_ORDER, varsOf,
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
 // 点検用：アドレスの最後に ?check=1 を付けて開いたときだけ、足のすべり・ワープをまとめて測る道具を読みこむ（ふつうに遊ぶときは何もしない）
