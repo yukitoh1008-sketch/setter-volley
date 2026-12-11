@@ -8293,15 +8293,16 @@ function meNetGuard(dt) {
 let GLANCE_ON = (() => { try { return localStorage.getItem('ovd_glance') === '1'; } catch (e) { return false; } })();
 function setGlance(on) { GLANCE_ON = !!on; try { localStorage.setItem('ovd_glance', on ? '1' : '0'); } catch (e) {} document.body.classList.toggle('glanceMode', GLANCE_ON); }
 document.body.classList.toggle('glanceMode', GLANCE_ON);
-const _glT = new V3(), GL_IN = 0.15, GL_HOLD = 0.25, GL_OUT = 0.2;
+// 向く0.15秒・見る0.15秒・戻る0.15秒（経験者 2026-12-11「チラ見する時間を0.15秒、戻る時間も0.15秒にして視線を戻した後にボールを見る時間をふやして」。前は0.15・0.25・0.2）
+const _glT = new V3(), GL_IN = 0.15, GL_HOLD = 0.15, GL_OUT = 0.15, GL_VY = 3;
 function glanceK() {
   const g = rally.glance; if (!g || replay || game.state !== 'play') return 0;
   const t = now - g.t0, e = x => x * x * (3 - 2 * x);
   return t < 0 || t > GL_IN + GL_HOLD + GL_OUT ? 0 : t < GL_IN ? e(t / GL_IN) : t < GL_IN + GL_HOLD ? 1 : e(1 - (t - GL_IN - GL_HOLD) / GL_OUT);
 }
-function glanceStart() { // Aパスが落ちはじめた瞬間に1回だけ
+function glanceStart() { // Aパスが上がりきる少し前に1回だけ
   if (!GLANCE_ON || game.tut || rally.glance || rally.phase !== 'pass' || rally.grade !== 'A' || !ball.seg || ball.seg !== rally.passSeg) return;
-  if (velAt(ball.seg, now - ball.seg.t0).y < 0) rally.glance = { t0: now };
+  if (velAt(ball.seg, now - ball.seg.t0).y < GL_VY) rally.glance = { t0: now }; // 上がりきる約0.3秒前（上へ秒速3mまで落ちたところ）で始める。戻ってからボールを見る時間を長くとるため
 }
 const _ntF = new V3(), _ntU = new V3(), _ntL = new V3(), _ntC = new V3(), NECK_TILT_MAX = 0.4, NECK_TILT_K = 0.7, EYE_SIDE = 0.7, EYE_UP = 0.6, EYE_DOWN = 0.6; // 目で届く範囲：横へ約40°・上へ約35°。首の傾きは最大約23° // 首をかしげる見え方。本物どおりの傾きの7割・最大約34°（経験者 2026-12-11「傾き少し弱めて」。前は10割・最大46°）。上限は、真横より後ろへ顔を回したとき空がぐるっと回らないように
 function updateMeBody() {
@@ -8325,7 +8326,7 @@ function updateMeBody() {
   const blkDown = blk && me._blkDn === rally && me._blkDnJ === me.jumpT;
   // 押し合い：腕はブロックと同じ形（両腕を上へ・手のひらはネットの向こうへ）。ほんの少しだけ前へ倒し、ネットの上のボールに手のひらを当てる（経験者 2026-12-11「手はブロックと同じように向けなきゃ」）
   // 手を下ろすときは、まずネットの上から手を引いて真上へ（0.18秒）、それから下ろす。前は、ネットの向こうへ出した手をそのまま前から下ろしていて、指先が白帯の下でネットを通り抜けた（最大0.36m）
-  const ax = meJousting() && me.y > 0.02 ? 2.85 : blkDown ? (me.y > 0.02 ? (now - (me._blkDnT ?? -9) < 0.18 && me.pos.z < 1.0 ? 3.14 : 0.3) : 1.0) : blk || swUp ? 3.0 : sw ? 1.4 : under || lowWait || digReady ? 1.0 : push ? 3.05 : near ? 2.7 : 0; // ブロック／アンダー／トスの押し出し／構え
+  const ax = meJousting() && me.y > 0.02 ? 2.85 : blkDown ? (me.y > 0.02 ? (now - (me._blkDnT ?? -9) < 0.18 && me.pos.z < 1.0 ? 3.14 : 0.3) : 1.0) : blk || swUp ? (me.y > 0.02 ? 3.0 : 2.5) /* 床にいる間は味方と同じブロックの構え（2.5）。跳んだら真上へ（経験者 2026-12-11「自分が前衛で味方がサーブ打った後のバンザイやめよう他の味方と同じブロック態勢にしよう」） */ : sw ? 1.4 : under || lowWait || digReady ? 1.0 : push ? 3.05 : near ? 2.7 : 0; // ブロック／アンダー／トスの押し出し／構え
   // ネット際：白帯より下で指先がネットを越えないよう、腕を前へ倒す角度を、ネットまでの距離で抑える（上げた腕はそれ以上倒さない・下げた腕はそれ以上前へ出さない）
   // 腕の長さ（肩〜指先）約0.75m。肩が白帯より上にある間（跳んでいる）に上げた腕は、ネットの向こうへ出てよい（ブロック）
   me._axWant = ax; let axN = ax; { const room = me.pos.z - 0.1, L = 0.78, shY = me.y + 1.5; if (room < L && !window.__noNetGuard && ax > 0.05) { const lim = Math.asin(clamp(room / L, 0, 1));
@@ -9179,7 +9180,7 @@ function update(dt) {
     { const ms = rally.mateServe; if (ms && ms.h === h && now < ms.tHit + 0.6) { const b = serveBodyAt(ms, now); h.pos.z = b.z; h.y = b.y; arms[0].rotation.x = arms[1].rotation.x = 0; } } // 味方サーバーの助走・ジャンプ（2026-12-08）
     const nw = game.serving === 'us' && serveNetWait() && frontMates().includes(k) && !h.plan;
     h.mesh.userData.ready = nw && !serveOverNet();
-    if (nw) { h.y = 0; arms[0].rotation.x = arms[1].rotation.x = serveOverNet() ? 3.0 : 1.4; } // ネットを越えたら両手を上げてブロックの構え
+    if (nw) { h.y = 0; arms[0].rotation.x = arms[1].rotation.x = serveOverNet() ? 2.5 : 1.4; } // ネットを越えたら両手を上げてブロックの構え
     { // 1コマに動ける量：空中は秒速6m・地上は秒速9.5mまで。速攻で空中のまま跳ぶ位置が決め直されると、体が1コマ50cm（秒速30m）飛んでいた（2026-12-06「直して」）
       const pp = h._pp || (h._pp = { x: h.pos.x, z: h.pos.z, y: h.y, t: now });
       if (!window.__noMateCap && now - pp.t < 0.05 && now > pp.t) { const dx = h.pos.x - pp.x, dz = h.pos.z - pp.z, L = Math.hypot(dx, dz), mx = (h.y > 0.02 && pp.y > 0.02 ? 6 : 9.5) * (now - pp.t); if (L > mx && L < 1.0) { h.pos.x = pp.x + dx / L * mx; h.pos.z = pp.z + dz / L * mx; } } /* 1m以上は点の間の並び直し（瞬間移動）なのでそのまま */
