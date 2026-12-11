@@ -1434,6 +1434,7 @@ function poseBody(g) {
 // フライングで触る瞬間（飛び出してから0.26秒）に、腕を肩から回してボールへ向ける（ひじの曲がり・両腕の組み方はそのまま）
 // なぜ：経験者 2026-12-09「フライングの時にボールが手からズレてるからチェックして」。測ると（tools/dive_hand_check_v1.js）、触る瞬間にボールが腕より10〜13cm上・横へ7〜24cm（片手は手の横24cm）ずれていた。
 //   腕の角度は決まった数字（diveShape）で、ボールの高さ・横の位置を見ていなかった（腕を伸ばす前からほぼ同じずれ）。体はボールへ向かって飛ぶので、片手の型は手が肩幅ぶん横にずれる
+const DIVE_GO = { two: 2.3, one: 2.6, pancake: 2.9 }; // 体（腰）が進める最大の距離。パンケーキは床に伏せて30cm長く滑る
 const DIVE_REACH = { two: 1.045, one: 1.27 }; // 触る瞬間の、進んだ位置から腕までの前への距離（m）。両腕＝前腕の65%のまん中、片手・パンケーキ＝手
 const DIVE_AIM = [0.06, 0.22, 0.32, 0.46]; // 向け始め・向けきる・保つ終わり・戻し終わり（飛び出してからの秒）
 function diveAim(g, M) {
@@ -2578,7 +2579,7 @@ function animatePerson(g, dt) {
       const d0 = Math.hypot(dv.T.x - dv.hipStart.x, dv.T.z - dv.hipStart.z);
       // 触る瞬間（進む分の75%）に、腕がちょうどボールの所へ来る長さ。DIVE_REACH＝そのときの「進んだ位置から腕（両腕は面、片手は手）まで」の前への距離（腕を伸ばした体で測った値）
       // なぜ：経験者 2026-12-09「フライングの時にボールが手からズレてるからチェックして」。前は「腰はボールの0.95m手前＋滑り0.25m」と決めていて、近い球（両腕・1.2m）では腕がボールより22cm先へ出ていた
-      const want = Math.max(0.15, (d0 - DIVE_REACH[dv.style === 'two' ? 'two' : 'one']) / 0.75), go = Math.min(want, dv.style === 'two' ? 2.3 : 2.6); // 遠すぎると届かない（最大2.3m。片手・パンケーキは体を伸ばしきるので2.6m。経験者 2026-12-08「片手フライングはもう30cmくらい移動できる」）
+      const want = Math.max(0.15, (d0 - DIVE_REACH[dv.style === 'two' ? 'two' : 'one']) / 0.75), go = Math.min(want, DIVE_GO[dv.style] || DIVE_GO.one); // 遠すぎると届かない（最大2.3m。片手・パンケーキは体を伸ばしきるので2.6m。経験者 2026-12-08「片手フライングはもう30cmくらい移動できる」）
       dv.hipEnd = new V3(dv.hipStart.x + dv.ux * go, 0, dv.hipStart.z + dv.uz * go);
     }
     const pitch = DS.pitch, hipY = DS.hipY, k = DS.k; // 踏みこみ→飛ぶ→着地→滑る→膝立ち→立つ（diveShape）
@@ -2644,7 +2645,7 @@ function twistYaw(b, a) {
 // 後ろ（ネットと反対・コートの奥）へ抜ける球か。後ろ向きのフライングはしない（経験者 2026-12-07「オーバーレシーブでとれる球を後ろ向きのフライングでとろうとしてる」）
 function backBall(g, L) { const dx = L.x - g.position.x, dz = L.z - g.position.z, d = Math.hypot(dx, dz) || 1; return Math.sign(g.position.z) * dz / d > 0.5; }
 // react：打たれてから飛び出すまでの反応の時間（秒）。経験者 2026-12-08「ディグのときスパイクが来る前に選手がフライングをしてレシーブしてる」→「打ってから反応してとぶ」
-function startDive(g, T, tContact, fail = false, react = 0) {
+function startDive(g, T, tContact, fail = false, react = 0, force = null) {
   const r = g.userData.rig; if (!r || !g.visible) return false;
   if (g.userData.dive && now - g.userData.dive.t0 < g.userData.dive.end) return false;
   const dx = T.x - g.position.x, dz = T.z - g.position.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
@@ -2653,7 +2654,10 @@ function startDive(g, T, tContact, fail = false, react = 0) {
   // 型（経験者 2026-12-08「距離で分ける」）：2m未満は両腕を組む、遠い球は片手。遠くて床すれすれ（20cm未満）の球は、だいたい6割をパンケーキにする
   // どちらの手・どの型かは、ゲームの乱数を使わずボールの位置から決める（点検で同じ試合を再現できるように）
   const hs = Math.abs(Math.sin(T.x * 12.9898 + T.z * 78.233) * 43758.5) % 1, ty = T.y || 0;
-  const style = d < 2.0 ? 'two' : ty < 0.2 && hs < 0.6 ? 'pancake' : 'one', hand = (hs * 10) % 1 < 0.5 ? 0 : 1;
+  // 前方の床すれすれの球は、片手で届くなら片手、届かないときだけパンケーキ（手のひらを床に伏せて滑りこむので、片手より30cm遠くまで届く）。横の球は今までどおり（約6割がパンケーキ）
+  //   （経験者 2026-12-11「前方にあるボールは明らかにフライングよりパンケーキのほうがリーチ長い」→ ＋30cm／片手で届かないときだけ／全員）
+  const fw = r.face > 0 ? [-Math.sin(g.rotation.y), -Math.cos(g.rotation.y)] : [Math.sin(g.rotation.y), Math.cos(g.rotation.y)], front = fw[0] * ux + fw[1] * uz > Math.SQRT1_2;
+  const style = force || (d < 2.0 ? 'two' : ty < 0.2 && (front ? d > DIVE_GO.one + DIVE_REACH.one : hs < 0.6) ? 'pancake' : 'one'), hand = (hs * 10) % 1 < 0.5 ? 0 : 1;
   g.userData.dive = { t0, yaw, ux, uz, T: new V3(T.x, 0, T.z), B: new V3(T.x, T.y || 0, T.z), style, hand, hipStart: null, hipEnd: null, upAt: fail ? 1.3 : 0.85, end: fail ? 2.0 : 1.5 };
   later(Math.max(0.01, t0 - now + 0.3), () => burst({ dur: 0.18, vol: 0.35, type: 'lowpass', freq: 300, pos: g.position.clone(), wet: 0.4 })); // 床に滑り込む音
   return true;
@@ -2716,6 +2720,7 @@ const meDiving = () => !!me.dive && now - me.dive.t0 < 0.75; // 手が床すれ�
 const DIVE_SPD = 5.0; // 飛び出しの速さ（m/秒）
 // 飛び出してからの秒（0〜0.8秒、0.1秒ごと）ごとの実測（2026-12-11 tools/my_dive_check_v1.js と同じ測り方）：目線（me.pos）が進んだ距離・目線から腕（両前腕の手寄り）までの前の距離・腕の高さ
 const DIVE_TAB = { tr: [0.17, 0.67, 1.17, 1.65, 1.98, 2.15, 2.17, 2.17, 2.17], off: [0.05, 0.19, 0.31, 0.40, 0.32, 0.38, 0.43, 0.43, 0.43], y: [0.93, 0.71, 0.33, 0.12, 0.04, 0.07, 0.11, 0.12, 0.12] };
+const PANCAKE_EXTRA = DIVE_GO.pancake - DIVE_GO.one; // パンケーキで遠くへ届く分（0.3m）
 const diveTab = (k, ds) => { const a = DIVE_TAB[k], f = clamp(ds * 10, 0, a.length - 1), i = Math.floor(f), u = f - i; return a[i] + ((a[Math.min(a.length - 1, i + 1)]) - a[i]) * u; };
 // 拾える場面：相手の攻撃を守っているとき、ボールが相手側・ブロックから自分のコートへ落ちてくるとき（パス・トスの途中のボールは取らない）
 function diveCatchable(future = false) { // future：これから自分のコートへ来るボールも含める（飛び込む向きを決めるとき。相手が打った瞬間はまだネットの向こう）
@@ -2726,18 +2731,21 @@ function diveCatchable(future = false) { // future：これから自分のコー
 }
 function diveAimPick(ux, uz) { // 寄せ先：これから落ちてくるボールの中で、手がちょうど下に入れる所
   if (!diveCatchable(true)) return null;
-  const s = ball.seg; let best = null; const kMax = 1.3 + 0.35 * clamp((Math.hypot(me.vel.x, me.vel.z) - 2) / 3, 0, 1); // 走った勢いのまま飛ぶと遠くまで届く（止まって1.3倍・全力で走って1.65倍＝約3.6m）
+  const s = ball.seg; let best = null, bestPc = null; const kMax = 1.3 + 0.35 * clamp((Math.hypot(me.vel.x, me.vel.z) - 2) / 3, 0, 1); // 走った勢いのまま飛ぶと遠くまで届く（止まって1.3倍・全力で走って1.65倍＝約3.6m）
   for (let ds = 0.16; ds <= 0.85; ds += 1 / 60) {
     const ts = now + ds - s.t0; if (ts > s.dur + 0.02) break; if (ts < 0) continue;
     const B = posAt(s, Math.min(ts, s.dur)); if (B.z < 0 || B.y > 0.75) continue;
     const dx = B.x - me.pos.x, dz = B.z - me.pos.z, D = Math.hypot(dx, dz); if (D < 0.3) continue;
     const cos = (dx * ux + dz * uz) / D; if (cos < Math.cos(70 * Math.PI / 180)) continue;
-    const k = (D - diveTab('off', ds)) / Math.max(0.2, diveTab('tr', ds)); if (k < 0.35 || k > kMax) continue; // 進む距離の倍率（短く飛ぶ・遠くへ伸びる）
+    const tr = Math.max(0.2, diveTab('tr', ds)), k = (D - diveTab('off', ds)) / tr; if (k < 0.35) continue; // 進む距離の倍率（短く飛ぶ・遠くへ伸びる）
+    // 片手で届かない前方の床すれすれの球は、パンケーキで30cm先まで（経験者 2026-12-11）
+    const pc = k > kMax && B.y < 0.2 && cos > Math.SQRT1_2 && k <= kMax + PANCAKE_EXTRA / tr && !window.__noPancakeReach; if (k > kMax && !pc) continue; // __noPancakeReach：点検用（前の届き方）
     if (Math.abs(B.y - diveTab('y', ds) - 0.1) > 0.2) continue; // 腕の高さとボールの高さが合う時刻だけ（ボールの中心は腕の約10cm上）
     const sc = Math.abs(k - 1) * 0.7 + (1 - cos) * 0.8 + Math.abs(ds - 0.4) * 0.4;
-    if (!best || sc < best.sc) best = { sc, ds, B, k, ux: dx / D, uz: dz / D };
+    const c = { sc, ds, B, k, ux: dx / D, uz: dz / D, pc };
+    if (pc) { if (!bestPc || sc < bestPc.sc) bestPc = c; } else if (!best || sc < best.sc) best = c; // 片手で届く所があれば、必ずそちらを選ぶ
   }
-  return best;
+  return best || bestPc;
 }
 // 画面に映っている腕（両方の前腕〜手）とボールの中心のいちばん近い距離
 const _dsA = new V3(), _dsB = new V3(), _dsC = new V3();
@@ -2791,7 +2799,7 @@ function doDive() {
   me.dive = aim ? { t0: now, ux: aim.ux, uz: aim.uz, k: aim.k, aim: { tc: now + aim.ds, B: aim.B } } : { t0: now, ux, uz, k: 1 }; SND.squeak(null, 0.12);
   if (meBody.userData.dive) meBody.userData.dive = null; // 前の飛び込みの体の動きが残っていても、新しく飛ぶ（前は1.5秒たつまで体だけ飛ばなかった）
   const reach = aim ? Math.hypot(aim.B.x - me.pos.x, aim.B.z - me.pos.z) : 1.9;
-  startDive(meBody, aim ? new V3(aim.B.x, aim.B.y, aim.B.z) : new V3(me.pos.x + ux * 1.9, 0, me.pos.z + uz * 1.9), now + (aim ? aim.ds : 0.26)); // 体の動き（腕はボールへ向ける）
+  startDive(meBody, aim ? new V3(aim.B.x, aim.B.y, aim.B.z) : new V3(me.pos.x + ux * 1.9, 0, me.pos.z + uz * 1.9), now + (aim ? aim.ds : 0.26), false, 0, aim && aim.pc ? 'pancake' : null); // 体の動き（腕はボールへ向ける）
   if (meBody.userData.dive && aim) meBody.userData.dive.aimShift = clamp(aim.ds - 0.26, 0, 0.5);
   void reach;
   later(0.3, () => burst({ dur: 0.2, vol: 0.4, type: 'lowpass', freq: 280, wet: 0.3 }));
