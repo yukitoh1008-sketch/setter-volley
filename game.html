@@ -106,6 +106,7 @@
   body.touch #tutBox .wd .wh{font-size:11px;margin:0}
   #tutBox .fk{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:4px 0 4px 10px;font-size:12px} #tutBox .fk span{color:#8fbaff}
   #tutBox .ok{color:#5dff8f;font-weight:bold;margin-top:4px}
+  #tutBox .ky{margin-top:7px;padding:5px 9px;border-radius:6px;background:rgba(255,216,74,.10);border:1px solid rgba(255,216,74,.55);font-size:13px;line-height:1.5;color:#dfe6f5} #tutBox .ky .kh{font-size:10px;color:#ffd84a;margin-bottom:1px} #tutBox .ky b{color:#ffd84a}
   #tutBox .bt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   #tutBox button{font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
   #tutBox button.main{background:#f5c542;color:#222;border-color:#f5c542;font-weight:bold}
@@ -312,9 +313,9 @@
   /* 最初の成長の案内（経験者 2026-12-11）：みなと町に勝つ → Lv2 → 平行を取る → 作戦ボードで入れる */
   .guideBar{margin:8px 0;padding:9px 12px;border:2px solid #ffd84a;border-radius:6px;background:rgba(60,46,8,.92);color:#fff3c4;font-size:14px;line-height:1.5}
   .guideBar b{color:#ffd84a} .guideBar button{margin:6px 6px 0 0;min-height:40px;padding:6px 14px;font-size:14px;font-weight:700;background:#ffd84a;color:#2a1e00;border:0;border-radius:4px;cursor:pointer}
-  #playbook .guideBar,#guideMenuBar{position:sticky;top:0;z-index:5}
+  #playbook .guideBar,#guideMenuBar,#guideTrainBar{position:sticky;top:0;z-index:5}
   #club .guideBar{margin:4px 0 6px;padding:6px 12px;font-size:13px} #club .guideBar button{min-height:34px;margin-top:4px}
-  body.guideLock #posMenu button:not(.guideHot):not([data-guide]),body.guideLock #over button:not(.guideHot):not([data-guide]):not(.resNav button):not(#resNext):not(#resBody button),body.guideLock #club button:not(.guideHot):not([data-guide]),body.guideLock #playbook button:not(.guideHot):not([data-guide]),body.guideLock #playbook input,body.guideLock #playbook .fkC,body.guideLock #club .clubCd:not(.guideHot){opacity:.3;filter:grayscale(.6)}
+  body.guideLock #posMenu button:not(.guideHot):not([data-guide]),body.guideLock #training button:not(.guideHot):not([data-guide]),body.guideLock #over button:not(.guideHot):not([data-guide]):not(.resNav button):not(#resNext):not(#resBody button),body.guideLock #club button:not(.guideHot):not([data-guide]),body.guideLock #playbook button:not(.guideHot):not([data-guide]),body.guideLock #playbook input,body.guideLock #playbook .fkC,body.guideLock #club .clubCd:not(.guideHot){opacity:.3;filter:grayscale(.6)}
   body.guideLock #playbook button.on[data-pbdef]{opacity:1;filter:none} /* 今のいつもの（★）は、案内中も明るく見せる */
   .guideHot{animation:guideHot 1s ease-in-out infinite;outline:3px solid #ffd84a;outline-offset:2px}
   @keyframes guideHot{50%{outline-color:rgba(255,216,74,.25);box-shadow:0 0 18px rgba(255,216,74,.8)}}
@@ -640,7 +641,7 @@
       <button data-k="鑑" data-go="zukan"><b>図鑑</b><small>用語とコツ</small></button>
       <button data-k="策" data-go="playbook"><b>作戦ボード</b><small>トスの並び・名前・テンポを自分好みに</small></button>
     </div>
-    <div id="firstAsk" class="hidden"><div class="fa"><p>はじめてなら、先に<b>鍛錬のチュートリアル</b>（全10ステップ）で操作を覚えるのがおすすめ。</p><div class="btns"><button id="firstTut">チュートリアルをやる</button><button id="firstSkip" class="sub">このまま試合へ</button></div></div></div>
+    <div id="firstAsk" class="hidden"><div class="fa"><p>はじめてなら、先に<b>鍛錬のチュートリアル</b>（全7ステップ）で操作を覚えるのがおすすめ。</p><div class="btns"><button id="firstTut">チュートリアルをやる</button><button id="firstSkip" class="sub">このまま試合へ</button></div></div></div>
     <div class="btns"><button class="sub back" data-go="home">← ポジション選び</button><button class="sub" data-go="howto">遊び方</button><button class="sub" data-go="settings">設定</button></div>
   </div>
 </div>
@@ -2553,7 +2554,7 @@ function animatePerson(g, dt) {
   const armSwing = !air && spd > 1.2 && Math.abs(aL - aR) < 0.2 && Math.abs(aAvg) < 0.5;
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1, a = i ? aR : aL, ph = r.phase + (i ? 0 : Math.PI); // 腕は反対側の脚と同じ向きに振る
-    let ax = a + (armSwing ? 0.7 * run * Math.sin(ph) : 0);
+    let ax = a + (armSwing ? (g.userData.setter ? 0.3 : 0.7) * run * Math.sin(ph) : 0); // セッターは控えめに振る（経験者 2026-12-11「腕の振りが大きすぎる」）
     const setPose = g.userData.setter && handsUp;
     if (setPose) ax = a < 2.95 ? 2.0 : 2.7; // トス：ひじを曲げて額の上に手を構え、押し出すときに伸ばす
     r.sh[i].rotation.x = ax * f - r.spine.rotation.x;
@@ -4030,6 +4031,11 @@ function guideGoBoard() { pbTab = 'order'; goScreen('playbook'); guideLockSync()
 function guideBarHtml(where) {
   // 経験者 2026-12-11「クラブのボタンを押してセッターのボタンを押してって画面の位置がどこにあるかから覚えさせないと　スキルふったあとはメニューにもどってから作戦ボードボタン押させないと」
   //   → 飛び先へ自動で連れて行かず、本物のボタン（メニューへ → クラブ → セッター → 平行 → 取る → ← 選手 → ← メニュー → 作戦ボード）を順に光らせて押させる
+  if (firstNow()) { // はじめての人：チュートリアルへ
+    if (where === 'menu') return '<div class="guideBar">👋 <b>はじめての人は、まず操作を覚えよう。</b>光っている<b>「鍛錬」</b>を押そう</div>';
+    if (where === 'training') return '<div class="guideBar">光っている<b>「1-1 はじめての1ラリー（チュートリアル）」</b>を押そう。基本の操作と、前衛・後衛の1ラリーずつ（約5分）。終えると、ほかのボタンも押せるようになる</div>';
+    return '';
+  }
   const g = clubOn() && CLUB.me.guide; if (!g || g === 'done') return '';
   const bar = s => `<div class="guideBar">${s}</div>`;
   if (g === 'skill') {
@@ -4055,6 +4061,9 @@ function guideBarHtml(where) {
 function guideMark() {
   const g = guideNow() && CLUB.me.guide, set = (sel, on) => document.querySelectorAll(sel).forEach(b => b.classList.toggle('guideHot', !!on));
   set('#overCard #toTitle', g === 'skill');
+  { const f = firstNow(); set('#posMenu [data-go="training"]', f); set('#btnTut', f); // はじめての人：鍛錬 → チュートリアル
+    const tc = document.querySelector('#training .card'); if (tc) { let el = document.getElementById('guideTrainBar'); const html = guideBarHtml('training');
+      if (html && !el) { tc.insertAdjacentHTML('afterbegin', `<div id="guideTrainBar"></div>`); el = document.getElementById('guideTrainBar'); } if (el) el.innerHTML = html; } }
   set('#posMenu [data-go="club"]', g === 'skill');
   set('#posMenu [data-go="playbook"]', g === 'set');
   set('#club [data-clubback]', g === 'set');
@@ -4071,13 +4080,15 @@ function guideMark() {
 // 案内の途中（平行を取る・作戦ボードで入れる）は、光っているボタンしか押せない（経験者 2026-12-11「リザルト閉じた瞬間強制的にボタン押させる」）
 // 結果の画面は「メニューへ」だけ押せる。メニュー・クラブ・作戦ボードでは光っているボタンだけ押せる
 const guideNow = () => clubOn() && ['skill', 'set', 'def'].includes(CLUB.me.guide);
+// はじめての人（チュートリアルを終えていない・試合の記録もない。isFirstTime は v4 のメニューで作る）。成長の案内の最中は、そちらを優先
+const firstNow = () => { try { return typeof isFirstTime === 'function' && isFirstTime() && !guideNow(); } catch (e) { return false; } };
 const shownEl = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); };
-function guideLockSync() { guideMark(); document.body.classList.toggle('guideLock', guideNow() && (shownEl('club') || shownEl('playbook') || shownEl('posMenu') || (CLUB.me.guide === 'skill' && shownEl('over')))); }
+function guideLockSync() { guideMark(); document.body.classList.toggle('guideLock', (firstNow() && (shownEl('posMenu') || shownEl('training'))) || guideNow() && (shownEl('club') || shownEl('playbook') || shownEl('posMenu') || (CLUB.me.guide === 'skill' && shownEl('over')))); }
 const guideOk = t => !!(t.closest && t.closest('.guideHot,[data-guide],.resNav,#resNext,#resBody')); // リザルトのタブは、案内中も押せる（経験値のページを見られるように）
-for (const ev of ['pointerdown', 'mousedown', 'touchstart']) document.addEventListener(ev, e => { if (document.body.classList.contains('guideLock') && !guideOk(e.target)) e.stopPropagation(); }, true); // 並べかえのドラッグなども止める（スクロールは止めない）
+for (const ev of ['pointerdown', 'mousedown', 'touchstart']) document.addEventListener(ev, e => { if (document.body.classList.contains('guideLock') && game.state !== 'play' && !guideOk(e.target)) e.stopPropagation(); }, true); // 並べかえのドラッグなども止める（スクロールは止めない）
 document.addEventListener('click', e => {
   const tg = e.target;
-  if (document.body.classList.contains('guideLock') && !guideOk(tg)) { e.preventDefault(); e.stopImmediatePropagation(); return; } // 光っていないボタンは押せない
+  if (document.body.classList.contains('guideLock') && game.state !== 'play' && !guideOk(tg)) { e.preventDefault(); e.stopImmediatePropagation(); return; } // 光っていないボタンは押せない
   const t = tg.closest && tg.closest('[data-guide]'); if (!t) return;
   const d = t.dataset.guide; e.stopPropagation();
   if (d === 'prep' || d === 'ok') { CLUB.me.guide = 'done'; saveClub(); if (d === 'prep') goScreen('prep'); else { renderPlaybook(); try { renderClub(); } catch (er) {} } }
@@ -5265,7 +5276,7 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
     launch(P, v, pr.netT, () => {
       SND.net(); flashToss('ネットイン！', '#ffd84a'); if (mine) game.stats.netIns++;
       const Q = ball.pos.clone(), L = new V3(clamp(Q.x + rand(-0.5, 0.5), -4.3, 4.3), BALL_R, -rand(0.5, 2.2));
-      if (grnd() < 0.45) toFloor(Q, L, 0.6, () => { if (mine) { game.stats.aces++; game.stats.oppRecv.ace++; } pointTo('us', 'ネットインでエース！', pw); });
+      if (!tutSc() && grnd() < 0.45) toFloor(Q, L, 0.6, () => { if (mine) { game.stats.aces++; game.stats.oppRecv.ace++; } pointTo('us', 'ネットインでエース！', pw); });
       else {
         const D = new V3(L.x, 0.6, L.z);
         launch(Q, velTo(Q, D, 0.55), 0.55, () => { SND.bump(); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(rand(-1, 1), 2.4, -1.6), 1.3, 0.35, 'ネットインを拾われた', false); });
@@ -5293,7 +5304,7 @@ function serveOutcome(P, v, power, pr, mine, S = null) {
   const late = rcc.p.distanceTo(L0) > 5.0 * pr.tL;
   const edge = Math.min(4.5 - Math.abs(land.x), -land.z, 9 + land.z);
   const pwr = (T && T.ceil ? 0.3 : power * (S && S.soft != null ? S.soft : 1)) * (mine ? svPowK() : 1); // サーブ威力のスキル（自分のサーブだけ） // 天井サーブはパワーで強くならない。山なりに弱く打った無回転サーブは、そのぶん弱い
-  const pAce = Math.max(0.01, 0.03 + 0.12 * pwr + (edge < 0.8 ? 0.08 : 0) + (late ? 0.22 : 0) + (T ? T.ace + (T.aceP || 0) * pwr : 0)); // 強さの上乗せ（ジャンプサーブ）も、実際の速さ（pwr）で。ショートサーブは遅いので上乗せが小さい（2026-12-08）
+  const pAce = tutSc() ? 0 : Math.max(0.01, 0.03 + 0.12 * pwr + (edge < 0.8 ? 0.08 : 0) + (late ? 0.22 : 0) + (T ? T.ace + (T.aceP || 0) * pwr : 0)); // 強さの上乗せ（ジャンプサーブ）も、実際の速さ（pwr）で。ショートサーブは遅いので上乗せが小さい（2026-12-08）
   rally.serveRecv = { m: rc, b: rcc.b, to: L0, t: now + pr.tL };
   const aim = serveAimCtx(cands, rcc, L0);
   const rcMesh = rc || rcc.b.mesh, rcD = rcc.p.distanceTo(L0);
@@ -5426,6 +5437,8 @@ function updateServer() {
 function doPass(w = [0.5, 0.35, 0.15], ace = 0.06, sure = false) {
   SND.bump();
   if (!sure && minatoRescue()) sure = true; // みなとに負けそうなときは、味方はレシーブをミスしない
+  tutEvent('pass'); // チュートリアル：味方のパスが上がった
+  if (tutSc()) { w = [1, 0, 0]; ace = 0; tutPassHook(); } // チュートリアルの通しのラリー：いつもAパス
   if (sure) { const s = w[0] + w[1] || 1; w = [w[0] / s, w[1] / s, 0]; ace = 0; } // 必ずAかB：エース・はじく・ネットを越える・ネットにかける・低いパスにしない
   if (grnd() < ace) {
     rally.phase = 'dead';
@@ -5714,6 +5727,7 @@ function performTwo(q, jump) {
   if (t === 'back') p += (sideOpen ? 0.12 : -0.15) - 0.2 * def;
   if (t === 'push' || t === 'toss') p += -0.2 + 0.3 * def; // 守りが前に詰めていれば奥が空く
   p = clamp(p * (0.6 + 0.4 * q) * twoK(), 0.05, 0.9); // ツー精度
+  if (!window.__noOppSave && !window.__noFrontTwo) p = Math.min(0.95, p * OPP_SAVE_COMP.two); // 前衛が拾う分だけ足す（決まる割合は前と同じ）
   game.twoRead = game.twoRead + 1; game.stats.twoTries++;
   game.stats.twoTypes = game.stats.twoTypes || {}; game.stats.twoTypes[t] = (game.stats.twoTypes[t] || 0) + 1;
   const r = grnd(), pBlock = midClose ? ({ hit: 0.55, toss: 0.15, back: 0.25 }[t] ?? 0.45) : 0.1;
@@ -5724,7 +5738,7 @@ function performTwo(q, jump) {
   flashToss(`ツー・${T2.name}（${T2.hand}）${tips.length ? '<br><span style="font-size:17px">' + tips.join('／') + '</span>' : ''}`, '#ffd84a');
   const why = { feint: def < 0.5 ? '守りが下がっていて、ネット際が空いていた' : 'ネット際に落とした', push: def > 0.5 ? '守りが前に詰めていて、奥が空いていた' : '奥へ押し込んだ', hit: '強く打ち込んだ', toss: 'トスの形のまま送って、相手はトスだと思っていた', back: sideOpen ? 'ライト側が空いていた' : '後ろの隅へ落とした' }[t];
   if (r < p) {
-    toFloor(P, L, tf, () => { game.stats.twoKills++; shiftOppDef(t); pointTo('us', `ツー成功！（${T2.name}）`, midClose && t !== 'toss' ? 'ミドルの目の前で決めた' : why); });
+    oppKillTo(P, L, tf, () => { game.stats.twoKills++; shiftOppDef(t); pointTo('us', `ツー成功！（${T2.name}）`, midClose && t !== 'toss' ? 'ミドルの目の前で決めた' : why); }, 'two', 'ツーを相手が走って拾った');
   } else if (r < p + (1 - p) * pBlock) {
     const K = new V3(P.x, P.y + 0.3, -0.15);
     launch(P, velTo(P, K, 0.12), 0.12, () => {
@@ -5732,9 +5746,11 @@ function performTwo(q, jump) {
       toFloor(Q, new V3(clamp(Q.x + rand(-1, 1), -4.2, 4.2), BALL_R, rand(0.5, 2)), 0.5, () => pointTo('opp', 'ツーを止められた', '相手ミドルが目の前にいた。ミドルを別の方向へ誘ってから。トスの形からのツーなら跳ばれにくい'));
     });
   } else {
-    const dg = diggers.filter(d => d.visible).reduce((a, b) => a.position.distanceTo(L) < b.position.distanceTo(L) ? a : b);
+    // 拾う人：後衛に加えて、跳んでいない前衛も（ネット際のツーは前衛のほうが近い。経験者 2026-12-11「前衛も拾う」）
+    const cand = [...diggers.filter(d => d.visible).map(d => ({ g: d })), ...(window.__noFrontTwo ? [] : oppFrontFree().map(b => ({ g: b.mesh, b })))];
+    const pk = cand.reduce((a, c) => a.g.position.distanceTo(L) < c.g.position.distanceTo(L) ? a : c), dg = pk.g;
     const D = new V3(L.x, 0.8, L.z), tD = overNet(P, D, Math.min(tf, 0.8), 0.1); // 拾われる球もネットの上を越える
-    rally.serveRecv = { m: dg, to: new V3(L.x, 0, L.z - 0.4), t: now + tD };
+    rally.serveRecv = pk.b ? { b: pk.b, to: new V3(L.x, 0, L.z - 0.4), t: now + tD } : { m: dg, to: new V3(L.x, 0, L.z - 0.4), t: now + tD };
     const miss = { feint: def > 0.5 ? '前に詰めていた相手に拾われた。奥への押し込みが空いている' : 'フェイントを拾われた', push: def < 0.5 ? '後ろに下がっていた相手に拾われた。ネット際へのフェイントが空いている' : '押し込みを拾われた', hit: '打つツーを拾われた', toss: game.twoRead > 1.5 ? 'トスの形からのツーを読まれて拾われた' : 'トスの形からのツーを拾われた（遅いので、読まれると拾われる）', back: sideOpen ? 'バックトスのツーを拾われた' : 'ライト側に相手がいた。バックトスのツーはライト側が空いているときに' }[t];
     { const rk = recvClip(dg, D, now + tD, 'dig', rally.serveRecv.to, true); if (rk && rk.shift) rcMoveTarget(dg, rk.shift.clone().negate()); } // 間に合わないときは動きながら当てる
     launch(P, velTo(P, D, tD), tD, () => {
@@ -6360,16 +6376,15 @@ function blockXs(T, tHit) {
   }
   return xs;
 }
-function resolveSoft(P, id, n) {
+function resolveSoft(P, id, n, force = null) {
   const push = rally.atkKind === 'spike_push', nm = KIND_NAME[rally.atkKind], why = rally.kindWhy ? `（${rally.kindWhy}）` : '';
   SND.touch();
   // フェイント＝ブロックの後ろへ短く落とす。プッシュ＝指で押して奥へ
   const L = push ? new V3(clamp(P.x + rand(-2.5, 2.5), -4.2, 4.2), BALL_R, -rand(5, 8.2)) : new V3(clamp(P.x + rand(-2, 2), -4.2, 4.2), BALL_R, -rand(0.8, 2.6));
-  const pK = clamp((push ? 0.32 : 0.36) - n * 0.04 + (rally.late > 0 ? -0.08 : 0), 0.1, 0.5);
+  const pK = clamp((push ? 0.32 : 0.36) - n * 0.04 + (rally.late > 0 ? -0.08 : 0), 0.1, 0.5) * (window.__noOppSave ? 1 : OPP_SAVE_COMP.soft); // 相手が拾う分だけ足す
   const tL = overNet(P, L, push ? 0.85 : 0.95, 0.15);
-  if (grnd() < pK) {
-    oppDiveMiss(L, now + tL);
-    toFloor(P, L, tL, () => { game.stats.kills[id]++; mateStat(id, 'kill'); pointTo('us', nm + '！', `${H[id].name}の${nm}${why}`); });
+  if (force ? force === 'kill' : grnd() < pK) {
+    oppKillTo(P, L, tL, () => { game.stats.kills[id]++; mateStat(id, 'kill'); pointTo('us', nm + '！', `${H[id].name}の${nm}${why}`); }, 'soft', `${nm}を相手が走って拾った`);
   } else {
     later(0.15, beginDefense);
     const D = new V3(L.x, 0.6, L.z + 0.3);
@@ -6390,6 +6405,7 @@ function resolveAttack() {
   rally.keyT = now; rally.keyFocus = P.clone(); // ダイジェストの決め手：スパイクの瞬間
   rally.atk = { n, id, var: sv.id, jump: !!rally.setJump, commit: !!rally.midCommit && id !== 'quick', fooled: !!rally.soloFooled, kind: rally.atkKind, course: rally.course };
   if (rally.lateMiss) hq = Math.min(hq, 0.1);
+  const tutF = tutAtkForce(); if (tutF) hq = Math.max(hq, 0.6); // チュートリアルの台本（dig＝相手に拾われる・kill＝決まる）
   game.stats.attacks++;
   rally.phase = 'dead';
   if (hq < 0.2) {
@@ -6399,11 +6415,11 @@ function resolveAttack() {
     return;
   }
   // アンテナ：サイドへのトスが外へ流れすぎると、スパイクがアンテナに当たってアウト（FIVB 8.4.3）
-  if (Math.abs(P.x) > 4.3 && grnd() < clamp((Math.abs(P.x) - 4.3) / 0.5, 0.3, 0.9)) {
+  if (!tutF && Math.abs(P.x) > 4.3 && grnd() < clamp((Math.abs(P.x) - 4.3) / 0.5, 0.3, 0.9)) {
     SND.spike(); antennaHit(P, -1, () => pointTo('opp', 'アンテナ', `${H[id].name}へのトスが外へ流れて、スパイクがアンテナに当たった。サイドへのトスは少し内側へ`));
     return;
   }
-  if (KIND_NAME[rally.atkKind]) { resolveSoft(P, id, n); return; }
+  if (KIND_NAME[rally.atkKind]) { resolveSoft(P, id, n, tutF); return; }
   SND.spike();
   const power = (0.35 + 0.57 * q * hq) * (backRight ? 0.8 : 1) * (sv.pow || 1) * matePowK(id); // 打つ人のパワー // 後ろからのバックアタックは威力が落ちる。オープンは少し落ちる
   const nE = n * courseShade(rally.course ? rally.courseCov : null); // 空いたコースへ打てたら、ブロックの効きが少し弱まる（2026-12-06）
@@ -6411,17 +6427,16 @@ function resolveAttack() {
   const kk = keep[lo] * (1 - fr) + keep[Math.min(3, lo + 1)] * fr;
   let pKill = power * kk * (rally.late > 0 ? 1 - rally.late * 2 : 1) * (1 - 0.18 * TS('def')), pBlock = clamp(nE * 0.17 * (1.25 - q * 0.5) * (1 + 0.45 * TS('blk')) * mateHitK(id), 0, 0.6); // 打つ人の打点 // 相手チームのブロックの力
   const rescue = minatoRescue(); if (rescue) { pKill = Math.max(pKill, 0.75); pBlock = 0; } // みなとに負けそうなときは、ブロックされず決まりやすい
-  const r = window.__forceBlocked ? pKill + 1e-4 : grnd() /* 点検用：__forceBlocked でドシャット（はね返り）にする */, bt = blockText(Math.round(n * 2) / 2 >= 0.5 ? Math.ceil(n) : 0);
+  const r = tutF ? (tutF === 'kill' ? -1 : 9) : window.__forceBlocked ? pKill + 1e-4 : grnd() /* 点検用：__forceBlocked でドシャット（はね返り）にする */, bt = blockText(Math.round(n * 2) / 2 >= 0.5 ? Math.ceil(n) : 0);
   const detail = `${H[id].name}・${bt}・トス精度${Math.round(q * 100)}%` + (rally.course ? `・${COURSE_NAME[rally.course]}` : '') + (rally.late > 0.02 ? '・助走が遅れて低い打点' : '') + (rally.kindWhy && !rally.course ? `・${rally.kindWhy}` : '');
-  if (!window.__forceBlocked && !rescue && grnd() < blockOutChance(n, power, P.x)) {
+  if (!tutF && !window.__forceBlocked && !rescue && grnd() < blockOutChance(n, power, P.x)) {
     blockOutFly(P, -1, () => { game.stats.kills[id]++; mateStat(id, 'kill'); game.stats.blockOuts++; pointTo('us', 'ブロックアウト！', `${H[id].name}が${bt}に当てて外へ出した`); });
   } else if (r < pKill) {
     const nb = n < 0.25 && P.z < 1.5; // ノーブロック（バックアタックは後ろから打つので除く）
     const L = nb ? shallowSpot(rally.course, P) : (courseSpot(rally.course, P) || gapSpot()); if (P.z > 1.5 && L.z > -4.5) L.z = -rand(4.5, 7.5);
     clearOfDefenders(L, [...diggers.filter(d => d.visible).map(d => d.position), oppSetter.position, ...B.filter(b => b.z < -1.5).map(b => b.mesh.position)]);
     const tK = overNet(P, L, spikeT(P, L, SPIKE_KILL_V));
-    oppDiveMiss(L, now + tK);
-    toFloor(P, L, tK, () => { game.stats.kills[id]++; mateStat(id, 'kill'); pointTo('us', 'キル！', detail); });
+    oppKillTo(P, L, tK, () => { game.stats.kills[id]++; mateStat(id, 'kill'); pointTo('us', 'キル！', detail); }, 'kill', 'スパイクを相手が飛びついて拾った');
     rally.bw = { side: 'opp', seg: ball.seg, prev: P.clone(), onHit: (Q, part) => oppBlockTouched(Q, part, detail) };
   } else if (r < pKill + pBlock || window.__forceBlocked) {
     const K = bwAimHand('opp', P, new V3(P.x + rand(-0.3, 0.3), 2.75, -0.12)); // 実際の手のひらへ
@@ -6447,7 +6462,7 @@ function resolveAttack() {
       if (!oppFly && !oppOver) { rally.oppDigRun = { m: dg, to: dg.position.clone() }; const rk = recvClip(dg, D, now + t, t > 0.6 ? 'recv' : 'dig', dg.position); if (rk && rk.reach) D.add(rk.reach); if (window.__digLog) window.__digLog.push({ t: now, tc: now + t, rk: !!rk, who: PEOPLE.indexOf(dg), at: dg.position.clone(), D: D.clone() }); } // 点検用
       launch(from, velTo(from, D, t), t, () => {
       SND.bump(); rally.oppDigRun = null;
-      if (grnd() < 0.07 - 0.05 * TS('def') + OPP_SHANK() || window.__forceOppShank) { oppShank(D, `スパイクの勢いで、レシーブをはじかせた（${detail}）`); return; }
+      if (!tutSc() && (grnd() < 0.07 - 0.05 * TS('def') + OPP_SHANK() || window.__forceOppShank)) { oppShank(D, `スパイクの勢いで、レシーブをはじかせた（${detail}）`); return; }
       oppPassToSetter(D, new V3(D.x * 0.5, 2.6, -1.8), 1.3, oppFly ? 0.55 : 0.5, oppFly ? 'フライングで拾われた（' + why + '）' : why);
     }); };
     if (n > 0 && grnd() < 0.45) {
@@ -6524,6 +6539,25 @@ function oppFormation() {
   return { d: [P2(2.7, -6.6), P2(0, -7.8)], set: P2(-2.7, -6.6) };
 }
 // 相手コートに落ちるボールへ、一番近い相手が飛び込む（届かない）
+// 決まるはずの球でも、相手が届くなら拾いに来る（経験者 2026-12-11「味方にいれたとれそうなボールをちゃんととるっていう仕組みは相手チームにも効いてる？」→「全部広げて」）
+// 前は、こちらのドシャット・ツー・フェイント・強打が「決まる」と決まったら、相手は追うだけで必ず床に落ちていた。
+// 味方と同じ blockOutChase で、相手の後衛が間に合う形を探し、間に合えば走って（飛び込んで）拾いに行く。拾えなければ今までどおり落ちて得点。
+// 拾える分だけ決まりにくくなるので、決まる割合は呼ぶ側で OPP_SAVE_COMP を掛けて今と同じに戻す。試験用 window.__noOppSave で前の動き
+// 点検（2026-12-11、各200本）：拾われたのはドシャット約3%・フェイント/プッシュ約7%。強打は届く人がいなかった（0%）
+// ツーは前衛も拾いに行くようにしたあと（150本）約18%を拾われた
+const OPP_SAVE_COMP = { stuff: 1.03, two: 1.22, soft: 1.07, kill: 1 };
+// 跳んでいない（跳ぶ予定もない）相手の前衛。ツーを拾いに行ける人
+const oppFrontFree = () => B.filter(b => b.mesh.visible && (b.y || 0) === 0 && !(b.jumpT > now - 0.4));
+function oppKillTo(P, L, tf, onPoint, tag, why, saveK = 1) {
+  if (!window.__noOppSave && !tutSc()) {
+    const C = diggers.filter(d => d.visible && d.position.y < 0.05);
+    if (tag === 'two' && !window.__noFrontTwo) C.push(...oppFrontFree().map(b => b.mesh)); // ツーはネット際に落ちるので、跳んでいない前衛も拾いに行く（経験者 2026-12-11「前衛も拾う」）
+    const onSave = b => { game.stats.oppSaves = (game.stats.oppSaves || 0) + 1; game.stats.oppSaveBy = game.stats.oppSaveBy || {}; game.stats.oppSaveBy[tag] = (game.stats.oppSaveBy[tag] || 0) + 1;
+      flashToss(why, '#ffe9a8'); beginDefense(); oppPassToSetter(ball.pos.clone(), new V3(clamp(b.P.x * 0.5, -3, 3), 2.6, -1.8), 1.4, 0.6, why); };
+    if (C.length && blockOutChase(P, L, tf, -1, onPoint, { C, tag: 'opp_' + tag, saveK, onSave })) return;
+  }
+  oppDiveMiss(L, now + tf); toFloor(P, L, tf, onPoint);
+}
 function oppDiveMiss(L, tL) {
   const who = [...diggers.filter(d => d.visible), oppSetter, ...B.filter(b => b.z < -1.5).map(b => b.mesh)];
   let best = null, bd = 1e9;
@@ -6663,6 +6697,7 @@ function beginDefense() {
   const ax = rand(-3.5, 3.5);
   const atk = B.filter(b => !(oppSF() && b === B[0])).reduce((a, b) => Math.abs(b.home - ax) < Math.abs(a.home - ax) ? b : a); // セッター前衛のときは右前（セッター）は打たない
   rally.phase = 'defense'; rally.def = defenseSpots(ax); rally.oppAtk = { x: ax, t: Infinity, b: atk }; rally.coverage = null;
+  later(0.05, () => { if (rally.phase === 'defense') tutScene('defense'); }); // チュートリアルの通しのラリー：相手の攻撃の案内
   ORDER.forEach((k, i) => later(0.05 + i * 0.09, () => SND.squeak(H[k].pos.clone(), 0.07)));
   for (const k of ORDER) H[k].plan = null;
   for (const b of B) { b.reactAt = Infinity; b.jumpT = -99; b.decoy = false; }
@@ -7054,7 +7089,7 @@ function trySpike() {
   }
 }
 function oppPassToSetter(from, S2, tf, pLose, why, allowOver = true, grade = null) {
-  if (allowOver && (window.__forceOppOver || grnd() < (grade ? { A: 0.03, B: 0.07, C: 0.14 }[grade] : 0.07))) { if (grade && rally.recvMine) { game.stats.oppRecv.ret++; flashToss('相手のレシーブが直接返ってきた（返球）', '#9dffcf'); } oppOverpass(from); return; } // 相手のパスが乱れてネットを越えてくる。サーブレシーブが乱れるほど多い（grade＝Aパス〜Cパス）
+  if (allowOver && !tutSc() && (window.__forceOppOver || grnd() < (grade ? { A: 0.03, B: 0.07, C: 0.14 }[grade] : 0.07))) { if (grade && rally.recvMine) { game.stats.oppRecv.ret++; flashToss('相手のレシーブが直接返ってきた（返球）', '#9dffcf'); } oppOverpass(from); return; } // 相手のパスが乱れてネットを越えてくる。サーブレシーブが乱れるほど多い（grade＝Aパス〜Cパス）
   rally.oppSet = { to: new V3(S2.x, 0, S2.z - 0.12), tBall: now + tf, tSet: null };
   const two = oppTwoKind(S2, pLose);
   if (two) {
@@ -7264,6 +7299,7 @@ function oppCounter(pLose, why) {
   if (oa.wing || back) {
     const D = rally.def, nb = ['left', 'quick', 'right', 'me'].filter(k => D[k] && D[k].block).length, hs = Math.abs(Math.sin(ax * 91.7 + tSet * 37.3) * 1000) % 1;
     oa.tactic = nb >= 3 ? (hs < 0.4 ? 'feint' : hs < 0.7 ? 'tool' : 'hit') : nb === 2 ? (hs < 0.4 ? 'tool' : hs < 0.52 ? 'feint' : 'hit') : 'hit';
+    if (tutSc()) oa.tactic = 'hit'; // チュートリアル：相手は強打で打ってくる
     if (oa.tactic === 'feint' && (atk.lefty || back)) oa.tactic = back ? 'hit' : 'tool'; // バックアタックのフェイントは形が無いので打つ
     if (oa.tactic === 'feint') { kn = 'spike_feint'; oa.course = null; }
     if (window.__oppTactic) oa.tactic = window.__oppTactic, kn = oa.tactic === 'feint' && !atk.lefty ? 'spike_feint' : kn; // 点検用
@@ -7307,10 +7343,11 @@ function resolveOppSpike(pLose, why) {
     missWhy = !atNet ? 'ネット際（青い円）に戻れていない' : !high ? (me.y > 0 ? 'ブロックのジャンプがずれた' : `ブロックに跳べていない（${IS_TOUCH ? 'ジャンプボタン' : 'Shift'}）`) : 'ブロックの位置がずれた';
     if (meBlock) { game.stats.myBlockTouches++; tutEvent('block'); rally.keyT = now; rally.keyFocus = P.clone(); }
   }
+  { const sc = tutSc(); if (sc) { if (setterFront()) sc.mark.block = meBlock ? 'touch' : me.y > 0.02 ? 'jump' : 'none'; else sc.mark.def = inPos; } }
   // 後衛のセッターがブロックに触れたら反則（FIVB 14.6.2）
   if (!setterFront() && me.pos.z < 1.3 && Math.abs(me.pos.x - P.x) < 0.9 && me.y >= JUMP_H * 0.5) { backRowBlockFault(P); return; }
   // 相手もまれにアンテナに当てる
-  if (Math.abs(P.x) > 3 && grnd() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
+  if (!tutSc() && Math.abs(P.x) > 3 && grnd() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
   if (minatoRescue() && grnd() < 0.5) { // みなとに負けそうなときは、相手のスパイクの半分がミス
     SND.spike(P); rally.phase = 'dead';
     if (grnd() < 0.6) toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4) + (P.x >= 0 ? 1 : -1) * rand(0.5, 2), BALL_R, rand(9.6, 11)), 0.75, () => pointTo('us', '相手のスパイクがアウト', '相手のミス。落ち着いてつなごう'));
@@ -7320,12 +7357,12 @@ function resolveOppSpike(pLose, why) {
   const oa = rally.oppAtk, tactic = oa && oa.tactic;
   if (tactic === 'feint') { oppFeint(P, def); return; } // フェイント：ブロックの上を越して後ろへ落とす（経験者 2026-12-08）
   const nE = n * courseShade(rally.oppAtk && rally.oppAtk.course ? rally.oppAtk.courseCov : null); // 空いたコースへ打たれたら、ブロックの効きが少し弱まる（2026-12-06）
-  const pBlock = nE * 0.11 * mateBlkK() + (meBlock ? 0.08 : 0); // 味方のブロックのスキル
+  const pBlock = (nE * 0.11 * mateBlkK() + (meBlock ? 0.08 : 0)) * (window.__noOppSave ? 1 : OPP_SAVE_COMP.stuff); // 味方のブロックのスキル（相手がフォローで拾う分だけ足す）
   const pL = clamp(pLose + (inPos ? -0.12 : 0.08) - nE * 0.05 + 0.12 * TS('atk') + libDigAdj() + opDigAdj(), 0.1, 0.9) * (minatoRescue() ? 0.3 : 1); // みなとに負けそうなときは、味方がほとんど拾う // 相手チームの攻撃の力で決まりやすさが変わる
-  const r = grnd();
+  const r = tutSc() ? 9 : grnd(); // チュートリアル：味方が拾う
   const pOneTouch = n > 0 ? (0.12 + 0.06 * nE) * mateBlkK() + (meBlock ? 0.05 : 0) : 0;
   const pBO = blockOutChance(n, 0.6, P.x), tool = tactic === 'tool' && n > 0; // tool：ブロックの外の手を狙って打った（経験者 2026-12-08「ブロックアウトねらったり」）
-  if (grnd() < (tool ? Math.max(0.4, pBO) : pBO)) {
+  if (!tutSc() && grnd() < (tool ? Math.max(0.4, pBO) : pBO)) {
     blockOutFly(P, 1, () => pointTo('opp', 'ブロックアウト', tool ? (meBlock ? 'あなたの外側の手を狙われた。外側の手は内側へ向けて、ボールをコートの中へ落とそう' : `${n}枚ブロックの外側の手を狙われた`) : meBlock ? 'あなたのブロックに当たって外へ出た。外側の手は内側へ向けよう' : `${n}枚ブロックに当たって外へ出た`));
   } else if (grnd() < pOneTouch) {
     // ワンタッチ：ブロックの接触は打数に数えない（FIVB 14.4.1）。勢いが落ちて高く上がり、後衛が拾う
@@ -7347,7 +7384,7 @@ function resolveOppSpike(pLose, why) {
     launch(P, velTo(P, meBlock ? new V3(P.x, 2.7, 0.12) : bwAimHand('us', P, new V3(P.x, 2.7, 0.12)), 0.08), 0.08, () => {
       SND.block(undefined, 2); if (meBlock) game.stats.myBlocks++; // ドシャット：ド派手に
       for (const k of ['left', 'quick', 'right']) if (def && def[k] && def[k].block && game.stats.blockBy) { game.stats.blockBy[k]++; mateStat(k, 'block'); } // ブロックに跳んだ味方の活躍（育成）
-      toFloor(ball.pos.clone(), L, 0.5, () => pointTo('us', meBlock ? 'あなたのブロック！' : 'ブロック！', `${n}枚ブロックで相手のスパイクを止めた`));
+      oppKillTo(ball.pos.clone(), L, 0.5, () => pointTo('us', meBlock ? 'あなたのブロック！' : 'ブロック！', `${n}枚ブロックで相手のスパイクを止めた`), 'stuff', '相手がブロックをフォローした');
     });
   } else if (r < pBlock + pL) {
     const nb = n === 0 && !(rally.oppAtk && rally.oppAtk.back); // ノーブロック：上から叩きこんで浅く（バックアタックは除く）
@@ -7364,7 +7401,7 @@ function resolveOppSpike(pLose, why) {
     rally.bw = { side: 'us', seg: ball.seg, prev: P.clone(), onHit: (Q, part) => ourBlockTouched(Q, part) };
   } else {
     // 後衛で守備位置にいれば、ときどき自分が拾う。2本目はリベロがトス
-    if (!setterFront() && inPos && grnd() < 0.3) { myDig(P); return; }
+    if (!tutSc() && !setterFront() && inPos && grnd() < 0.3) { myDig(P); return; }
     // 拾うのは後衛か、ブロックに跳ばなかった前衛
     const cands = [{ p: libero.position, name: 'リベロ', g: libero }, { p: H.pipe.pos, name: H.pipe.name, g: H.pipe.mesh }];
     for (const k of ['left', 'right']) if (!def[k].block) cands.push({ p: H[k].pos, name: H[k].name, g: H[k].mesh });
@@ -8001,59 +8038,156 @@ const TUT = [
   { title: '見回す', text: () => T_('<b>マウス</b>を動かして、まわりを見回そう。体の向き＝視線', '画面の<b>右半分をなぞって</b>、まわりを見回そう。体の向き＝視線'),
     setup: () => { rally.phase = 'tut'; me.yaw = 0; me.pitch = 0.05; game.tut.look = 0; game.tut.py = me.yaw; game.tut.pp = me.pitch; },
     tick: () => { const t = game.tut; t.look += Math.abs(me.yaw - t.py) + Math.abs(me.pitch - t.pp); t.py = me.yaw; t.pp = me.pitch; if (t.look > 1.6) tutDone('見回せた！'); } },
-  { title: '歩く', text: () => T_('<b>W A S D</b> で、床の<b>黄色い円</b>まで歩こう', '画面の<b>左半分をなぞって</b>、床の<b>黄色い円</b>まで歩こう'),
+  { title: '動く', text: () => T_('<b>W A S D</b> で、床の<b>黄色い円</b>まで動こう', '画面の<b>左半分をなぞって</b>、床の<b>黄色い円</b>まで動こう'),
     setup: () => { rally.phase = 'tut'; me.pos.set(1.2, 0, 3.5); tutRing.position.set(-1.6, 0.012, 2.2); tutRing.visible = true; },
     tick: () => { if (Math.hypot(me.pos.x - tutRing.position.x, me.pos.z - tutRing.position.z) < 0.55) { tutRing.visible = false; tutDone('着いた！'); } } },
+  // ネット際に入る：味方がレシーブしそうになったら、パスが上がる前にネット際へ走る。Aパスが返ってくる所（ネットから約1m・中央の少し右）に黄色い円
+  { title: 'ネット際に入る', text: () => `セッターは、味方が<b>レシーブしそう</b>になったら、パスが上がる前に<b>すぐネット際</b>へ走る（パスが上がってから走ると、落下点に間に合わない）。<br>相手のサーブが来たら、<b>黄色い円</b>（ネット際）へ走ろう`,
+    setup: () => { const t = game.tut; rally.phase = 'tut'; me.pos.set(2.2, 0, 5.0); me.yaw = 0; me.pitch = 0; tutRing.position.set(TUT_NET.x, 0.012, TUT_NET.z); tutRing.visible = true; t.netOk = null;
+      libero.position.set(-0.4, 0, 6.6); ball.seg = null; ball.pos.set(0, -5, 0);
+      later(2.2, () => { if (game.tut !== t || t.busy) return; flashToss('相手のサーブ！ 味方がレシーブしそう → すぐネット際へ', '#ffd84a'); const P = new V3(0.5, 2.8, -9.5), D = new V3(-0.4, 0.9, 6.3); launch(P, velTo(P, D, 1.2), 1.2, () => { if (game.tut === t && !t.busy) doPass([1, 0, 0], 0); }); }); },
+    on: ev => { if (ev !== 'pass') return; const t = game.tut; later(0.5, () => { if (game.tut !== t || t.busy) return; // パスが上がって0.5秒（まだ上がっている途中）までにネット際へ
+      if (Math.hypot(me.pos.x - TUT_NET.x, me.pos.z - TUT_NET.z) < 0.9) { tutRing.visible = false; tutDone('間に合った！ パスが上がる前にネット際'); }
+      else { t.busy = true; flashMsg('間に合わなかった', 'パスが上がったとき、まだネット際に着いていなかった。味方がレシーブしそうになったら、すぐ走ろう', '#ffb0b0'); later(2.4, () => { if (game.tut === t) tutSetup(); }); } }); } },
   { title: 'トスを上げる', text: () => `味方のパスが飛んでくる。床の<b>黄色い円（落下点）</b>に入り、ボールが<b>頭の上</b>に来たら ${T_('<b>スペース</b>（左クリック）', '黄色い<b>トス</b>ボタン')}。トス先はレフト`,
     setup: () => { game.sel = 'left'; game.vars.left = 'par'; game.sign = 'free'; updateSel(); tutFeed(); },
     on: ev => ev === 'set' && tutDone('ナイストス！') },
   { title: 'トス先を選ぶ', text: () => `トス先を<b>クイック</b>に変えてから上げよう（${T_('<b>2</b> キー', '右上のパネルの<b>クイック</b>をタップ')}）。クイックの選手はトスの直後に跳ぶので、<b>ネット際</b>で上げる`,
     setup: () => { tutFeed(); },
     on: (ev, d) => ev === 'set' && (d.id === 'quick' ? tutDone('クイック！') : tutHint('クイックを選んでから上げよう')) },
-  // 経験者 2026-12-09「チュートリアルでオープンを選ぶ操作がわかりにくい」。直したこと：
-  //  ・前はステップに入るとすぐパスが飛んできて、慌てて選ぶことになった → オープンを選ぶまでパスを出さない（選んだら来る）
-  //  ・はじく向きで何になるかが書いていなかった → 向きと種類の小さな図を出す
-  //  ・選べたかが分かりにくかった → 選べたら「オープンになった！」と出す
-  { title: 'トスの種類', text: () => `レフトに<b>オープン（高いトス）</b>を上げよう。高いトスは確実だが、ブロックがそろう<br>`
-      + T_('① <b>1</b> キーでレフトを選び、<b>Q</b> を押す（Q／E を押すたびに種類が変わる。パネルのレフトの下が「<b>オープン</b>」になればOK）<br>② 選ぶとパスが来る。頭の上でトス',
-           '① パネルの<b>レフト</b>に指を置いたまま、<b>上へずらして離す</b><div class="fk"><span>↑ 上へ</span>オープン（サード）<span>● そのまま離す</span>平行（セカンド）<span>↓ 下へ</span>セミ</div>② 「<b>オープン</b>」に変わるとパスが来る。頭の上でトス'),
-    setup: () => { const t = game.tut; t.waitOpen = !(game.sel === 'left' && varDef('left').id === 'open'); if (!t.waitOpen) tutFeed(); },
-    tick: () => { const t = game.tut; if (t.waitOpen && game.sel === 'left' && varDef('left').id === 'open') { t.waitOpen = false; flashToss('オープンになった！ パスが来る', '#9dffcf'); /* 選べたら説明はたたんで、コートと文字を見せる */ $('tutBox').classList.add('min'); later(0.9, tutFeed); } },
-    on: (ev, d) => ev === 'set' && (d.id === 'left' && d.vd.id === 'open' ? tutDone('オープン！') : tutHint('レフトのオープンを選んでから上げよう')) },
-  { title: 'ジャンプトス', text: () => `ボールが来る<b>少し前にジャンプ</b>して、<b>頂点で</b>トス（${T_('<b>Shift</b>／右クリック', '青い<b>ジャンプ</b>ボタン')}）。トスが速くなり、ブロックが遅れる`,
-    setup: () => { game.vars.left = 'par'; updateSel(); tutFeed(); },
-    on: (ev, d) => ev === 'set' && (d.jump ? tutDone('ジャンプトス！') : tutHint('ジャンプして、頂点で触ろう')) },
-  { title: '相手ミドルを読む', text: () => `右上の<b>「相手ミドル」</b>を見て、ミドルが<b>いない側</b>（2m以上離れた側）へ上げよう。ミドルは<b>あなたの体の向き</b>を見て動く。向きでだますのもあり`,
-    setup: () => { tutFeed(); },
-    on: (ev, d) => { if (ev !== 'set') return; const far = Math.abs(B[1].x - d.T.x) > 2.0 || rally.midCommit; far ? tutDone('ミドルを外した！') : tutHint('ミドルの近くに上げてしまった。いない側へ'); } },
-  { title: 'ブロック', text: () => `あなたは<b>前衛</b>。相手の攻撃になったら、<b>ネット際</b>で相手アタッカーの<b>正面</b>に立ち、打つ瞬間に${T_('<b>Shift</b>', '<b>ジャンプ</b>')}。ブロックに触れたら成功`,
-    rot: 3, setup: () => { game.serving = 'us'; startRally(); },
-    on: ev => ev === 'block' && tutDone('ブロックに触った！') },
-  { title: 'フライング', text: () => `ブロックされたボールが<b>近くに落ちる</b>。ボールの方へ動きながら${T_('<b>F</b>', '緑の<b>ダイブ</b>ボタン')}で<b>飛び込んで</b>拾おう。飛び込むと手が遠くまで届く`,
-    setup: () => {
-      rally.phase = 'dead'; rally.tutSolo = true; me.pos.set(0.6, 0, 4.6); me.yaw = 0; me.pitch = -0.1;
-      for (const k of ORDER) H[k].pos.set(H[k].home.x, 0, Math.max(H[k].home.z, 7.5));
-      const side = pick([-1, 1]), L = new V3(clamp(0.6 + side * 1.8, -4, 4), 0.11, 4.4 + rand(-0.4, 0.4));
-      ball.pos.set(0.2, 2.75, 0.15); ball.seg = null;
-      later(1.2, () => { SND.block(); flashToss(side < 0 ? '左に落ちる！' : '右に落ちる！', '#ffd84a'); startBlockCover(L, 1.15, 'フォロー練習'); });
-    },
-    on: ev => ev === 'cover' && tutDone('フライングで拾った！') },
-  { title: 'サーブ', text: () => `最後はサーブ。狙う方向を向いて、${T_('<b>スペース</b>（左クリック）', '<b>トス</b>ボタン')}を<b>押す</b>とトスが上がる。ボールが打つ高さまで落ちてきた瞬間に<b>離す</b>と「ジャスト」。相手コートに入れよう`,
-    rot: 1, setup: () => { game.serving = 'us'; startRally(); },
-    on: ev => ev === 'serve' && tutDone('ナイスサーブ！') },
+  // C 通しのラリー（経験者 2026-12-11「チュートリアル作り直そう」→ A（基本4ステップ）→ C（1ラリーを通しで体験）。前衛で1ラリー・後衛で1ラリー、場面ごとに一時停止、自分のサーブも入れる）
+  // 本物の試合と同じ流れで動かし、結果だけ台本で決める（TUT_RALLY）。場面が変わると止まって案内を出し、スペース（スマホはボタン）で再開
+  { title: '1ラリー（前衛）', rally: 'front', rot: 3, text: () => '本物の試合と同じ1ラリー。あなたは<b>前衛</b>（ネット際）。場面が変わるたびに止まって、やることを説明する',
+    setup: () => tutRallyStart('front'), on: (ev, d) => tutRallyOn(ev, d) },
+  { title: 'サーブ＋1ラリー（後衛）', rally: 'back', rot: 1, text: () => 'もう1ラリー。今度はあなたの<b>サーブ</b>から。あなたは<b>後衛</b>（コートの後ろ）',
+    setup: () => tutRallyStart('back'), on: (ev, d) => tutRallyOn(ev, d) },
 ];
+const TUT_NET = new V3(1.0, 0, 1.0); // ネット際の入る所（Aパスが返ってくる所。doPass の T の中心）
+// ---- C 通しのラリーの台本 ----
+// scenes：止まって出す案内（key は止まる所）。pass：味方のパスが上がるたびに出す場面の順。atk：味方のスパイクの結果の順（dig＝相手に拾われる・kill＝決まる）
+// 場面ごとに「使うボタン」（経験者 2026-12-11「ブロックのボタンを教わってない」：ブロック専用のボタンは無く、ネット際でジャンプするとブロックになるのに、それを言っていなかった）
+const TUT_KEYS = {
+  'front:wait': () => [['動く（リリースのあと）', T_('W A S D', '画面の左半分をなぞる')]],
+  'front:pass': () => [['トス', T_('スペース／左クリック', 'トスボタン')], ['トス先を選ぶ', T_('1〜4 キー', '右上のパネル')]],
+  'front:cover': () => [['動く', T_('W A S D', '画面の左半分をなぞる')]],
+  'front:defense': () => [['ブロック＝ジャンプ', T_('Shift／右クリック', 'ジャンプボタン')], ['', 'ブロック専用のボタンは無い。<b>ネット際でジャンプ</b>するとブロックになる']],
+  'front:trans': () => [['トス', T_('スペース／左クリック', 'トスボタン')]],
+  'back:serve': () => [['サーブ', T_('スペース／左クリックを押す → 離す', 'トスボタンを押す → 離す')]],
+  'back:defense': () => [['動く', T_('W A S D', '画面の左半分をなぞる')], ['', '後衛は<b>ジャンプしない</b>（ブロックは反則）']],
+  'back:trans': () => [['動く', T_('W A S D', '画面の左半分をなぞる')], ['トス', T_('スペース／左クリック', 'トスボタン')]],
+};
+const tutKeysHtml = id => { const f = TUT_KEYS[id]; if (!f) return ''; return `<div class="ky"><div class="kh">使うボタン</div>${f().map(([a, b]) => a ? `<div><b>${a}</b>：${b}</div>` : `<div>${b}</div>`).join('')}</div>`; };
+const TUT_RALLY = {
+  front: { pass: ['pass', 'trans'], atk: ['dig', 'kill'], scenes: {
+    wait: ['相手のサーブから', () => `あなたは<b>前衛</b>（ネット際）。<b>サーブが打たれるまでは自分の位置で待つ</b>（ローテーションの順番を守る）。打たれた瞬間に「リリース！」と出たら、味方がレシーブする前に<b>すぐネット際の入る所</b>へ`],
+    pass: ['味方のパスが上がった', () => `床の<b>黄色い円（落下点）</b>へ走り、ボールが<b>頭の上</b>に来たら${T_('<b>スペース</b>（左クリック）', '<b>トス</b>ボタン')}。トス先は自動で<b>レフトオープン</b>になっている（高く上がるので、トスのあとスパイクカバーに入る時間がある）`],
+    cover: ['トスが上がった', () => `トスを上げたら、床の<b>緑の輪</b>へ（スパイクカバー）。スパイクがブロックされて戻ってきた球を拾う位置。輪に入ると明るい緑に変わる`],
+    defense: ['相手に拾われた → 相手の攻撃', () => `あなたは<b>前衛</b>なのでブロック。ネット際で相手アタッカーの<b>正面</b>に立ち、<b>打つ瞬間にジャンプ</b>するとブロックになる。床の青い円が立つ目安`],
+    trans: ['味方が拾った！ 切り返し', () => `もう一度トス。今度は<b>好きな所</b>へ上げよう`],
+  } },
+  back: { pass: ['trans'], atk: ['kill'], scenes: {
+    serve: ['あなたのサーブ', () => `あなたは<b>後衛</b>（右後ろ）で、サーブの番。狙う方向を向いて、${T_('<b>スペース</b>（左クリック）', '<b>トス</b>ボタン')}を<b>押す</b>とトスが上がる。ボールが打つ高さまで落ちてきた瞬間に<b>離す</b>と「ジャスト」。相手コートに入れよう`],
+    defense: ['相手の攻撃', () => `あなたは<b>後衛</b>。<b>右後ろの青い円</b>に戻ろう。相手が打つ態勢に入ると、自動で<b>レシーブの構え</b>になる。後衛はネット際で跳ぶと反則（ブロックできない）。<br>相手が打って、<b>味方がレシーブしそう</b>になったら、<b>すぐネット際へ</b>走る`],
+    trans: ['味方が拾った！ 切り返し', () => `<b>すぐネット際へ</b>走って、パスの<b>落下点（黄色い円）</b>に入り、トスを上げよう。決まれば得点`],
+  } },
+};
+function tutSc() { return game.tut && !game.tut.demo && game.tut.sc || null; }
+function tutRallyStart(key) {
+  const t = game.tut; t.seen = t.seen || new Set(); t.demoDone = t.demoDone || {};
+  t.auto = !t.demoDone[key]; t.autoT = 0; t.cam = null; // まだお手本を見ていないラリーは、先にお手本（自分が自動で動き、後ろの高い所から映す）
+  t.sc = { key, R: TUT_RALLY[key], passN: 0, atkN: 0, mark: {} };
+  game.timeScale = 0.6; // 通しのラリーは0.6倍速・止めずに流す
+  game.vars.left = 'open'; game.sel = 'left'; game.sign = 'free'; updateSel(); // トス先はレフトオープン（高く上がるので、スパイクカバーに入る時間がある）
+  document.body.classList.toggle('demo', t.auto); if (!t.auto) { camera.fov = 78; camera.updateProjectionMatrix(); }
+  game.serving = key === 'back' ? 'us' : 'opp'; startRally();
+  later(0.01, () => tutScene(key === 'back' ? 'serve' : 'wait'));
+}
+function tutRallyOn(ev) {
+  const sc = tutSc(); if (!sc) return;
+  if (ev === 'set' && !sc.mark.toss) { sc.mark.toss = true; tutScene('cover'); }
+  if (ev === 'serve') sc.mark.serve = true;
+}
+// 味方のパスが上がった（doPass）：台本どおりAパスにして、場面の案内を出す
+function tutPassHook() { const sc = tutSc(); if (!sc) return; const k = sc.R.pass[sc.passN++]; if (k === 'trans' && sc.key === 'back') later(1.2, () => { if (tutSc() !== sc) return; const T = rally.passTarget || TUT_NET; sc.mark.net = Math.min(Math.hypot(me.pos.x - TUT_NET.x, me.pos.z - TUT_NET.z), Math.hypot(me.pos.x - T.x, me.pos.z - T.z)) < 1.6; }); if (k) tutScene(k); }
+// 味方のスパイクの結果（台本）。最初のスパイクのときに、緑の輪（スパイクカバー）にいたかを見る
+function tutAtkForce() {
+  const sc = tutSc(); if (!sc) return null;
+  if (sc.atkN === 0 && rally.coverage) sc.mark.cover = Math.hypot(me.pos.x - rally.coverage.me.x, me.pos.z - rally.coverage.me.z) < 1.3;
+  return sc.R.atk[Math.min(sc.atkN++, sc.R.atk.length - 1)];
+}
+// 止まって案内を出す（同じ案内は、やり直しのときにはもう出さない）
+function tutScene(key) {
+  const t = game.tut, sc = tutSc(); if (!sc || t.busy) return;
+  const S = sc.R.scenes[key], id = sc.key + ':' + key; if (!S) return;
+  t.mini = null; // 前のステップの「しばらくしたら小さくする」を引きずらない（案内が見出しだけになっていた）
+  const box = $('tutBox'); box.classList.remove('min'); show('tutBox'); // 止めない（経験者 2026-12-11「一時停止なしで流そう」）
+  box.innerHTML = `<div class="st">${t.auto ? '<b style="color:#ffd84a">お手本</b>（あなたが自動で動く。よく見よう）' : `チュートリアル ${t.i + 1} / ${TUT.length}`}</div><div class="tt">${S[0]}</div><div class="tx">${S[1]()}${t.auto ? '' : tutKeysHtml(id)}</div>`;
+}
+// お手本：自分（セッター）を自動で動かす。サーブ → リリースでネット際 → 落下点でトス（レフトオープン）→ スパイクカバー → ブロック／守りの位置 → 切り返し
+function tutAutoTick(dt) {
+  const t = game.tut, r = rally; if (!t || !t.auto || t.busy || game.paused) return;
+  t.autoT += dt;
+  let T = null, yaw = 0;
+  if (r.phase === 'myserve') {
+    if (r.svAim) { if (t.autoT > 1.0) svAimConfirm(0, -5.5); }
+    else if (!r.mySv && !game.charging) { me.yaw = 0; if (!t.svT) t.svT = now + 0.9; if (now > t.svT) { t.svT = null; startCharge(); } }
+    else if (r.mySv && r.mySv.tossed && !r.mySv.hit && now >= r.mySv.tHit - 0.012) doMyServe();
+    return;
+  }
+  if (r.phase === 'pass' && r.passTarget) {
+    T = standSpot(); yaw = Math.PI / 2;
+    const L = Math.hypot(T.x - me.pos.x, T.z - me.pos.z);
+    if (L < 0.15 && ball.seg && ball.pos.distanceTo(contactPoint()) < 0.12 && velAt(ball.seg, now - ball.seg.t0).y < 0) { game.sel = 'left'; trySet(); }
+  } else if (r.phase === 'set' && r.coverage) T = r.coverage.me;
+  else if (r.phase === 'defense' && r.def) {
+    T = r.def.me.p;
+    if (setterFront() && r.oppAtk && isFinite(r.oppAtk.t) && now > r.oppAtk.t - BLOCK_JUMP_HALF - 0.02 && now < r.oppAtk.t && me.y < 0.01) doJump();
+  } else if (r.phase === 'serve') T = TUT_NET; // 相手のサーブが打たれた（リリース）→ すぐネット際
+  else if (r.phase === 'served') T = new V3(2.6, 0, 6.2); // 自分のサーブのあと：右後ろの守りの位置へ
+  if (!T || me.y > 0.01) return;
+  const dx = T.x - me.pos.x, dz = T.z - me.pos.z, L = Math.hypot(dx, dz), st = Math.min(L, 5.0 * dt);
+  if (L > 1e-4) { me.pos.x += dx / L * st; me.pos.z += dz / L * st; }
+  me.yaw += wrapA(yaw - me.yaw) * Math.min(1, 6 * dt);
+}
+function tutAutoOff() { const t = game.tut; if (t) t.auto = false; document.body.classList.remove('demo'); camera.fov = 78; camera.updateProjectionMatrix(); }
+function tutHoldShow(title, html, btn, onGo) {
+  const t = game.tut; game.tutHold = { onGo }; game.paused = true;
+  const box = $('tutBox'); box.classList.remove('min');
+  box.innerHTML = `<div class="st">チュートリアル ${t.i + 1} / ${TUT.length}</div><div class="tt">${title}</div><div class="tx">${html}</div><div class="bt"><button class="main" id="tutGo">${btn} ▶${IS_TOUCH ? '' : '（スペース）'}</button></div>`;
+  $('tutGo').onclick = e => { e.stopPropagation(); tutResume(); };
+}
+function tutResume() {
+  const hd = game.tutHold; if (!hd) return;
+  game.tutHold = null; game.paused = false;
+  if (hd.onGo) { hd.onGo(); return; }
+  tutRender(); $('tutBox').classList.add('min'); // 案内を読んだら、見出しだけに（押すと開く）
+}
+// ラリーの振り返り（得点したとき）
+function tutReview(sc) {
+  const m = sc.mark, L = [];
+  if (sc.key === 'front') {
+    L.push(m.toss ? '✔ パスの落下点に入って、トスを上げた' : '△ トスを上げられなかった');
+    L.push(m.cover ? '✔ トスのあと、緑の輪（スパイクカバー）に入った' : '△ 打つ瞬間、緑の輪の外にいた（ブロックされた球を拾えない位置）');
+    L.push(m.block === 'touch' ? '✔ ブロックに跳んで、ボールに触れた' : m.block === 'jump' ? '○ ブロックに跳んだ（触れなかった。相手の正面で、打つ瞬間に跳ぶ）' : '△ ブロックに跳ばなかった（前衛はネット際で跳ぶ）');
+    L.push('✔ 切り返しのトスで得点');
+  } else {
+    L.push(m.serve ? '✔ サーブを相手コートに入れた' : '△ サーブ');
+    L.push(m.def ? '✔ 相手の攻撃で、右後ろの青い円に戻った' : '△ 相手が打つ瞬間、青い円の外にいた（拾える確率が下がる）');
+    L.push(m.net ? '✔ 味方が拾ったあと、すぐネット際に入った' : '△ ネット際に入るのが遅れた（味方がレシーブしそうになったら、すぐ走る）');
+    L.push('✔ 切り返しのトスで得点');
+  }
+  return L.join('<br>');
+}
+
 // スマホ版：課題ごとに「押す場所」（光る枠＋ひとこと）と「なぞる指の動き」を出す。状況で指す場所が変わる
 // チュートリアルの各ステップで覚える言葉（経験者 2026-12-09「用語はチュートリアルで説明しよう」）。説明文は用語集（GLOSS）と同じものを出す
 // なぜ：試合中に説明を出すと文字が多すぎる。試合で出てくる言葉は、操作を覚える流れの中で先に知っておく
 const TUT_WORDS = {
+  'ネット際に入る': ['リリース'],
   'トスを上げる': ['落下点', 'Aパス／Bパス／Cパス'],
   'トス先を選ぶ': ['ミドル', 'クイック'],
-  'トスの種類': ['オープン', '平行', 'パイプ'],
-  'ジャンプトス': ['ジャンプトス', 'ツー'],
-  '相手ミドルを読む': ['コミット', '時間差', 'サイン'],
-  'ブロック': ['前衛', '後衛', 'ワンタッチ'],
-  'フライング': ['フォロー', '切り返し'],
-  'サーブ': ['ローテーション', 'リリース', 'サービスエース'],
+  '1ラリー（前衛）': ['前衛', 'リリース', 'フォロー', '切り返し'],
+  'サーブ＋1ラリー（後衛）': ['後衛', 'ローテーション', 'サービスエース'],
 };
 // スマホは画面が小さく、開いたままだと左のスティックまで覆う → たたんでおき、押すと開く（一度開けば次のステップも開いたまま）
 let tutWordsOpen = !IS_TOUCH;
@@ -8061,15 +8195,12 @@ const tutWordsHtml = title => { const w = (TUT_WORDS[title] || []).map(k => GLOS
   return `<div class="wd" id="tutWords"><div class="wh">このステップの言葉${IS_TOUCH ? `（${w.length}）${tutWordsOpen ? '▲ 閉じる' : '▼ 開く'}` : ''}</div>${tutWordsOpen ? w.map(g => `<div><b>${g[0]}</b>：${g[1]}</div>`).join('') : ''}</div>`; };
 const TUT_TOUCH = [
   { gest: { side: 'R', label: '右半分をなぞって見回す' } },
-  { gest: { side: 'L', label: '左半分をなぞって歩く' } },
+  { gest: { side: 'L', label: '左半分をなぞって動く' } },
+  { gest: { side: 'L', label: 'サーブが来たら、すぐネット際へ' } },
   { tp: () => [['#btnToss', '頭の上に来たらタップ']] },
   { tp: () => game.sel === 'quick' ? [['#btnToss', 'ネット際でトス']] : [['.tp[data-k="quick"]', 'まずクイックをタップ']] },
-  { tp: () => game.sel === 'left' && varDef('left').id === 'open' ? (game.tut && game.tut.waitOpen ? [] : [['#btnToss', 'トス']]) : [['.tp[data-k="left"]', '指を置いたまま ↑ へずらす']] },
-  { tp: () => [['#btnJump', '① 少し前にジャンプ'], ['#btnToss', '② 頂点でトス']] },
-  { tp: () => [['#read', 'ミドルの位置を見る'], ['#btnToss', 'いない側へトス']] },
-  { tp: () => rally.phase === 'defense' ? [['#btnJump', '打つ瞬間にジャンプ']] : [], gest: { side: 'L', label: 'ネット際へ移動' } },
-  { tp: () => rally.cover ? [['#btnDive', 'ボールの方へ動きながら']] : [], gest: { side: 'L', label: 'ボールの方へ動く' } },
-  { tp: () => [['#btnToss', '押してトス → 離して打つ']], gest: { side: 'R', label: 'なぞって狙う' } },
+  { tp: () => rally.phase === 'pass' ? [['#btnToss', '頭の上に来たらトス']] : rally.phase === 'defense' ? [['#btnJump', '打つ瞬間にジャンプ']] : [], gest: { side: 'L', label: '左半分をなぞって動く' } },
+  { tp: () => rally.phase === 'myserve' ? [['#btnToss', '押してトス → 離して打つ']] : rally.phase === 'pass' ? [['#btnToss', 'トス']] : [], gest: { side: 'L', label: '左半分をなぞって動く' } },
 ];
 function tutOverlay() {
   const box = $('tutOver'), t = game.tut;
@@ -8095,11 +8226,13 @@ function tutOverlay() {
 }
 function startTutorial() {
   newGame(0.8, true);
-  game.tut = { i: 0, busy: false };
-  show('tutBox'); tutSetup();
+  // 会場の読み込みを待つ間（newGame がすぐには始まらない）は、始まってから課題を出す（2026-12-11 点検で見つけた：待つ間に課題を出して、まだ無い試合の数字を読んで止まっていた）
+  const go = () => { game.tut = { i: 0, busy: false }; show('tutBox'); tutSetup(); try { guideLockSync(); } catch (e) {} };
+  if (!game.venueWait) { go(); return; }
+  const iv = setInterval(() => { if (!game.venueWait) { clearInterval(iv); go(); } }, 100);
 }
 function tutSetup() {
-  const t = game.tut, st = TUT[t.i]; t.busy = false;
+  const t = game.tut, st = TUT[t.i]; t.busy = false; t.sc = null; game.tutHold = null; game.paused = false; game.timeScale = 0.8; tutAutoOff();
   game.rot = st.rot || 1; game.serving = 'opp';
   resetRally(); game.state = 'play'; tutRing.visible = false; me.dive = null;
   hideEl('msg'); hideEl('sub');
@@ -8169,7 +8302,18 @@ function tutRallyEnd(side, main, sub) {
   rally.phase = 'over'; const t = game.tut;
   if (t.demo) { if (t.phase !== 'done') { const ok = t.phase === 'set'; t.phase = 'done'; t.busy = true; demoBox(true, ok ? '' : 'トスが上がらなかった。「もう一度」で見直せる'); } return; } // 見本：点は数えない
   if (t.busy) return;
-  flashMsg(main, 'もう一度やってみよう', side === 'us' ? '#bfffd0' : '#ffb0b0');
+  if (t.sc && t.auto) { // お手本が終わった → 自分でやる
+    const key = t.sc.key; t.busy = true; t.demoDone[key] = true;
+    later(1.0, () => { if (game.tut !== t) return; tutAutoOff(); tutHoldShow('お手本はここまで', `次は<b>あなた</b>が同じ流れをやってみよう。<br>ラリーは<b>0.6倍速</b>で、<b>止まらずに最後まで</b>流れる。トス先は<b>レフトオープン</b>（高く上がるので、トスのあとスパイクカバーに入る時間がある）`, 'やってみる', () => { t.busy = false; tutSetup(); }); });
+    return;
+  }
+  if (t.sc) { // 通しのラリー：得点なら振り返り → 次へ。失点なら理由を出して、そのラリーを最初から（読んだ案内ではもう止まらない）
+    const sc = t.sc; t.busy = true;
+    if (side === 'us') { SND.chime(true); tutHoldShow('得点！ ラリーの振り返り', tutReview(sc), t.i + 1 >= TUT.length ? '完了' : '次へ', () => { t.busy = false; t.sc = null; tutNext(false); }); }
+    else tutHoldShow('うまくいかなかった', `<b>${main}</b><br>${sub || ''}`, 'もう一度', () => { t.busy = false; tutSetup(); });
+    return;
+  }
+  flashMsg(main, sub ? `${sub}。もう一度やってみよう` : 'もう一度やってみよう', side === 'us' ? '#bfffd0' : '#ffb0b0'); // 失敗の理由も出す（経験者 2026-12-11「わかりにくい」）
   later(2.2, () => { if (game.tut && !game.tut.busy) tutSetup(); });
 }
 function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $('tutOver').innerHTML = ''; }
@@ -8334,7 +8478,11 @@ function updateMeBody() {
   const blkDown = blk && me._blkDn === rally && me._blkDnJ === me.jumpT;
   // 押し合い：腕はブロックと同じ形（両腕を上へ・手のひらはネットの向こうへ）。ほんの少しだけ前へ倒し、ネットの上のボールに手のひらを当てる（経験者 2026-12-11「手はブロックと同じように向けなきゃ」）
   // 手を下ろすときは、まずネットの上から手を引いて真上へ（0.18秒）、それから下ろす。前は、ネットの向こうへ出した手をそのまま前から下ろしていて、指先が白帯の下でネットを通り抜けた（最大0.36m）
-  const ax = meJousting() && me.y > 0.02 ? 2.85 : blkDown ? (me.y > 0.02 ? (now - (me._blkDnT ?? -9) < 0.18 && me.pos.z < 1.0 ? 3.14 : 0.3) : 1.0) : blk || swUp ? (me.y > 0.02 ? 3.0 : 2.5) /* 床にいる間は味方と同じブロックの構え（2.5）。跳んだら真上へ（経験者 2026-12-11「自分が前衛で味方がサーブ打った後のバンザイやめよう他の味方と同じブロック態勢にしよう」） */ : sw ? 1.4 : under || lowWait || digReady ? 1.0 : push ? 3.05 : near ? 2.7 : 0; // ブロック／アンダー／トスの押し出し／構え
+  // 押し合い（オーバーパス）を待つ間も腕を構える（経験者 2026-12-11「後衛のときの押し合いできないシチュエーションのとき自分の腕が見えない」）。
+  // 前は押し合いの場面に構えがなく、腕を体の横に下ろしたまま（0）で、上のボールを見ていると腕が画面に出なかった。
+  // 前衛：跳ぶまではブロックの構え（2.5）。後衛：押し合えないので、相手の返球に備えてレシーブの構え（1.0：腕を前で組み、腰を落とす。経験者 2026-12-11「レシーブの構えに」）
+  const joustWait = rally.phase === 'joust' && me.y < 0.02 && !push && !under;
+  const ax = meJousting() && me.y > 0.02 ? 2.85 : blkDown ? (me.y > 0.02 ? (now - (me._blkDnT ?? -9) < 0.18 && me.pos.z < 1.0 ? 3.14 : 0.3) : 1.0) : blk || swUp ? (me.y > 0.02 ? 3.0 : 2.5) /* 床にいる間は味方と同じブロックの構え（2.5）。跳んだら真上へ（経験者 2026-12-11「自分が前衛で味方がサーブ打った後のバンザイやめよう他の味方と同じブロック態勢にしよう」） */ : sw ? 1.4 : under || lowWait || digReady ? 1.0 : push ? 3.05 : near ? 2.7 : joustWait ? (setterFront() ? 2.5 : 1.0) : 0; // ブロック／アンダー／トスの押し出し／構え／押し合いを待つ構え
   // ネット際：白帯より下で指先がネットを越えないよう、腕を前へ倒す角度を、ネットまでの距離で抑える（上げた腕はそれ以上倒さない・下げた腕はそれ以上前へ出さない）
   // 腕の長さ（肩〜指先）約0.75m。肩が白帯より上にある間（跳んでいる）に上げた腕は、ネットの向こうへ出てよい（ブロック）
   me._axWant = ax; let axN = ax; { const room = me.pos.z - 0.1, L = 0.78, shY = me.y + 1.5; if (room < L && !window.__noNetGuard && ax > 0.05) { const lim = Math.asin(clamp(room / L, 0, 1));
@@ -8480,6 +8628,8 @@ function lockMouse() { try { const p = canvas.requestPointerLock(); if (p && p.c
 const keys = {};
 addEventListener('keydown', e => {
   if (replay) { e.preventDefault(); endReplay(); return; } // リプレイはどのキーでもスキップ
+  if (game.tutHold) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); tutResume(); return; } if (e.code !== 'KeyN' && e.code !== 'KeyH') return; }
+  if (game.tut && game.tut.auto && e.code !== 'KeyN' && e.code !== 'KeyH' && e.code !== 'Escape') return; // お手本の間は見るだけ // チュートリアルの案内で止まっている間
   keys[e.code] = true;
   if (e.code === 'Space') { e.preventDefault(); if (rally.phase === 'myserve') startCharge(); else trySet(); }
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
@@ -8516,14 +8666,16 @@ addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', e => {
   if (replay) { endReplay(); return; }
   if (game.state !== 'play') return;
+  if (document.pointerLockElement === canvas && game.tutHold) { tutResume(); return; }
+  if (game.tut && game.tut.auto) return; // お手本の間は見るだけ // チュートリアルの案内で止まっている：クリックで再開
   if (document.pointerLockElement === canvas) { if (e.button === 0) { if (rally.phase === 'myserve') startCharge(); else trySet(); } if (e.button === 2) doJump(); }
   else { if (rally.svAim && e.button === 0) { const p = svAimPick(e.clientX, e.clientY); if (p) svAimConfirm(p.x, p.z); } lockMouse(); }
 });
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === canvas) { game.lockedOnce = true; game.paused = false; hide('pause'); pauseAudio(false); }
+  if (document.pointerLockElement === canvas) { game.lockedOnce = true; game.paused = !!game.tutHold; hide('pause'); pauseAudio(false); }
   else if (game.state === 'play' && game.lockedOnce) { game.paused = true; show('pause'); pauseAudio(true); }
 });
-$('pause').addEventListener('click', e => { if (e.target.closest('#pzRestart, #pzMenu, #pzGloss, #pzGlossBox')) return; lockMouse(); game.paused = false; hide('pause'); });
+$('pause').addEventListener('click', e => { if (e.target.closest('#pzRestart, #pzMenu, #pzGloss, #pzGlossBox')) return; lockMouse(); game.paused = !!game.tutHold; hide('pause'); });
 // ================= 全画面 =================
 // Android などは画面全体を使う命令がある。iPhone の Safari には無いので、ホーム画面から開いてもらう
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8675,7 +8827,7 @@ function syncTouches(e) {
 }
 function setPaused(p) {
   if (game.state !== 'play') return;
-  game.paused = p; p ? show('pause') : hide('pause'); pauseAudio(p);
+  game.paused = p || !!game.tutHold; p ? show('pause') : hide('pause'); pauseAudio(p); // チュートリアルの案内で止まっている間は、再開しても止めたまま
   resetTouches();
 }
 if (IS_TOUCH) {
@@ -9267,7 +9419,8 @@ function update(dt) {
   for (const b of B) {
     let goal, sp, zGoal = -0.45, zSp = 4, approaching = false, swinging = false, run = false, rush = false; // run＝味方と同じ走り方（カーブ・進む向きへ体を向ける）で動く
     const bi = B.indexOf(b);
-    if (rally.serveRecv && rally.serveRecv.b === b) { const sr = rally.serveRecv; goal = sr.to.x; zGoal = sr.to.z; sp = zSp = 5; run = true; rush = sr.rush || (sr.rush = needRush(b, sr.to, 5, sr.t)); } // こちらのサーブを受けに走る
+    if (rally.boChase && rally.boChase.g === b.mesh) { const c = rally.boChase; goal = c.S.x; zGoal = c.S.z; sp = zSp = 6; run = true; rush = true; } // 相手の前衛がツーを拾いに走る（2026-12-11）
+    else if (rally.serveRecv && rally.serveRecv.b === b) { const sr = rally.serveRecv; goal = sr.to.x; zGoal = sr.to.z; sp = zSp = 5; run = true; rush = sr.rush || (sr.rush = needRush(b, sr.to, 5, sr.t)); } // こちらのサーブを受けに走る
     else if (game.oppF && game.oppF.recv) { const R = oppRotT().B[bi]; goal = R[0]; zGoal = R[1]; sp = zSp = 3; run = true; } // 受ける並び：アウトサイドは下がって受け、オポジットとミドルはネット寄りで待つ
     else if (rally.oDir && rally.oDir.b === b && now < rally.oDir.t + 0.4) { goal = rally.oDir.x; zGoal = rally.oDir.z; sp = zSp = 4; } // 相手のダイレクト：叩く所の手前へ寄って、スパイクの形で跳ぶ（2026-12-09）
     else if (rally.phase === 'direct' && rally.direct && rally.direct.b === b) { goal = clamp(rally.direct.x, -4.2, 4.2); sp = 3; } // こちらのダイレクトに備えて、ボールの正面へ寄ってブロック（2026-12-09）
@@ -9391,7 +9544,7 @@ function update(dt) {
   updateOppSetter(dt);
   updateServer();
   viewAssist(dt);
-  if (game.tut) tutTick(dt);
+  if (game.tut) { tutTick(dt); tutAutoTick(dt); }
   autoMinimize();
   tutOverlay();
   updateMeBody();
@@ -9471,7 +9624,7 @@ function update(dt) {
     camera.position.set(_eyeV.x - Math.sin(me.yaw) * 0.03, _eyeV.y + 0.08 - 0.4 * me.crouch, _eyeV.z - Math.cos(me.yaw) * 0.03);
     { const ck = crashK(); if (ck) { camera.position.x -= me.crash.nx * 0.14 * ck; camera.position.z -= me.crash.nz * 0.14 * ck; } } // 板にはね返される
   } else if (!replay) { meBody.visible = false; heroAura.visible = true; for (const h of hands) h.visible = true; }
-  if (!replay && game.tut && game.tut.demo) demoCamera(dt); // 作戦ボードの見本は、後ろの高い所から全体を映す
+  if (!replay && game.tut && (game.tut.demo || game.tut.auto)) demoCamera(dt); // お手本（チュートリアルの通しのラリー）も同じ // 作戦ボードの見本は、後ろの高い所から全体を映す
   const dBall = ball.pos.distanceTo(handPoint());
   const blockReady = rally.phase === 'defense' && setterFront() && me.pos.z < 1.6 && !(rally.oppAtk && now > rally.oppAtk.t + 0.3); // 打たれたあとは腕を下ろす
   const ready = (rally.phase === 'pass' && dBall < 2.2) || blockReady;
@@ -9626,7 +9779,7 @@ addEventListener('pointerup', e => { const d = layEdit && layEdit.drag; if (!d |
 addEventListener('touchstart', e => { if (layEdit && LAYOUT_ITEMS.some(([id]) => $(id) && $(id).contains(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true, passive: false });
 // パソコンはホイールでも大きさを変えられる
 addEventListener('wheel', e => { if (!layEdit) return; const L = layoutOf(layEdit.sel); L.s = clamp(Math.round((L.s - Math.sign(e.deltaY) * 0.05) * 100) / 100, 0.6, 1.6); applyLayout(); saveLayout(); renderLayBar(); }, { passive: true });
-window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, setGlance, glanceK, VARS, ourOverpass: () => ourOverpass(), doJump: () => doJump(), meJousting: () => meJousting(), diveWould: () => { const sp = Math.hypot(me.vel.x, me.vel.z), f = facing(); return !!diveAimPick(sp > 1 ? me.vel.x / sp : f.x, sp > 1 ? me.vel.z / sp : f.z); }, standDigSoon: () => standDigSoon(), blockOutFly: (P, s, cb) => blockOutFly(P, s, cb), shankPass: () => shankPass(), posAt: (s, t) => posAt(s, t), doDive: () => doDive(), meDiving: () => meDiving(), minatoRescue: () => minatoRescue(), doPass: (w, a, s) => doPass(w, a, s), gameOver: () => gameOver(), newGame: (a, b) => newGame(a, b), expNext, gainExp, TIER_EXP, clubAfterMatch: w => clubAfterMatch(w), CLUB: () => CLUB, courseCheck: (n, read) => { const c = { straight: 0, cross: 0, inner: 0 }; for (let i = 0; i < n; i++) c[pickCourse(-3, -1, [-3.2], [{ x: 3, z: 7.5 }, { x: -3, z: 7 }, { x: 0, z: 8 }], 'L', read).course]++; return c; }, photoHide: () => [...HIDE_IN_REPLAY(), ...hands], photoVenue: k => useVenue(k), standSpot: () => standSpot(), shankPass: () => shankPass(), oppStepCheck: n => { const c = {}; for (let i = 0; i < n; i++) { const K = pickOppSet(0.3 + 0.7 * (i % 7) / 6, [null, 'A', 'B', 'C'][i % 4]); c[K.id] = (c[K.id] || 0) + 1; } return { lv: game.team && game.team.lv, step: oppStep(), c }; }, /* 点検用：レベルごとに選ばれるトス */ /* カード写真の撮影用（tools/card_pose_v1.js） */ meMesh: () => meMesh(), logoURL, teamKit, oppKitNow, applyUni, get CLUB() { return CLUB; }, get pbMake() { return pbMake; }, makeTier, makeDist, pbMakeVar, pbMakeLive, pbPos0, makeHard, slotPid, mateStat, clubBonus, clubDrillDone, tutNext, flickAll, updateSel, skPicto, SK_SETTER, SK_MATE, renderClub, skTake, skState, clubAfterMatch, skPtsLeft, expNext, clubPromos, gameOver, serveType, twoType, setServeType, signShown, flickOptions0, clubPreset, clubOn, skMe, skMate, varsOf, tossErrK, runK, assistR, matePowK, mateBlkK, rcvAdj, OPP_TEAMS, TS, srvW, startLayoutEdit, applyLayout,  serveAimCtx, atkLate, SERVE_K, SPIKE_UPK, SPIKE_BALL, ARM_FIX, get armNums() { return { TOUCH_LO, TOUCH_HI, BLOCK_JUMP_H, SPIKE_UP, NET_H }; }, get diggers() { return diggers; }, bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
+window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, tutResume: () => tutResume(), tutSc, TUT, glanceK, oppKillTo, performTwo: (q, j) => performTwo(q, j), oppFrontFree, oppFormation: () => oppFormation(), diggers: () => diggers, overNet: (P, L, t, m) => overNet(P, L, t, m), OPP_SAVE_COMP, VARS, ourOverpass: () => ourOverpass(), doJump: () => doJump(), meJousting: () => meJousting(), diveWould: () => { const sp = Math.hypot(me.vel.x, me.vel.z), f = facing(); return !!diveAimPick(sp > 1 ? me.vel.x / sp : f.x, sp > 1 ? me.vel.z / sp : f.z); }, standDigSoon: () => standDigSoon(), blockOutFly: (P, s, cb) => blockOutFly(P, s, cb), shankPass: () => shankPass(), posAt: (s, t) => posAt(s, t), doDive: () => doDive(), meDiving: () => meDiving(), minatoRescue: () => minatoRescue(), doPass: (w, a, s) => doPass(w, a, s), gameOver: () => gameOver(), newGame: (a, b) => newGame(a, b), expNext, gainExp, TIER_EXP, clubAfterMatch: w => clubAfterMatch(w), CLUB: () => CLUB, courseCheck: (n, read) => { const c = { straight: 0, cross: 0, inner: 0 }; for (let i = 0; i < n; i++) c[pickCourse(-3, -1, [-3.2], [{ x: 3, z: 7.5 }, { x: -3, z: 7 }, { x: 0, z: 8 }], 'L', read).course]++; return c; }, photoHide: () => [...HIDE_IN_REPLAY(), ...hands], photoVenue: k => useVenue(k), standSpot: () => standSpot(), shankPass: () => shankPass(), oppStepCheck: n => { const c = {}; for (let i = 0; i < n; i++) { const K = pickOppSet(0.3 + 0.7 * (i % 7) / 6, [null, 'A', 'B', 'C'][i % 4]); c[K.id] = (c[K.id] || 0) + 1; } return { lv: game.team && game.team.lv, step: oppStep(), c }; }, /* 点検用：レベルごとに選ばれるトス */ /* カード写真の撮影用（tools/card_pose_v1.js） */ meMesh: () => meMesh(), logoURL, teamKit, oppKitNow, applyUni, get CLUB() { return CLUB; }, get pbMake() { return pbMake; }, makeTier, makeDist, pbMakeVar, pbMakeLive, pbPos0, makeHard, slotPid, mateStat, clubBonus, clubDrillDone, tutNext, flickAll, updateSel, skPicto, SK_SETTER, SK_MATE, renderClub, skTake, skState, clubAfterMatch, skPtsLeft, expNext, clubPromos, gameOver, serveType, twoType, setServeType, signShown, flickOptions0, clubPreset, clubOn, skMe, skMate, varsOf, tossErrK, runK, assistR, matePowK, mateBlkK, rcvAdj, OPP_TEAMS, TS, srvW, startLayoutEdit, applyLayout,  serveAimCtx, atkLate, SERVE_K, SPIKE_UPK, SPIKE_BALL, ARM_FIX, get armNums() { return { TOUCH_LO, TOUCH_HI, BLOCK_JUMP_H, SPIKE_UP, NET_H }; }, get diggers() { return diggers; }, bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   setRandom(f) { grnd = f || Math.random; }, leftRoutePts, leftShifted, quickCurveAt, VAR_ORDER, varsOf,
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
 // 点検用：アドレスの最後に ?check=1 を付けて開いたときだけ、足のすべり・ワープをまとめて測る道具を読みこむ（ふつうに遊ぶときは何もしない）
