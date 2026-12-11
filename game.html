@@ -5647,16 +5647,14 @@ function tryUnderSet(dU, hDist) {
   let id = game.sel, note = 'アンダートス（オーバーより精度が落ちる）';
   if (id === 'two') { id = 'left'; note = 'アンダーではツーができないので、レフトへ上げた'; }
   let q = 0.8 * Math.pow(1 - dU / UNDER_REACH, 0.6) - 0.05 * hDist;
-  const f = facing(), tgt = H[id].atk(), dir = new V3(tgt.x - me.pos.x, 0, tgt.z - me.pos.z).normalize();
-  const side = Math.abs(Math.sin(Math.acos(clamp(f.dot(dir), -1, 1))));
-  q -= 0.25 * clamp((side - 0.7) / 0.3, 0, 1); // アンダーは体の向きの方向にしか上げにくい
+  // 体の向きは問わない（経験者 2026-12-11「アンダートスは上げたい方向に体向けなくてもいい」。前は横へ上げると最大0.25下がった）
   q = clamp(q, 0, 0.8);
   const quickFail = !!varDef(id).fast;
   if (quickFail) note = `アンダーでは${varDef(id).name}が合わない`;
   if (q < 0.06) {
     rally.phase = 'dead'; SND.bump();
     const P = ball.pos.clone(), T = new V3(P.x + rand(-1.5, 1.5), BALL_R, P.z + rand(-1, 1.5));
-    launch(P, velTo(P, T, 0.9), 0.9, () => { SND.thud(); bounceOut(); pointTo('opp', 'アンダートスが乱れた', 'ボールの正面に入り、上げたい方向へ体を向けよう'); });
+    launch(P, velTo(P, T, 0.9), 0.9, () => { SND.thud(); bounceOut(); pointTo('opp', 'アンダートスが乱れた', 'ボールの正面に、早めに入ろう'); });
     return;
   }
   me.underT = now; game.stats.underSets++;
@@ -8119,7 +8117,7 @@ function tutAtkForce() {
 function tutScene(key) {
   const t = game.tut, sc = tutSc(); if (!sc || t.busy) return;
   const S = sc.R.scenes[key], id = sc.key + ':' + key; if (!S) return;
-  t.mini = null; // 前のステップの「しばらくしたら小さくする」を引きずらない（案内が見出しだけになっていた）
+  t.mini = { pos: me.pos.clone(), yaw: me.yaw, phase: rally.phase, t0: performance.now() / 1000, auto: 3.5 }; // 3.5秒で見出しだけに（経験者 2026-12-11「小さくならなくて邪魔」）。前のステップの「しばらくしたら小さくする」を引きずらない（案内が見出しだけになっていた）
   const box = $('tutBox'); box.classList.remove('min'); show('tutBox'); // 止めない（経験者 2026-12-11「一時停止なしで流そう」）
   box.innerHTML = `<div class="st">${t.auto ? '<b style="color:#ffd84a">お手本</b>（あなたが自動で動く。よく見よう）' : `チュートリアル ${t.i + 1} / ${TUT.length}`}</div><div class="tt">${S[0]}</div><div class="tx">${S[1]()}${t.auto ? '' : tutKeysHtml(id)}</div>`;
 }
@@ -8262,7 +8260,7 @@ function autoMinimize() {
   if (t && !t.demo && !t.busy && t.i < TUT.length && t.mini && box && !box.classList.contains('min')) {
     const m = t.mini, el = performance.now() / 1000 - m.t0;
     const moved = Math.hypot(me.pos.x - m.pos.x, me.pos.z - m.pos.z) > 0.3 || Math.abs(me.yaw - m.yaw) > 0.35 || rally.phase !== m.phase;
-    if (el > 2.5 && moved && !(m.hold && performance.now() / 1000 < m.hold)) box.classList.add('min');
+    if ((el > 2.5 && moved || m.auto && el > m.auto) && !(m.hold && performance.now() / 1000 < m.hold)) box.classList.add('min');
   }
   const sm = $('signMenu');
   if (sm && !sm.classList.contains('hidden')) {
@@ -8272,7 +8270,9 @@ function autoMinimize() {
 }
 // 見出しだけのときに押すと開く。開いてから2.5秒は閉じず、そのあと動いたらまた見出しだけに戻る
 document.getElementById('tutBox').addEventListener('click', e => {
-  const b = e.currentTarget; if (!b.classList.contains('min')) return; e.stopPropagation(); b.classList.remove('min');
+  const b = e.currentTarget;
+  if (!b.classList.contains('min')) { if (!game.tutHold && !(e.target.closest && e.target.closest('button,a,.wd,.tp')) && game.tut && game.tut.i < TUT.length) { e.stopPropagation(); b.classList.add('min'); } return; } // 開いている案内をタップすると、たためる
+  e.stopPropagation(); b.classList.remove('min');
   const t = game.tut; if (t && t.mini) t.mini = { pos: me.pos.clone(), yaw: me.yaw, phase: rally.phase, t0: performance.now() / 1000 };
 });
 function tutDone(okText) {
