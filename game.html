@@ -575,6 +575,115 @@
   .tap.loading{animation:none;opacity:.6;letter-spacing:.3em}
   @media (max-height:450px){ .logo .lsub{font-size:min(12px,1.6vw)} .logo .lmain{font-size:min(50px,7.6vw)} .logo .brush{height:20px;margin-top:-8px;width:380px} .logo .tag{font-size:min(17px,2.8vw);margin-top:6px} .tap{margin-top:16px}
     .posGrid button::after,.menuGrid button::after{font-size:64px;bottom:-10px} }
+  /* ===== 実践画面 v2：中継のマッチデー（経験者 2026-12-14「A」） ===== */
+  #prep{--tc:#c9a45c;--tc2:#3a2f18;--ca:#1b2a4a;--cb:#3c4048;display:block}
+  #prep.overlay.menu{background:linear-gradient(180deg,rgba(4,5,8,.7) 0,rgba(4,5,8,.15) 22%,rgba(4,5,8,0) 45%,rgba(4,5,8,.35) 62%,rgba(4,5,8,.85) 100%)}
+  #prep button{font-family:inherit}
+  #prep .pTop{position:absolute;left:0;right:0;top:0;height:clamp(40px,9vh,64px);display:flex;align-items:center;gap:clamp(8px,1.6vw,18px);padding:0 clamp(8px,1.6vw,20px);
+    background:linear-gradient(90deg,var(--tc2) 0%,rgba(8,9,12,.75) 55%,rgba(8,9,12,.35));border-bottom:2px solid var(--tc);box-shadow:0 4px 24px -6px var(--tc)}
+  #prep .pBack{padding:4px 12px;font-size:16px;letter-spacing:0;min-width:0}
+  #prep .pTier{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+  #prep .pTier small{font-size:clamp(9px,1.4vh,12px);letter-spacing:.3em;color:var(--tc);font-weight:700}
+  #prep .pTier b{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:clamp(18px,4vh,30px);letter-spacing:.14em;color:#fff;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+  #prep .pTier i{font-style:normal;font-size:clamp(8px,1.3vh,11px);letter-spacing:.3em;color:var(--washi2)}
+  #prep .pProg{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:clamp(10px,1.6vh,13px);color:var(--washi2);white-space:nowrap}
+  #pPips{display:flex;gap:5px} #pPips b{width:clamp(9px,1.7vh,13px);height:clamp(9px,1.7vh,13px);border-radius:50%;border:2px solid var(--tc);box-sizing:border-box} #pPips b.on{background:var(--tc);box-shadow:0 0 8px var(--tc)}
+  #pNote em{font-style:normal;font-weight:700;color:var(--tc)}
+  #prep .pLadder{display:flex;gap:3px;align-items:flex-end;height:26px} #prep .pLadder i{width:7px;background:rgba(239,230,210,.2)} #prep .pLadder i.done{background:rgba(239,230,210,.55)} #prep .pLadder i.now{background:var(--tc);box-shadow:0 0 8px var(--tc)}
+  #prep .pVen{position:absolute;left:clamp(10px,2vw,24px);top:calc(clamp(40px,9vh,64px) + 12px);display:flex;flex-direction:column;line-height:1.35;text-shadow:0 2px 8px #000}
+  #prep .pVen small{font-size:clamp(9px,1.4vh,11px);letter-spacing:.3em;color:var(--tc)} #prep .pVen b{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:clamp(14px,2.8vh,22px);color:#fff;letter-spacing:.1em} #prep .pVen span{font-size:clamp(10px,1.6vh,13px);color:var(--washi2)}
+  #prep .pSide{position:absolute;right:clamp(8px,1.6vw,20px);top:calc(clamp(40px,9vh,64px) + 10px);width:clamp(150px,22vw,230px);display:flex;flex-direction:column;gap:5px}
+  #pTabs{display:flex;gap:4px;justify-content:flex-end} #pTabs button{padding:2px 8px;font-size:clamp(9px,1.4vh,11px);letter-spacing:.05em;background:rgba(8,9,12,.7);border:1px solid rgba(239,230,210,.2);color:var(--washi2);box-shadow:none}
+  #pTabs button.on{border-color:var(--tc);color:#fff;background:var(--tc2)}
+  #teamList{display:flex;flex-direction:column;gap:4px}
+  #teamList button{display:flex;align-items:center;gap:8px;width:100%;padding:clamp(3px,.8vh,7px) 8px;text-align:left;background:rgba(8,9,12,.72);border:1px solid rgba(239,230,210,.14);border-radius:2px;color:var(--washi);box-shadow:none;letter-spacing:.04em}
+  #teamList button img{width:clamp(18px,3.6vh,28px);height:clamp(18px,3.6vh,28px)} #teamList button b{font-size:clamp(11px,2vh,15px)} #teamList button small{font-size:clamp(9px,1.4vh,11px);color:var(--washi2);margin-left:6px}
+  #teamList button em{margin-left:auto;font-style:normal;font-size:10px;color:#9dffcf;border:1px solid rgba(157,255,207,.5);padding:0 4px;border-radius:2px}
+  #prep #teamList button.on{border-color:var(--tc);background:linear-gradient(90deg,var(--tc2),rgba(8,9,12,.85));box-shadow:0 0 12px -3px var(--tc)}
+  #prep .card #teamList button:hover,#teamList button:hover{border-color:var(--tc)}
+  #prep .pBand{position:absolute;left:0;right:0;bottom:clamp(52px,12vh,84px);height:clamp(86px,24vh,170px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+    background:linear-gradient(90deg,var(--ca) 0%,var(--ca) 44%,var(--cb) 56%,var(--cb) 100%);clip-path:polygon(0 14%,100% 0,100% 86%,0 100%);box-shadow:inset 0 0 0 2000px rgba(0,0,0,.28)}
+  #prep .pBand::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(120deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px);pointer-events:none}
+  #prep .pBand .ps{display:flex;align-items:center;gap:clamp(8px,1.6vw,18px);padding:0 clamp(14px,3vw,40px);min-width:0;position:relative;z-index:1} #prep .pBand .ps.r{flex-direction:row-reverse;text-align:right}
+  #prep .pBand img{width:clamp(54px,15vh,110px);height:clamp(54px,15vh,110px);filter:drop-shadow(0 4px 12px rgba(0,0,0,.6));flex:none}
+  #prep .pBand b{display:block;font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:clamp(16px,3.8vh,30px);letter-spacing:.1em;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #prep .pBand b.lg{font-size:clamp(13px,2.8vh,22px);letter-spacing:.04em} /* 長い名前（8文字から）は小さく */
+  #prep .pBand small{display:block;font-size:clamp(9px,1.6vh,13px);color:rgba(255,255,255,.85);text-shadow:0 1px 4px #000}
+  #prep .pBand .st{display:inline-block;margin-left:8px;font-size:clamp(9px,1.4vh,11px);color:rgba(255,255,255,.8)} #prep .pBand .st:first-child{margin-left:0} #prep .pBand .st i{font-style:normal;color:#ffd76a}
+  #prep .pBand .vx{position:relative;z-index:1;font:italic 900 clamp(30px,8vh,64px) "Arial Black",Arial,sans-serif;color:#fff;text-shadow:4px 4px 0 var(--shu),0 0 20px rgba(0,0,0,.6)}
+  #prep .pBot{position:absolute;left:0;right:0;bottom:0;height:clamp(52px,12vh,84px);display:flex;align-items:center;gap:10px;padding:0 clamp(8px,1.6vw,20px)}
+  #prep .pOpt{display:flex;gap:5px} #prep .pOpt button{padding:4px 10px;font-size:clamp(10px,1.6vh,13px);background:rgba(8,9,12,.7);letter-spacing:.04em;white-space:nowrap}
+  #prep .pOpt button small{display:none} #prep .pOpt button.mode.on{border-color:var(--tc);color:#fff;background:var(--tc2)} #prep .pOpt button.mode:not(.on){opacity:.7}
+  #btnNormal.startBig{margin-left:auto;min-width:clamp(200px,32vw,380px);padding:clamp(6px,1.4vh,12px) 20px;font-size:clamp(17px,3.4vh,24px);font-weight:900;letter-spacing:.35em;display:flex;flex-direction:column;align-items:center;line-height:1.25;
+    background:linear-gradient(180deg,var(--shu2),var(--shu));border:1px solid #ffb29f;animation:startPulse 1.8s ease-in-out infinite}
+  #btnNormal.startBig small{font-size:clamp(9px,1.4vh,11px);letter-spacing:.08em;font-weight:600;color:#fbe3da}
+  @keyframes startPulse{0%,100%{box-shadow:0 0 0 0 rgba(224,83,58,.55),0 2px 0 rgba(0,0,0,.4)}50%{box-shadow:0 0 0 10px rgba(224,83,58,0),0 0 26px rgba(224,83,58,.5)}}
+  @media (max-width:600px){ #prep .pTier i,#prep .pLadder{display:none} #prep .pVen{display:none} }
+  /* 試合前の VS 演出 */
+  #vsIntro{position:fixed;inset:0;z-index:80;overflow:hidden;background:#050506;cursor:pointer;font-family:"Meiryo UI","Hiragino Sans",sans-serif;color:#fff}
+  #vsIntro.hidden{display:none}
+  #vsIntro .vsHalf{position:absolute;top:0;bottom:0;width:62%}
+  #vsIntro .vsA{left:0;background:linear-gradient(110deg,var(--ca) 0%,var(--ca) 50%,var(--ca2) 135%);clip-path:polygon(0 0,100% 0,72% 100%,0 100%);animation:vsInL .38s cubic-bezier(.2,.9,.3,1) both}
+  #vsIntro .vsB{right:0;background:linear-gradient(290deg,var(--cb) 0%,var(--cb) 50%,var(--cb2) 135%);clip-path:polygon(28% 0,100% 0,100% 100%,0 100%);animation:vsInR .38s cubic-bezier(.2,.9,.3,1) .06s both}
+  @keyframes vsInL{from{transform:translateX(-100%)}} @keyframes vsInR{from{transform:translateX(100%)}}
+  #vsIntro .vsSide{position:absolute;top:50%;display:flex;flex-direction:column;align-items:center;gap:10px;transform:translateY(-50%);width:38%}
+  #vsIntro .vsL{left:4%;animation:vsPopL .5s cubic-bezier(.2,.9,.3,1.2) .25s both} #vsIntro .vsR{right:4%;animation:vsPopR .5s cubic-bezier(.2,.9,.3,1.2) .3s both}
+  @keyframes vsPopL{from{opacity:0;transform:translate(-60px,-50%) scale(.7)}} @keyframes vsPopR{from{opacity:0;transform:translate(60px,-50%) scale(.7)}}
+  #vsIntro .vsSide img{width:min(200px,24vw,34vh);height:auto;filter:drop-shadow(0 8px 24px rgba(0,0,0,.7))}
+  #vsIntro .vsSide b{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:min(34px,4.2vw);font-weight:900;letter-spacing:.12em;text-shadow:0 3px 14px rgba(0,0,0,.9);text-align:center}
+  #vsIntro .vsSide small{font-size:14px;letter-spacing:.2em;color:rgba(255,255,255,.85)}
+  #vsIntro .vsMid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:"Arial Black",Arial,sans-serif;font-style:italic;font-weight:900;font-size:min(150px,17vw,26vh);
+    color:#fff;-webkit-text-stroke:3px #16140f;text-shadow:0 0 30px rgba(255,200,120,.9),6px 6px 0 #c8361f;animation:vsStamp .42s cubic-bezier(.3,1.6,.5,1) .55s both}
+  @keyframes vsStamp{from{opacity:0;transform:translate(-50%,-50%) scale(3.2) rotate(-8deg)}}
+  #vsIntro .vsFlash{position:absolute;inset:0;background:#fff;opacity:0;animation:vsFlash .5s ease-out .62s both;pointer-events:none}
+  @keyframes vsFlash{0%{opacity:.85}100%{opacity:0}}
+  #vsIntro .vsTop{position:absolute;top:7%;left:0;right:0;text-align:center;animation:vsFade .5s ease-out .15s both}
+  #vsIntro .vsTop small{display:block;font-size:13px;letter-spacing:.5em;color:rgba(255,255,255,.8)}
+  #vsIntro .vsTop b{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:min(36px,5vw);letter-spacing:.3em;font-weight:900;text-shadow:0 3px 16px rgba(0,0,0,.9)}
+  #vsIntro .vsBot{position:absolute;bottom:9%;left:0;right:0;text-align:center;font-size:min(17px,2.6vw);letter-spacing:.25em;text-shadow:0 2px 10px rgba(0,0,0,.9);animation:vsFade .5s ease-out .9s both}
+  #vsIntro .vsSkip{position:absolute;right:14px;bottom:10px;font-size:11px;color:rgba(255,255,255,.55);letter-spacing:.1em}
+  #vsIntro.out{animation:vsOut .35s ease-in both} @keyframes vsOut{to{opacity:0}}
+  @keyframes vsFade{from{opacity:0;transform:translateY(14px)}}
+  /* 昇格の演出 */
+  #promo{position:fixed;inset:0;z-index:85;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,var(--pc2),#050506 72%)}
+  #promo.hidden{display:none}
+  #promo .prRays{position:absolute;left:50%;top:45%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;opacity:.22;
+    background:repeating-conic-gradient(var(--pc) 0 6deg,transparent 6deg 18deg);animation:prSpin 24s linear infinite;-webkit-mask:radial-gradient(circle,#000 0,transparent 45%);mask:radial-gradient(circle,#000 0,transparent 45%)}
+  @keyframes prSpin{to{transform:rotate(360deg)}}
+  #promo .prConf{position:absolute;inset:0;pointer-events:none}
+  #promo .prConf i{position:absolute;top:-4vh;width:9px;height:14px;opacity:.9;animation:prFall linear infinite}
+  @keyframes prFall{to{transform:translateY(112vh) rotate(720deg)}}
+  #promo .prIn{position:relative;text-align:center;color:#fff;padding:0 20px}
+  #promo .prIn small{display:block;font-size:13px;letter-spacing:.5em;color:var(--pc);animation:vsFade .5s ease-out .1s both}
+  #promo .prBig{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-weight:900;font-size:min(130px,18vw,22vh);letter-spacing:.15em;line-height:1.1;color:#fff;
+    text-shadow:0 0 30px var(--pc),0 6px 0 rgba(0,0,0,.5);animation:vsStampC .55s cubic-bezier(.3,1.6,.5,1) .25s both}
+  @keyframes vsStampC{from{opacity:0;transform:scale(2.6)}}
+  #promo .prTier{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:min(40px,6vw);font-weight:900;letter-spacing:.2em;color:var(--pc);animation:vsFade .5s ease-out .8s both}
+  #promo .prEn{font-size:12px;letter-spacing:.4em;color:rgba(255,255,255,.7);animation:vsFade .5s ease-out .9s both}
+  #promo p{margin:16px auto 18px;max-width:460px;font-size:14px;line-height:1.8;color:#efe6d2;animation:vsFade .5s ease-out 1.1s both}
+  #promo button{font-size:18px;padding:10px 34px;letter-spacing:.3em;animation:vsFade .5s ease-out 1.3s both}
+  /* ===== クラブ作り（経験者 2026-12-14） ===== */
+  #clubMake{z-index:70;display:flex}
+  #clubMake .cmIn{position:relative;width:min(920px,96vw);height:min(560px,94vh);display:grid;grid-template-columns:clamp(200px,34%,320px) 1fr;grid-template-rows:auto 1fr auto;gap:10px 18px;
+    padding:clamp(10px,2.4vh,22px) clamp(12px,2.4vw,26px);border:1px solid rgba(201,164,92,.38);border-radius:3px;background:linear-gradient(180deg,rgba(24,23,22,.96),rgba(11,11,12,.98));box-shadow:0 24px 70px rgba(0,0,0,.7)}
+  #clubMake .cmSteps{grid-column:1/-1;display:flex;justify-content:center;gap:10px;font-size:clamp(11px,1.8vh,14px);color:var(--washi2)}
+  #clubMake .cmSteps span{padding:3px 14px;border-bottom:2px solid rgba(239,230,210,.15);letter-spacing:.1em;cursor:pointer} #clubMake .cmSteps span.on{color:#fff;border-color:var(--shu2)} #clubMake .cmSteps span.done{color:var(--kin2);border-color:var(--kin)}
+  #clubMake .cmPrev{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;align-items:center;justify-items:center;gap:4px;border:1px solid rgba(239,230,210,.1);background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.06),rgba(0,0,0,.2));min-height:0;overflow:hidden}
+  #clubMake #cmLogo{width:min(120px,100%);height:auto;filter:drop-shadow(0 6px 16px rgba(0,0,0,.6))}
+  #clubMake .cmPrevR{height:100%;min-height:0;display:flex;align-items:center} #clubMake #uniCv{height:min(100%,240px);width:auto;max-width:100%;cursor:grab;touch-action:none}
+  #clubMake #cmName{grid-column:1/-1;font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:clamp(15px,3vh,22px);letter-spacing:.12em;padding-bottom:8px;color:#fff;text-align:center}
+  #clubMake .cmBody{min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:10px}
+  #clubMake h3{margin:0 0 6px;font-size:clamp(11px,1.9vh,14px)} #clubMake p.lead{margin:0 0 8px;font-size:clamp(11px,1.8vh,13px)}
+  #clubMake input{width:100%;box-sizing:border-box;padding:8px 10px;font-size:18px;background:rgba(255,255,255,.06);border:1px solid rgba(239,230,210,.3);color:#fff;border-radius:2px;margin-bottom:10px}
+  #clubMake .cmChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px} #clubMake .cmChips button{padding:5px 10px;font-size:13px;letter-spacing:.04em}
+  #clubMake .cmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(44px,8vh,64px),1fr));gap:6px;margin-bottom:10px}
+  #clubMake .cmGrid button{padding:3px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.035);border:1px solid rgba(239,230,210,.16);box-shadow:none}
+  #clubMake .cmGrid button img{width:100%;height:100%} #clubMake .cmGrid button.on{border-color:var(--shu2);background:rgba(200,54,31,.2);box-shadow:0 0 10px -2px var(--shu2)}
+  #clubMake .cmTpl{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px} #clubMake .cmTpl button{padding:4px 9px;font-size:12px;letter-spacing:.03em}
+  #clubMake .cmPal{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:6px;margin-bottom:10px} #clubMake .cmPal button{aspect-ratio:1;padding:0;border:2px solid rgba(239,230,210,.2);border-radius:50%;box-shadow:none}
+  #clubMake .cmPal button.on{border-color:#fff;box-shadow:0 0 0 2px var(--shu2)}
+  #clubMake .cmBot{grid-column:1/-1;display:flex;gap:8px;align-items:center} #clubMake #cmSkip{margin-right:auto;font-size:12px} #clubMake #cmNext{min-width:clamp(150px,24vw,240px);font-size:clamp(14px,2.6vh,18px);font-weight:800;letter-spacing:.2em}
+  @media (max-height:450px){ #clubMake .cmIn{height:96vh;gap:6px 12px} #clubMake input{padding:5px 8px;font-size:15px;margin-bottom:6px} #clubMake .cmChips button{padding:3px 8px;font-size:12px} }
 </style>
 <script src="assets/player_body_v3.js"></script>
 <script src="assets/setter_anims_v1.js?v=20261206c"></script>
@@ -625,6 +734,35 @@
     <div class="tap" id="bootTap">タップしてはじめる</div>
   </div>
 </div>
+<div id="levelAsk" class="overlay menu hidden">
+  <div class="card wide">
+    <h2 class="scr">難しさを選ぶ</h2>
+    <p class="lead">あとから「設定」で変えられる。</p>
+    <div class="posGrid lvGrid">
+      <button class="pos" id="lvEasy"><b>かんたん</b><small>少しスロー。誰に上げるとよいかのガイドが出る</small></button>
+      <button class="pos" id="lvReal"><b>リアル</b><small>本当の速さ。ガイドなしで、自分の目で読む</small></button>
+    </div>
+  </div>
+</div>
+<div id="vsIntro" class="hidden"><div class="vsHalf vsA"></div><div class="vsHalf vsB"></div><div class="vsFlash"></div>
+  <div class="vsTop"><small id="vsStage"></small><b id="vsTier"></b></div>
+  <div class="vsSide vsL"><img id="vsLogoA" alt=""><b id="vsNameA"></b></div>
+  <div class="vsMid">VS</div>
+  <div class="vsSide vsR"><img id="vsLogoB" alt=""><b id="vsNameB"></b><small id="vsLvB"></small></div>
+  <div class="vsBot" id="vsBot"></div><div class="vsSkip">タップで飛ばす</div>
+</div>
+<div id="promo" class="hidden"><div class="prRays"></div><div class="prConf"></div>
+  <div class="prIn"><small id="prStage"></small><div class="prBig" id="prBig">昇格</div><div class="prTier" id="prTier"></div><div class="prEn" id="prEn"></div>
+    <p id="prTxt"></p><button id="prGo">次の舞台へ</button></div>
+</div>
+<div id="clubMake" class="overlay menu hidden">
+  <div class="cmIn">
+    <div class="cmSteps"><span data-cmstep="0">1 名前</span><span data-cmstep="1">2 ユニフォーム</span><span data-cmstep="2">3 ロゴ</span></div>
+    <div class="cmPrev"><canvas id="cmLogo" width="240" height="240"></canvas><div class="cmPrevR"><canvas id="uniCv" width="300" height="380"></canvas></div><b id="cmName"></b></div>
+    <div class="cmBody" id="cmBody"></div>
+    <div class="cmBot"><button class="sub" id="cmSkip">おまかせで決める</button><button class="sub" id="cmBack">← もどる</button><button id="cmNext">次へ</button></div>
+  </div>
+</div>
 <div id="home" class="overlay menu hidden">
   <div class="card wide">
     <h2 class="scr">ポジションを選ぶ</h2>
@@ -666,22 +804,17 @@
   </div>
 </div>
 <div id="prep" class="overlay menu hidden">
-  <div class="card wide">
-    <h2 class="scr">実践　<small>試合の準備</small></h2>
-    <!-- 相手チーム（経験者 2026-12-09「敵チームを難易度別に10チームくらい作ろう」）。中身は renderTeams が本体の OPP_TEAMS から作る -->
-    <h3 class="teamH">相手チーム</h3><div id="teamList"></div><p id="teamInfo" class="teamInfo"></p>
-    <div class="btns modeRow"><span class="lbl">試合の長さ</span>
-      <button id="modeFull" class="mode">3セットマッチ<small>2セット先取・25点（第3セット15点）</small></button>
-      <button id="modeShort" class="mode">短い試合<small>1セット・15点</small></button>
-    </div>
-    <div class="btns modeRow"><span class="lbl">演出</span>
-      <button id="btnDigest" class="mode"></button>
-    </div>
-    <div class="btns modeRow"><span class="lbl">難しさを選んで開始</span>
-      <button id="btnEasy">かんたん<small>少しスロー＋ガイド</small></button>
-      <button id="btnNormal">ふつう</button>
-    </div>
-    <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
+  <div class="pTop">
+    <button class="sub back pBack" data-go="posMenu">←</button>
+    <div class="pTier"><small id="pStage"></small><b id="pTierName"></b><i id="pTierEn"></i></div>
+    <div class="pProg"><div id="pPips"></div><div id="pNote"></div></div><div class="pLadder" id="pLadder"></div>
+  </div>
+  <div class="pVen"><small>会場</small><b id="pVenName"></b><span id="pSeat"></span></div>
+  <div class="pSide"><div class="pTabs" id="pTabs"></div><div id="teamList"></div></div>
+  <div class="pBand" id="pBand"></div>
+  <div class="pBot">
+    <div class="pOpt"><button id="modeFull" class="mode">3セットマッチ<small>2セット先取・25点（第3セット15点）</small></button><button id="modeShort" class="mode">短い試合<small>1セット・15点</small></button><button id="btnDigest" class="mode"></button></div>
+    <button id="btnNormal" class="startBig"><span>試合開始</span><small id="startSub"></small></button><button id="btnEasy" class="hidden"></button>
   </div>
 </div>
 <div id="records" class="overlay menu hidden">
@@ -770,6 +903,8 @@
   <div class="card wide">
     <h2 class="scr">設定</h2>
     <table class="setTbl">
+      <tr><td>クラブ</td><td><button id="setClub" class="mode">名前・ユニフォーム・ロゴを変える</button></td></tr>
+      <tr><td>難しさ</td><td><button id="setLvEasy" class="mode">かんたん</button> <button id="setLvReal" class="mode">リアル</button></td></tr>
       <tr><td>BGM の音量</td><td><input type="range" id="setBgm" min="0" max="100" step="5"> <span id="setBgmV"></span></td></tr>
       <tr><td>効果音</td><td><button id="setSe" class="mode"></button></td></tr>
       <tr style="display:none"><td>コート</td><td><button id="setCourtNeo" class="mode">近未来</button> <button id="setCourtArena" class="mode">アリーナ（観客あり）</button></td></tr>
@@ -1234,7 +1369,7 @@ const UNI_COMBOS = [ // 地・差し色（番号）・アクセント（細い�
   { n: '白×黒×赤', base: '#f4f4f2', acc: '#141518', third: '#c8102e', shorts: '#141518' },
 ];
 const UNI_ARMS = [['both', '両腕'], ['l', '左腕'], ['r', '右腕'], ['none', 'なし']], UNI_ARMC = [['black', '黒'], ['white', '白'], ['team', 'チームの色']];
-const UNI_DEF = { tpl: 'basic', combo: 0, team: '', arm: 'both', armCol: 'black' };
+const UNI_DEF = { tpl: 'basic', combo: 0, team: '', arm: 'both', armCol: 'black', lshape: 'shield', lsym: 'star', lpal: 0 }; // lshape・lsym・lpal＝自分のロゴ（形・絵・配色。経験者 2026-12-14 クラブ作り）
 let UNI = (() => { try { const o = JSON.parse(localStorage.getItem('ovd_uni') || '{}'); const u = Object.assign({}, UNI_DEF); for (const k in UNI_DEF) if (o[k] != null) u[k] = o[k]; return u; } catch (e) { return Object.assign({}, UNI_DEF); } })();
 function saveUni() { try { localStorage.setItem('ovd_uni', JSON.stringify(UNI)); } catch (e) {} }
 const hexN = h => parseInt(String(h).replace('#', ''), 16);
@@ -1447,7 +1582,8 @@ function poseBody(g) {
   if (!window.__noDiveAim && g.userData.dive) diveAim(g, M);
   if (!window.__noFootAim && !g.userData.ju && rally.boChase && rally.boChase.g === g && rally.boChase.foot && rally.boChase.P) footAim(g, M, rally.boChase); // 走って入って両腕：面をボールの真下へ（2026-12-13）
   if (!window.__noBackAim && g.userData.bk) backAim(g, M);
-  if (!window.__noRunLook && g.userData.runLook) headLook(g, M); // ボールを目で追う（2026-12-13） // 背中向きのアンダー：組んだ腕を持ち上げてボールへ（2026-12-13）
+  if (!window.__noPalmUp && g.userData.platform && !g.userData.dive) { const w = clamp(1 - (g.userData.clipW || 0) * 2, 0, 1); if (w > 0) for (const k of ['l', 'r']) palmUp(g, M, k, w); } // レシーブの構え：手のひらを上（当てる動きに入ったら手を組む）
+  if (!window.__noRunLook && (g.userData.runLook || (g !== meBody && !window.__noAlwaysLook))) headLook(g, M); // ボールを目で追う（2026-12-13。2026-12-14 からは全員いつも） // 背中向きのアンダー：組んだ腕を持ち上げてボールへ（2026-12-13）
   if (!window.__noJuAim && g.userData.ju) juAim(g, M); // 前を向いて跳んでアンダー：伸ばした腕の面をボールへ（2026-12-12）
   if (!window.__noJuAim && g.userData.ju && !window.__noFootAim && rally.boChase && rally.boChase.g === g && rally.boChase.foot) footAim(g, M, { P: g.userData.ju.B, tc: g.userData.ju.tc }, true); // 跳んだあとの残りを、体ごと合わせ直す（2026-12-13）
   if (!window.__noSetAim) setAim(g, M); // トス：手をボールへ（2026-12-14）
@@ -2438,6 +2574,27 @@ function palmToNet(g, M, k, fwd) {
   const Wh = hb.getWorldQuaternion(_pq[1]), Wp = hb.parent.getWorldQuaternion(_pq[2]);
   hb.quaternion.copy(Wp.invert().multiply(R.multiply(Wh)));
 }
+// レシーブの構えの手のひら：前腕を自分の軸のまわりにひねって、手のひらを上へ向ける（手首だけを回すと不自然にねじれるので、前腕で回す）。w＝どれだけ
+const READY_ARM_Y = -0.42; // 構えの腕の向き：水平から約25°下
+function palmUp(g, M, k, w) {
+  const la = M.map['lowerarm_' + k], hb = M.map['hand_' + k], mi = M.map['middle_01_' + k], ix = M.map['index_01_' + k], pk = M.map['pinky_01_' + k]; if (!la || !hb || !mi || !ix || !pk) return;
+  const ua = M.map['upperarm_' + k];
+  if (ua) { // 腕を前へ上げる：肩→手首の向きを、水平から READY_ARM_Y（下向き）まで
+    ua.updateMatrixWorld(true); hb.updateMatrixWorld(true);
+    const S = ua.getWorldPosition(_pa[0]), D = hb.getWorldPosition(_pa[1]).sub(S).normalize(), hz = Math.hypot(D.x, D.z);
+    M.holder.updateWorldMatrix(true, false); const hq = M.holder.getWorldQuaternion(_pq[2]), Fb = _pa[3].set(0, 0, 1).applyQuaternion(hq).setY(0).normalize(), Lb = _pa[4].set(-Fb.z, 0, Fb.x);
+    if (hz > 0.05) { const hx = D.x / hz, hzz = D.z / hz, lat = clamp(hx * Lb.x + hzz * Lb.z, -0.05, 0.05), Hh = _pa[5].copy(Fb).multiplyScalar(Math.sqrt(1 - lat * lat)).addScaledVector(Lb, lat);
+      const c = Math.sqrt(1 - READY_ARM_Y * READY_ARM_Y), D2 = _pa[2].set(Hh.x * c, READY_ARM_Y, Hh.z * c); rcRotWorld(ua, _pq[0].setFromUnitVectors(D, D2).slerp(_pq[1].identity(), 1 - w)); }
+  }
+  la.updateMatrixWorld(true);
+  const E = la.getWorldPosition(_pa[0]), H = hb.getWorldPosition(_pa[1]), X = _pa[2].copy(H).sub(E).normalize(); // 前腕の軸（ひじ→手首）
+  const Fd = mi.getWorldPosition(_pa[3]).sub(H).normalize(), A = ix.getWorldPosition(_pa[4]).sub(pk.getWorldPosition(_pa[5]));
+  A.addScaledVector(Fd, -A.dot(Fd)).normalize(); const N = _pa[6].crossVectors(Fd, A).multiplyScalar(k === 'l' ? 1 : -1); // 今の手のひらの向き
+  const n0 = N.addScaledVector(X, -N.dot(X)), up = _pa[7].set(0, 1, 0).addScaledVector(X, -X.y); if (n0.lengthSq() < 1e-6 || up.lengthSq() < 1e-6) return;
+  n0.normalize(); up.normalize();
+  const ang = Math.atan2(_pa[3].crossVectors(n0, up).dot(X), n0.dot(up)); // 前腕の軸のまわりに、どれだけ回せば手のひらが上を向くか
+  rcRotWorld(la, _pq[0].setFromAxisAngle(X, ang * w));
+}
 // パンケーキの手：指先は飛ぶ向き（床と平行）、手のひらは床へ（手の甲が上）。w＝どれだけその形にするか（0〜1）
 function palmDown(g, M, k, ux, uz, w) {
   const hb = M.map['hand_' + k], mi = M.map['middle_01_' + k], ix = M.map['index_01_' + k], pk = M.map['pinky_01_' + k]; if (!hb || !mi || !ix || !pk) return;
@@ -2631,13 +2788,13 @@ function animatePerson(g, dt) {
   const DS = flying ? diveShape(dv, ds) : null; // フライングの形（腕・脚・体の土台をまとめて決める）
   if (flying) { aL = DS.a[0]; aR = DS.a[1]; }
   const aAvg = (aL + aR) / 2;
-  const ready = !!g.userData.ready && !air && !flying; g.userData.blockHands = (A[0].rotation.x + A[1].rotation.x) / 2 * f > 2.0 && !flying; const platform = aAvg > 0.6 && aAvg < 1.6 && !ready && !flying, armsBack = aAvg < -0.6 && !flying, handsUp = aAvg > 2.0 && !flying;
+  const ready = !!g.userData.ready && !air && !flying; g.userData.blockHands = (A[0].rotation.x + A[1].rotation.x) / 2 * f > 2.0 && !flying; const platform = aAvg > 0.6 && aAvg < 1.6 && !ready && !flying; g.userData.platform = platform; const _pf = 0, armsBack = aAvg < -0.6 && !flying, handsUp = aAvg > 2.0 && !flying;
   const diving = (flying && !gettingUp) || (g.userData.lean || 0) > 0.6;
   // しゃがみ（0〜1）と前傾（ラジアン）
   let crouch = 0, lean = 0;
   if (!air && !diving) {
     if (spd > 0.4) { crouch = 0.15; lean = 0.06 + 0.045 * Math.min(spd, 6); }   // 走るときは少し沈んで前へ倒れる
-    if (platform) { crouch = Math.max(crouch, 0.55); lean = Math.max(lean, 0.38); } // レシーブの構え：腰を落として前傾
+    if (platform) { crouch = Math.max(crouch, 0.7); lean = Math.max(lean, 0.38); } // レシーブの構え：腰を落として前傾（経験者 2026-12-14「腰は落とす」0.55→0.7）
     if (armsBack) { crouch = Math.max(crouch, 0.8); lean = Math.max(lean, 0.5); }  // 助走の最後：腕を後ろへ振って深く沈む
     if (handsUp && !g.userData.setter) crouch = Math.max(crouch, 0.3);
     if (ready) crouch = Math.max(crouch, 0.3); // サーブ中の待ち：クイックにすぐ跳べるよう、ひざを少しだけ曲げる            // ブロックの構え：ひざを軽く曲げて待つ
@@ -2681,7 +2838,7 @@ function animatePerson(g, dt) {
     if (setPose) ax = a < 2.95 ? 2.0 : 2.7; // トス：ひじを曲げて額の上に手を構え、押し出すときに伸ばす
     r.sh[i].rotation.x = ax * f - r.spine.rotation.x;
     // 腕を体の前で組む（レシーブ）／ブロックは少し開く
-    r.sh[i].rotation.z = platform ? -s * 0.28 : handsUp ? s * 0.12 : s * 0.08;
+    r.sh[i].rotation.z = platform ? s * 0.1 : handsUp ? s * 0.12 : s * 0.08; // レシーブの構え：両腕を寄せない（肩幅のまま前へ。経験者 2026-12-14「手を組まないで」）
     if (flying) r.sh[i].rotation.z = DS.z[i]; // 両腕を組む（内へ）・手をつく（外へ）
     // ひじ
     let e = 0.2;
@@ -2903,12 +3060,16 @@ function setAim(g, M) {
   }
   M.holder.updateWorldMatrix(true, true);
 }
+const LOOK_ALWAYS = 0.85; // いつもの目で追う強さ（1＝首で回せるいっぱいまでボールへ）
 function headLook(g, M) {
-  const lk = g.userData.runLook; if (!lk || !(now <= lk.t1)) { g.userData.runLook = null; return; }
+  const lk = g.userData.runLook; let w = 0;
+  if (lk && now <= lk.t1) w = clamp((lk.t1 - now) / 0.25, 0, 1); else g.userData.runLook = null;
+  if (g !== meBody && !window.__noAlwaysLook) w = Math.max(w, LOOK_ALWAYS); // コートの選手は、いつもボールを目で追う（経験者 2026-12-14）
+  if (w <= 0) return;
   const m = M.map, rest = BODY.rest; if (!m.head || !m.neck_01 || !rest.head) return;
-  const w = clamp((lk.t1 - now) / 0.25, 0, 1); M.holder.updateWorldMatrix(true, true);
+  M.holder.updateWorldMatrix(true, true);
   const hq = M.holder.getWorldQuaternion(new THREE.Quaternion()), Fb = new V3(0, 0, 1).applyQuaternion(hq), Ub = new V3(0, 1, 0).applyQuaternion(hq), Lb = new V3(1, 0, 0).applyQuaternion(hq);
-  const Hp = m.head.getWorldPosition(new V3()), D = ball.pos.clone().sub(Hp); if (D.lengthSq() < 1e-4) return; D.normalize();
+  const Hp = m.head.getWorldPosition(new V3()), D = ballMesh.position.clone().sub(Hp); if (D.lengthSq() < 1e-4) return; D.normalize(); // 画面に映っているボール（リプレイでも同じ）
   // 体から見た向き（横・縦）を、首で回せる範囲に収める
   let yaw = Math.atan2(D.dot(Lb), D.dot(Fb)), pit = Math.asin(clamp(D.dot(Ub), -1, 1)); yaw = clamp(yaw, -LOOK_YAW, LOOK_YAW); pit = clamp(pit, -0.6, LOOK_PIT);
   const T = Fb.clone().multiplyScalar(Math.cos(pit) * Math.cos(yaw)).addScaledVector(Lb, Math.cos(pit) * Math.sin(yaw)).addScaledVector(Ub, Math.sin(pit)).normalize();
@@ -7923,7 +8084,7 @@ function gameOver() {
   const avgQ = s.qN ? Math.round(s.qSum / s.qN * 100) : 0;
   const tip = maxShare > 0.5 ? '配球が1か所に偏っている。相手ミドルはクセを覚えるので、散らすとブロックが割れる。'
     : avgQ < 60 ? 'トス精度が低め。落下点に早めに入り、ボールが頭の真上に来た瞬間に押すと精度が上がる。'
-    : '配球も精度も良好。次は「ふつう」や、向きで騙すバックトスを増やしてみよう。';
+    : '配球も精度も良好。次は「リアル」や、向きで騙すバックトスを増やしてみよう。';
   RES = { win, cg, avgQ, tip, total, tab: 'top', set: game.setScores.length, expDone: false };
   const short = game.matchMode === 'short';
   const navs = RES_TABS.filter(t => t[0] !== 'exp' || cg).map(t => `<button data-rtab="${t[0]}">${t[1]}</button>`).join('');
@@ -7957,7 +8118,7 @@ function resTopHtml() {
   const used = ORDER.filter(k => s.sets[k] > 0).length, mk = ORDER.reduce((a, k) => s.sets[k] > s.sets[a] ? k : a), share = Math.round(s.sets[mk] / R.total * 100);
   const kr = s.attacks ? Math.round(ORDER.reduce((a, k) => a + s.kills[k], 0) / s.attacks * 100) : 0;
   const rows = game.setScores.map((x, i) => `<tr><td style="color:#9aa3b5">${short ? '15点マッチ' : `第${i + 1}セット`}</td><td style="color:${x.us > x.opp ? '#ffd36b' : '#e8e2d2'};font-weight:bold">${x.us}</td><td style="color:${x.opp > x.us ? '#ffd36b' : '#e8e2d2'}">${x.opp}</td></tr>`).join('');
-  return `<div class="rTop"><div class="rBoard"><div style="display:flex;justify-content:space-between;font-size:13px;color:#cfd6e6"><span>あなたのチーム</span><span>${game.team ? game.team.short : '相手'}</span></div>
+  return `<div class="rTop"><div class="rBoard"><div style="display:flex;justify-content:space-between;font-size:13px;color:#cfd6e6"><span>${UNI.team || 'あなたのチーム'}</span><span>${game.team ? game.team.short : '相手'}</span></div>
       <div class="rBig"><span style="color:${R.win ? '#ffd36b' : '#e8e2d2'}">${short ? game.setScores[0].us : game.sets.us}</span><small style="font-size:15px;color:#9aa3b5">${short ? '点' : 'セット'}</small><span style="color:${R.win ? '#e8e2d2' : '#ffd36b'}">${short ? game.setScores[0].opp : game.sets.opp}</span></div>
       <table>${rows}</table><p style="margin:6px 0 0;font-size:12px;color:#cfe7c6">${R.tip}</p></div>
     <div class="rMvp"><span class="rMvpT">MVP</span><span class="ph" style="background-image:url(assets/card_v1/${m.pid}.jpg?v=4)"></span><b style="font-size:15px">${m.name}</b><small>${m.line}</small></div>
@@ -8379,8 +8540,9 @@ function updateScore() {
   const sets = s => short ? '' : Array.from({ length: rule.toWin }, (_, i) => `<b class="${i < game.sets[s] ? 'on' : ''}"></b>`).join('');
   const srv = s => game.serving === s ? '<span class="sbSrv" title="サーブ権"></span>' : '';
   const oppName = game.team && !game.tut ? `<img src="${logoURL(game.team, 20)}">${game.team.short}` : '相手';
+  const usName = UNI.team && !game.tut && typeof ourLogoURL === 'function' ? `<img src="${ourLogoURL(20)}">${UNI.team}` : 'あなたのチーム'; // クラブ作りで決めた名前とロゴ
   $('score').innerHTML = `<div class="sbTtl"><span>${league}</span><i>${setTarget()}点</i></div>`
-    + `<div class="sbBody"><div class="sbTeam"><span class="sbName">${srv('us')}あなたのチーム</span><span class="sbPts">${game.score.us}</span><span class="sbSets">${sets('us')}</span></div>`
+    + `<div class="sbBody"><div class="sbTeam"><span class="sbName">${srv('us')}${usName}</span><span class="sbPts">${game.score.us}</span><span class="sbSets">${sets('us')}</span></div>`
     + `<div class="sbMid">${short ? '<small>点</small><b>' + setTarget() + '</b>' : '<small>SET</small><b>' + game.setNo + '</b>'}</div>`
     + `<div class="sbTeam"><span class="sbName">${oppName}${srv('opp')}</span><span class="sbPts">${game.score.opp}</span><span class="sbSets">${sets('opp')}</span></div></div>`;
 }
@@ -8632,8 +8794,8 @@ function tutSetup() {
 function tutRender(okText = '') {
   const t = game.tut; if (!t) return;
   if (t.i >= TUT.length) {
-    $('tutBox').innerHTML = `<div class="st">チュートリアル</div><div class="tt">完了！</div><div class="tx">セッターの基本操作はこれでひと通り。あとは試合で、相手ミドルとの読み合いを楽しもう。トスの種類・サイン・ツーなどの使い方は「勝つコツ」に、言葉の意味は「用語集」にある（どちらも図鑑。用語集は一時停止中にも開ける）。試合中の <b>TO</b> はタイムアウト（作戦タイム）</div><div class="bt"><button class="main" id="tutPlay">試合を始める（かんたん）</button><button id="tutTitle">タイトルへ</button></div>`;
-    $('tutPlay').onclick = () => { tutEnd(); newGame(0.8, true); };
+    $('tutBox').innerHTML = `<div class="st">チュートリアル</div><div class="tt">完了！</div><div class="tx">セッターの基本操作はこれでひと通り。あとは試合で、相手ミドルとの読み合いを楽しもう。トスの種類・サイン・ツーなどの使い方は「勝つコツ」に、言葉の意味は「用語集」にある（どちらも図鑑。用語集は一時停止中にも開ける）。試合中の <b>TO</b> はタイムアウト（作戦タイム）</div><div class="bt"><button class="main" id="tutPlay">試合を始める</button><button id="tutTitle">タイトルへ</button></div>`;
+    $('tutPlay').onclick = () => { tutEnd(); clubMakeOr(() => vsIntro(startLevelGame)); }; // チュートリアルの後に、クラブを作ってから試合へ（経験者 2026-12-14） // 選んである難しさで（経験者 2026-12-14）
     $('tutTitle').onclick = () => { tutEnd(); location.reload(); };
     return;
   }
@@ -8996,13 +9158,52 @@ function startReplay(info) {
   const kind = /サービスエース/.test(info.caption || '') ? 'serve' : 'net'; // 2本目の角度
   const tA2 = Math.max(fr[0][0], tKey - 0.75), tB2 = Math.min(tEnd, tKey + clamp((info.tPoint ?? tKey) - tKey + 0.25, 1.0, kind === 'serve' ? 2.2 : 1.6));
   const save = { snap: snapPeople(now), vis: HIDE_IN_REPLAY().map(m => m.visible), labels: PEOPLE.map(g => g.userData.label ? g.userData.label.visible : null), fov: camera.fov, meVis: meBody.visible };
-  replay = { fr, k: 0, t: tA, tA, tS0, tS1, tB, tKey, info, save, look: new V3(info.focus.x * 0.5, 1.2, -1), fov: 50, pass: 1, kind, tA2, tB2, freeze: 0, froze: false };
+  replay = { fr, k: 0, t: tA, tA, tS0, tS1, tB, tKey, info, save, look: null, fov: 50, pass: 1, kind, tA2, tB2, freeze: 0, froze: false, cam1: rpPick(1, kind), cam2: rpPick(2, kind) };
   for (const m of HIDE_IN_REPLAY()) m.visible = false;
   for (const g of PEOPLE) if (g.userData.label) g.userData.label.visible = false;
   for (const h of hands) h.visible = false;
   document.body.classList.add('replaying'); show('replayUI');
   $('rpCap').textContent = info.caption; $('rpSpd').textContent = '';
   hideEl('msg'); hideEl('sub'); hideEl('toss');
+}
+// --- 画角（経験者 2026-12-14「画角が少ないからバリエーション増やして」）
+const RP_CAMS = { 1: ['main', 'gallery', 'reverse'], net: ['side', 'low', 'block', 'top', 'orbit', 'tele'], serve: ['behind', 'front', 'sideS', 'chase'] };
+const rpLastCam = {};
+function rpPick(pass, kind) {
+  const key = pass === 1 ? 1 : kind, force = pass === 1 ? window.__rpCam1 : window.__rpCam2;
+  if (force && RP_CAMS[key].includes(force)) return force;
+  const L = RP_CAMS[key].filter(c => c !== rpLastCam[key]), c = L[Math.floor(Math.random() * L.length)];
+  rpLastCam[key] = c; return c;
+}
+// 画角ごとの カメラの位置（pos）・見る所（tgt）・画角（fov）。F＝決め手の場所、B＝ボールの見た目の位置
+function rpCam(r, cam, F, B) {
+  const sx = F.x >= 0 ? 1 : -1, sz = Math.sign(F.z) || 1, mix = (a, w) => new V3(F.x * (1 - w) + B.x * w, F.y * (1 - w) + B.y * w, F.z * (1 - w) + B.z * w);
+  const flow = new V3(B.x * 0.45, clamp(B.y * 0.4, 0.8, 2.2), clamp(B.z * 0.5 - 1.5, -5, 3)); // 1本目：コート全体の流れ
+  switch (cam) {
+    case 'gallery': return { pos: new V3(13.5, 8.5, clamp(B.z * 0.3, -3, 3)), tgt: new V3(B.x * 0.4, clamp(B.y * 0.3, 0.6, 1.8), clamp(B.z * 0.6, -6, 6)), fov: 46 };
+    case 'reverse': return { pos: new V3(-F.x * 0.25, 5.4, -14.5), tgt: new V3(B.x * 0.45, clamp(B.y * 0.4, 0.8, 2.2), clamp(B.z * 0.5 + 1.5, -3, 5)), fov: 48 };
+    case 'main': return { pos: new V3(F.x * 0.25, 5.4, 14.5), tgt: flow, fov: 48 };
+    // --- 2本目（スパイク・ブロック・ツーなど）
+    case 'low': { const t = mix(0, 0.15); t.y = clamp(t.y, 2.0, 3.4); return { pos: new V3(F.x + sx * 1.5, 0.45, F.z + sz * 2.4), tgt: t, fov: 52 }; }
+    case 'block': { const t = mix(0, 0.2); t.y = clamp(t.y - 0.3, 1.6, 3.2); return { pos: new V3(F.x * 0.8 + sx * 1.2, 2.5, -sz * 5.0), tgt: t, fov: 34 }; }
+    case 'top': { const t = mix(0, 0.25); t.y = 1.2; return { pos: new V3(F.x + sx * 0.6, 10.5, F.z + sz * 3.0), tgt: t, fov: 40 }; }
+    case 'orbit': { // 決め手のまわりを、横から正面寄りへ 70°ゆっくり回る
+      const u = clamp((r.t - r.tA2) / Math.max(0.3, r.tB2 - r.tA2), 0, 1), th = (Math.PI / 2) * sx - sx * sz * sstep(u) * 1.2;
+      const t = mix(0, 0.2); t.y = clamp(t.y - 0.4, 1.5, 3.0);
+      return { pos: new V3(F.x + Math.sin(th) * 6.0, 2.3, F.z + Math.cos(th) * 6.0 * sz), tgt: t, fov: 38, snapPos: true };
+    }
+    case 'tele': { const t = mix(0, 0.55); t.y = clamp(t.y, 1.0, 4.0); return { pos: new V3(sx * 4.0, 6.0, -sz * 16.0), tgt: t, fov: 15 }; }
+    // --- 2本目（サービスエース）
+    case 'front': { const t = mix(0, 0.25); t.y = clamp(t.y - 0.6, 1.0, 2.8); return { pos: new V3(F.x * 0.5 - sx * 1.0, 3.6, sz * 2.5), tgt: t, fov: 22 }; }
+    case 'sideS': { const t = mix(0, 0.2); t.y = clamp(t.y - 0.8, 1.0, 2.6); return { pos: new V3(F.x - sx * 6.5, 1.4, F.z - sz * 1.0), tgt: t, fov: 40 }; }
+    case 'chase': { // ボールの少し後ろ・上から、ボールの行く先を見る（打つまではサーバーの後ろ）
+      if (r.t < r.tKey + 0.02 || !r.pb) { r.pb = B.clone(); return { pos: new V3(F.x + 1.0, 2.2, F.z + 3.0 * sz), tgt: mix(0, 0.5), fov: 44 }; }
+      const d = B.clone().sub(r.pb); if (d.lengthSq() > 1e-6) r.dir = d.normalize(); r.pb = B.clone(); const D = r.dir || new V3(0, 0, -sz);
+      return { pos: new V3(B.x - D.x * 2.6, B.y + 0.7, B.z - D.z * 2.6), tgt: new V3(B.x + D.x * 6, Math.max(0.5, B.y + D.y * 6), B.z + D.z * 6), fov: 52 };
+    }
+    case 'behind': { const t = mix(0, 0.65); t.y = Math.max(1.2, t.y); return { pos: new V3(F.x + 1.4, 2.4, F.z + 3.4 * sz), tgt: t, fov: 42 }; }
+    default: { const t = mix(0, 0.2); t.y = clamp(t.y - 0.5, 1.3, 2.9); return { pos: new V3(sx * 10.0, 2.5, clamp(F.z, -2, 4) * 0.5 + 1.8), tgt: t, fov: 34 }; } // 'side'：ネットの横
+  }
 }
 // ワイプ：帯が画面をおおったところ（0.3秒後）で cb を呼ぶ
 function rpWipe(cb) {
@@ -9035,19 +9236,9 @@ function replayTick(rawDt) {
   { const mm = meMesh(); if (mm && mm.userData.full) mm.geometry.setIndex(mm.userData.full); } // リプレイでは頭も映す
   $('rpSpd').textContent = r.pass === 2 ? (sp < 0.9 ? 'スーパースロー' : 'アングル2') : '';
   const F = r.info.focus, bx = ballMesh.position.x, by = ballMesh.position.y, bz = ballMesh.position.z;
-  let tgt, fov;
-  if (r.pass === 1) { // 1本目：中継カメラ（こちらのエンドラインの後ろ・高め）で、流れ全体をふつうの速さで
-    tgt = new V3(bx * 0.45, clamp(by * 0.4, 0.8, 2.2), clamp(bz * 0.5 - 1.5, -5, 3)); fov = 48;
-    camera.position.set(F.x * 0.25, 5.4, 14.5);
-  } else if (r.kind === 'serve') { // 2本目・サービスエース：サーバーの後ろから、飛んでいくボールを追う
-    const sz = Math.sign(F.z) || 1;
-    camera.position.set(F.x + 1.4, 2.4, F.z + 3.4 * sz);
-    tgt = new V3(F.x * 0.35 + bx * 0.65, Math.max(1.2, F.y * 0.35 + by * 0.65), F.z * 0.35 + bz * 0.65); fov = 42;
-  } else { // 2本目・スパイク・ブロック・ツーなど：ネットの横（打った側のサイドライン）から、ネットと同じくらいの高さで
-    const sx = F.x >= 0 ? 1 : -1;
-    camera.position.set(sx * 10.0, 2.5, clamp(F.z, -2, 4) * 0.5 + 1.8);
-    tgt = new V3(F.x * 0.8 + bx * 0.2, clamp(F.y * 0.8 + by * 0.2 - 0.5, 1.3, 2.9), F.z * 0.8 + bz * 0.2); fov = 34;
-  }
+  const { pos, tgt, fov, snapPos } = rpCam(r, r.pass === 1 ? r.cam1 : r.cam2, F, ballMesh.position);
+  if (!r.cp || snapPos || !r.look) r.cp = pos.clone(); else r.cp.lerp(pos, 1 - Math.exp(-8 * rawDt)); // ボールを追う画角だけ、カメラの位置もなめらかに
+  camera.position.copy(r.cp);
   if (!r.look) { r.look = tgt.clone(); r.fov = fov; } // 角度を切り替えた直後は、すぐその向き
   const k = 1 - Math.exp(-(r.pass === 2 ? 6 : 3) * rawDt);
   r.look.lerp(tgt, k); r.fov += (fov - r.fov) * k;
@@ -9348,7 +9539,7 @@ if (IS_TOUCH) {
 }
 // ================= 試合以外の画面の切り替え（2026-12-08） =================
 // 起動 → ホーム（ポジション選び）→ ポジションのメニュー → 鍛錬／実践（試合の準備）／記録／図鑑。遊び方・設定はどこからでも開け、「もどる」で開いた画面へ帰る
-const SCREENS = ['title', 'home', 'posMenu', 'training', 'prep', 'records', 'zukan', 'howto', 'settings', 'playbook', 'club']; // playbook＝作戦ボード（経験者 2026-12-08。開くのはメニューからだけ）
+const SCREENS = ['title', 'levelAsk', 'home', 'posMenu', 'training', 'prep', 'records', 'zukan', 'howto', 'settings', 'playbook', 'club']; // playbook＝作戦ボード（経験者 2026-12-08。開くのはメニューからだけ）
 let screenNow = 'title', screenBack = 'home';
 function hideMenus() { for (const id of SCREENS) hide(id); }
 // はじめての人（チュートリアルを終えていない・試合の記録もない）には、鍛錬へ案内する（経験者 2026-12-09「はじめてやった人は鍛錬へ誘導しよう」）
@@ -9386,7 +9577,7 @@ let loadDone = false; const bootTapText = () => { try { return sessionStorage.ge
 function boot() {
   if (booted || !loadDone) return; booted = true; unlockAudio(); if (IS_TOUCH) goFullscreen();
   let ret = null; try { ret = sessionStorage.getItem('ovd_ret'); sessionStorage.removeItem('ovd_ret'); } catch (e) {}
-  goScreen(ret && SCREENS.includes(ret) ? ret : 'home');
+  goScreen(ret && SCREENS.includes(ret) ? ret : LEVEL ? 'home' : 'levelAsk'); // まだ難しさを選んでいなければ、まず選ぶ（経験者 2026-12-14）
 }
 $('title').addEventListener('click', boot);
 $('title').addEventListener('touchend', e => { e.preventDefault(); boot(); }, { passive: false });
@@ -9407,7 +9598,7 @@ function loadRecords() { try { return JSON.parse(localStorage.getItem('ovd_recor
 function saveRecord(win, q) {
   if (/[?&]check=1/.test(location.search) || window.__reproUsed) return; // 点検の試合は残さない
   const a = loadRecords();
-  a.unshift({ d: Date.now(), m: game.matchMode, lv: game.guide ? 'かんたん' : 'ふつう', tm: game.team && game.team.name, win, sets: [game.sets.us, game.sets.opp], sc: game.setScores.map(x => x.us + '-' + x.opp).join('　'), q, run: game.setScores.reduce((t, x) => t + (x.run || 0), 0) });
+  a.unshift({ d: Date.now(), m: game.matchMode, lv: game.guide ? 'かんたん' : 'リアル', tm: game.team && game.team.name, win, sets: [game.sets.us, game.sets.opp], sc: game.setScores.map(x => x.us + '-' + x.opp).join('　'), q, run: game.setScores.reduce((t, x) => t + (x.run || 0), 0) });
   try { localStorage.setItem('ovd_records', JSON.stringify(a.slice(0, 20))); } catch (e) {}
 }
 // 相手チームを選ぶ（経験者 2026-12-09）。選んだチームは ovd_team に残し、次からも同じチームで始まる。勝ったことのあるチームには「勝」
@@ -9419,7 +9610,152 @@ const tierTeams = tr => OPP_TEAMS.map((t, i) => i).filter(i => OPP_TEAMS[i].tier
 const tierDone = (rec, tr) => tierTeams(tr).every(i => beatTeam(rec, i));
 const tierOpen = (rec, tr) => { const k = TIERS.indexOf(tr); return k <= 0 || tierDone(rec, TIERS[k - 1]); };
 const teamOpen = (rec, i) => tierOpen(rec, OPP_TEAMS[i].tier);
+// c＝リーグの色、c2＝その暗い色、k＝看板の透かし文字、v＝会場、seat＝客席の数（会場の作りに合わせた目安）
+const TIER_LOOK = {
+  '地域リーグ': { c: '#c58b52', c2: '#4a2f17', k: '地', en: 'REGIONAL LEAGUE', v: '町の市民体育館', seat: '観客は家族と仲間' },
+  '国内3部': { c: '#8fb4de', c2: '#1d2f48', k: '参', en: 'NATIONAL DIVISION 3', v: '県の総合体育館', seat: '観客 約2千人' },
+  '国内2部': { c: '#4fc48f', c2: '#0f3a28', k: '弐', en: 'NATIONAL DIVISION 2', v: '地方アリーナ', seat: '観客 約5千人' },
+  '国内トップリーグ': { c: '#e8bd4f', c2: '#4a340c', k: '頂', en: 'NATIONAL TOP LEAGUE', v: 'トップアリーナ', seat: '観客 約1万2千人' },
+  '世界クラブ選手権': { c: '#bb8cff', c2: '#2a1450', k: '世', en: 'WORLD CLUB CHAMPIONSHIP', v: 'ワールドアリーナ', seat: '観客 約1万6千人' },
+};
+const tierLook = tr => TIER_LOOK[tr] || TIER_LOOK['地域リーグ'];
+const ourName = () => (UNI && UNI.team) || 'われらのクラブ';
+const OUR_LOGO = {}; // こちらのロゴ：ユニフォームの3色で、盾に星
+
+
+// 帯の色：地が明るい（白・黄など）と白い字が読めないので、そのときは3色のうちいちばん暗い色にする
+const bandCol = k => lumOf(k.base) < 0.5 ? k.base : [k.base, k.acc, k.third].sort((p, q) => lumOf(p) - lumOf(q))[0];
+const TIER_SHORT = { '地域リーグ': '地域', '国内3部': '3部', '国内2部': '2部', '国内トップリーグ': 'トップ', '世界クラブ選手権': '世界' };
 function renderTeams() {
+  const rec = loadRecords(); let cur = teamIdx(); if (!teamOpen(rec, cur)) { cur = 0; try { localStorage.setItem('ovd_team', '0'); } catch (e) {} }
+  const t = OPP_TEAMS[cur], L = tierLook(t.tier), k = TIERS.indexOf(t.tier), ids = tierTeams(t.tier), won = ids.filter(i => beatTeam(rec, i)).length;
+  const P = $('prep'), C = uniCombo(), K = teamKit(t); P.style.setProperty('--tc', L.c); P.style.setProperty('--tc2', L.c2); P.style.setProperty('--ca', bandCol(C)); P.style.setProperty('--cb', bandCol(K));
+  const left = ids.length - won, nxt = TIERS[k + 1], top = TIERS.reduce((m, tr, j) => tierOpen(rec, tr) ? j : m, 0);
+  $('pStage').textContent = `STAGE ${k + 1}/${TIERS.length}`; $('pTierName').textContent = t.tier; $('pTierEn').textContent = L.en;
+  $('pPips').innerHTML = ids.map(i => `<b class="${beatTeam(rec, i) ? 'on' : ''}"></b>`).join('');
+  $('pNote').innerHTML = left ? (nxt ? `あと${left}勝で<em>${nxt}</em>へ` : `あと${left}勝で<em>世界一</em>`) : nxt ? '全勝・昇格ずみ' : '<em>世界一！</em>';
+  $('pLadder').innerHTML = TIERS.map((x, j) => `<i class="${j === k ? 'now' : j <= top ? 'done' : ''}" style="height:${8 + j * 4}px"></i>`).join('');
+  $('pVenName').textContent = L.v; $('pSeat').textContent = L.seat;
+  $('pTabs').innerHTML = top > 0 ? TIERS.filter((tr, j) => j <= top).map(tr => `<button class="${tr === t.tier ? 'on' : ''}" data-tier="${tr}">${TIER_SHORT[tr] || tr}</button>`).join('') : '';
+  $('teamList').innerHTML = ids.map(i => { const o = OPP_TEAMS[i]; return `<button class="${i === cur ? 'on' : ''}" data-team="${i}"><img src="${logoURL(o, 28)}" alt=""><b>${o.short}</b><small>Lv.${o.lv}</small>${beatTeam(rec, i) ? '<em>勝</em>' : ''}</button>`; }).join('');
+  const N = { srv: 'サーブ', rcv: 'レシーブ', atk: '攻撃', blk: 'ブロック', def: '守備' }, star = n => '★'.repeat(Math.round(n));
+  $('pBand').innerHTML = `<div class="ps"><img src="${ourLogoURL(110)}" alt=""><div style="min-width:0"><b${ourName().length > 7 ? ' class="lg"' : ''}>${ourName()}</b><small>こちら</small></div></div><div class="vx">VS</div>
+    <div class="ps r"><img src="${logoURL(t, 110, true)}" alt=""><div style="min-width:0"><b${t.name.length > 7 ? ' class="lg"' : ''}>${t.name}</b><small>Lv.${t.lv}　${t.style}</small><small>${Object.keys(N).map(x => `<span class="st">${N[x]}<i>${star(t[x])}</i></span>`).join('')}</small></div></div>`;
+  $('startSub').textContent = `vs ${t.short}`;
+  let onPrep = false; try { onPrep = screenNow === 'prep'; } catch (e) {}
+  if (onPrep) { try { game.team = t; useVenue(venueFor()); } catch (e) {} promoCheck(rec); } // 後ろに、相手のリーグの会場を映す
+}
+$('pTabs').addEventListener('click', e => { const b = e.target.closest('[data-tier]'); if (!b) return; const rec = loadRecords(), ids = tierTeams(b.dataset.tier), i = ids.find(j => !beatTeam(rec, j)); try { localStorage.setItem('ovd_team', String(i != null ? i : ids[0])); } catch (er) {} renderTeams(); });
+
+// ---- 昇格の演出：新しいリーグが開いた最初の1回だけ。最後のリーグを全勝したら「世界一」 ----
+// ovd_tier_seen＝前に見せた段（0〜リーグの数。リーグの数＝世界一）。はじめて実践を開いたときは今の段を覚えるだけ
+function promoCheck(rec) {
+  let lv = TIERS.reduce((m, tr, j) => tierOpen(rec, tr) ? j : m, 0); if (tierDone(rec, TIERS[TIERS.length - 1])) lv = TIERS.length;
+  let seen = null; try { const v = localStorage.getItem('ovd_tier_seen'); seen = v == null ? null : +v; } catch (e) {}
+  try { localStorage.setItem('ovd_tier_seen', String(Math.max(lv, seen || 0))); } catch (e) {}
+  if (seen == null || lv <= seen) return;
+  if (lv < TIERS.length) { const i = tierTeams(TIERS[lv]).find(j => !beatTeam(rec, j)); if (i != null) { try { localStorage.setItem('ovd_team', String(i)); } catch (e) {} renderTeams(); } } // 新しいリーグの最初の相手を選んでおく
+  showPromo(lv);
+}
+function showPromo(lv) {
+  const champ = lv >= TIERS.length, tr = TIERS[Math.min(lv, TIERS.length - 1)], L = tierLook(tr), P = $('promo');
+  P.style.setProperty('--pc', L.c); P.style.setProperty('--pc2', L.c2);
+  $('prStage').textContent = champ ? 'WORLD CHAMPION' : `STAGE ${lv + 1} / ${TIERS.length}`;
+  $('prBig').textContent = champ ? '世界一' : '昇格';
+  $('prTier').textContent = champ ? tr + ' 優勝' : tr + ' へ';
+  $('prEn').textContent = champ ? 'CHAMPIONS OF THE WORLD' : L.en;
+  $('prTxt').innerHTML = champ ? '世界のすべての強豪を倒した。<br>このコートで、いちばん高い場所にたどり着いた。'
+    : `新しい舞台は <b>${L.v}</b>（${L.seat}）。<br>${tierTeams(tr).length}チームすべてに勝てば、${TIERS[lv + 1] ? TIERS[lv + 1] + 'への道が開く' : '世界一'}。`;
+  $('prGo').textContent = champ ? 'メニューへ' : '次の舞台へ';
+  const cf = P.querySelector('.prConf'); cf.innerHTML = '';
+  const cols = [L.c, '#ffffff', '#c8361f', '#e2c487'];
+  for (let i = 0; i < 70; i++) { const e = document.createElement('i'); e.style.left = (Math.random() * 100) + '%'; e.style.background = cols[i % cols.length];
+    e.style.animationDuration = (2.6 + Math.random() * 2.8) + 's'; e.style.animationDelay = (Math.random() * 3) + 's'; e.style.transform = `rotate(${Math.random() * 360}deg)`; cf.appendChild(e); }
+  show('promo'); promoSound();
+}
+$('prGo').onclick = () => hide('promo');
+// 太鼓の「ドン」（効果音がオフなら鳴らさない）
+function drum(at, vol = 0.9) { try { if (game.muted) return; tone(78, 0.55, 'sine', vol, 0.5, { at, wet: 0.35, attack: 0.004 }); burst({ dur: 0.06, vol: vol * 0.5, type: 'lowpass', freq: 320, at, wet: 0.3 }); } catch (e) {} }
+function promoSound() { drum(0.25, 1); drum(0.5, 0.7); drum(0.75, 1.1); try { if (!game.muted) SND.whistle(1); } catch (e) {} }
+// ---- 試合前の VS 演出（約2.6秒。タップで飛ばす） ----
+let vsBusy = false;
+function vsIntro(go) {
+  if (vsBusy || game.venueWait) return; vsBusy = true;
+  const t = OPP_TEAMS[teamIdx()], L = tierLook(t.tier), K = teamKit(t), C = uniCombo(), V = $('vsIntro'), k = TIERS.indexOf(t.tier);
+  V.style.setProperty('--ca', C.base); V.style.setProperty('--ca2', C.third); V.style.setProperty('--cb', K.base); V.style.setProperty('--cb2', K.third);
+  $('vsStage').textContent = `STAGE ${k + 1} / ${TIERS.length}　${L.en}`; $('vsTier').textContent = t.tier;
+  $('vsLogoA').src = ourLogoURL(128); $('vsNameA').textContent = ourName();
+  $('vsLogoB').src = logoURL(t, 128, true); $('vsNameB').textContent = t.name; $('vsLvB').textContent = 'Lv.' + t.lv;
+  const mm = game.matchMode === 'short' ? '1セット・15点' : '3セットマッチ';
+  $('vsBot').textContent = `${L.v}　｜　${mm}　｜　${LEVEL === 'easy' ? 'かんたん' : 'リアル'}`;
+  V.classList.remove('out'); V.classList.add('hidden'); void V.offsetWidth; show('vsIntro'); // アニメを最初から
+  drum(0.05, 0.8); drum(0.6, 1.2);
+  let done = false; const end = () => { if (done) return; done = true; V.classList.add('out'); setTimeout(() => { hide('vsIntro'); V.classList.remove('out'); vsBusy = false; go(); }, 330); };
+  const tm = setTimeout(end, 2600); V.onclick = () => { clearTimeout(tm); end(); };
+}
+
+// ================= クラブ作り（経験者 2026-12-14） =================
+const CM_SHAPES = [['shield', '盾'], ['circle', '丸'], ['hex', '六角'], ['diamond', 'ひし形']];
+const CM_SYMS = ['star', 'phoenix', 'sonic', 'wind', 'sun', 'fuji', 'crown', 'knight', 'sakura', 'breaker', 'target', 'snow', 'peak', 'anchor', 'castle', 'volcano'];
+const CM_NAMES = ['わかば町クラブ', '青葉ファルコンズ', '晴海スターズ', '高嶺ウイングス', '朝日ブレイブス', '紅葉ヴォルテクス', '星川クラブ', '白鷺フライヤーズ', '雷門サンダース', '桜木ブロッサムズ', '港北マリナーズ', '月見ルナーズ', '黒潮ドルフィンズ', '鳴海ストームズ'];
+// 配色：ユニフォームの3色（地・差し色・アクセント）の、どれをロゴの地にするか
+const cmPal = (C, p) => [{ base: C.base, acc: C.acc, third: C.third }, { base: C.third, acc: C.base, third: C.acc }, { base: C.acc, acc: C.base, third: C.third }][p % 3];
+const ourKit = () => Object.assign(cmPal(uniCombo(), UNI.lpal || 0), { shape: UNI.lshape || 'shield', sym: UNI.lsym || 'star' });
+function ourLogoURL(px) { const K = ourKit(), k = [K.base, K.acc, K.third, K.shape, K.sym, px].join('_'); if (OUR_LOGO[k]) return OUR_LOGO[k];
+  const cv = document.createElement('canvas'); cv.width = cv.height = px * 2; drawLogo(cv.getContext('2d'), K, px, px, px * 1.9, false); return (OUR_LOGO[k] = cv.toDataURL()); }
+const logoOf = (K, px) => { const cv = document.createElement('canvas'); cv.width = cv.height = px * 2; drawLogo(cv.getContext('2d'), K, px, px, px * 1.9, false); return cv.toDataURL(); };
+const clubMade = () => { try { return localStorage.getItem('ovd_club_made') === '1'; } catch (e) { return true; } };
+let cmStep = 0, cmGo = null;
+function clubMakeOpen(go) {
+  cmGo = go || null; cmStep = 0;
+  try { const cc = $('clubCard'); if (cc) cc.innerHTML = ''; } catch (e) {} // クラブ画面の見本（同じ id の絵）を消しておく。クラブ画面は開くたびに作り直す
+  uniView.side = 'front'; uniView.who = 'OH'; uniView.ang = 0;
+  show('clubMake'); cmRender();
+}
+// まだクラブを作っていなければ、先に作ってから go
+function clubMakeOr(go) { if (clubMade()) go(); else clubMakeOpen(go); }
+function cmDone() { try { localStorage.setItem('ovd_club_made', '1'); } catch (e) {} saveUni(); applyUni(); hide('clubMake'); try { if (screenNow === 'prep') renderTeams(); if (screenNow === 'settings') renderSettings(); } catch (e) {} const g = cmGo; cmGo = null; if (g) g(); }
+function cmRender() {
+  document.querySelectorAll('#clubMake [data-cmstep]').forEach(e => { const i = +e.dataset.cmstep; e.classList.toggle('on', i === cmStep); e.classList.toggle('done', i < cmStep); });
+  const C = uniCombo(), b = $('cmBody');
+  if (cmStep === 0) {
+    const sug = CM_NAMES.filter(n => n !== UNI.team).sort(() => Math.random() - 0.5).slice(0, 6);
+    b.innerHTML = `<h3>クラブの名前</h3><p class="lead">胸の文字・電光掲示板・会場の横断幕に入る（10文字まで）。</p>
+      <input id="cmTeam" maxlength="10" placeholder="われらのクラブ" value="${(UNI.team || '').replace(/"/g, '&quot;')}">
+      <h3>候補から選ぶ</h3><div class="cmChips">${sug.map(n => `<button class="mode" data-cmname="${n}">${n}</button>`).join('')}<button class="mode" data-cmname="?">ほかの候補 ↻</button></div>`;
+  } else if (cmStep === 1) {
+    b.innerHTML = `<h3>型</h3><div class="cmTpl">${UNI_TPLS.map(([k, t]) => `<button class="mode${UNI.tpl === k ? ' on' : ''}" data-cmtpl="${k}">${t}</button>`).join('')}</div>
+      <h3>色の組み合わせ</h3><div class="cmPal">${UNI_COMBOS.map((c, i) => `<button class="${UNI.combo === i ? 'on' : ''}" data-cmcombo="${i}" title="${c.n}" style="background:conic-gradient(${c.base} 0 50%,${c.acc} 50% 80%,${c.third} 80%)"></button>`).join('')}</div>
+      <p class="lead">見本はドラッグで回せる。袖のアームカバーや背番号は、あとで「クラブ」の画面で変えられる。</p>`;
+  } else {
+    b.innerHTML = `<h3>形</h3><div class="cmGrid">${CM_SHAPES.map(([k, t]) => `<button class="${(UNI.lshape || 'shield') === k ? 'on' : ''}" data-cmshape="${k}" title="${t}"><img src="${logoOf(Object.assign(ourKit(), { shape: k }), 36)}" alt=""></button>`).join('')}</div>
+      <h3>絵</h3><div class="cmGrid">${CM_SYMS.map(k => `<button class="${(UNI.lsym || 'star') === k ? 'on' : ''}" data-cmsym="${k}"><img src="${logoOf(Object.assign(ourKit(), { sym: k }), 36)}" alt=""></button>`).join('')}</div>
+      <h3>配色（ユニフォームの3色から）</h3><div class="cmGrid">${[0, 1, 2].map(p => `<button class="${(UNI.lpal || 0) === p ? 'on' : ''}" data-cmpal="${p}"><img src="${logoOf(Object.assign(cmPal(C, p), { shape: UNI.lshape || 'shield', sym: UNI.lsym || 'star' }), 36)}" alt=""></button>`).join('')}</div>`;
+  }
+  $('cmBack').style.visibility = cmStep ? 'visible' : 'hidden';
+  $('cmNext').textContent = cmStep < 2 ? '次へ' : (cmGo ? 'このクラブで試合へ' : 'これで決定');
+  cmPrev();
+}
+function cmPrev() {
+  const cv = $('cmLogo'), c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); drawLogo(c, ourKit(), 120, 120, 228, false);
+  $('cmName').textContent = UNI.team || 'われらのクラブ';
+  try { uniPrevStart(); } catch (e) {}
+}
+$('clubMake').addEventListener('click', e => {
+  const t = e.target.closest('button,[data-cmstep]'); if (!t) return; const d = t.dataset;
+  if (d.cmstep != null) { cmStep = +d.cmstep; cmRender(); return; }
+  if (d.cmname) { if (d.cmname !== '?') UNI.team = d.cmname; }
+  else if (d.cmtpl) UNI.tpl = d.cmtpl; else if (d.cmcombo) UNI.combo = +d.cmcombo;
+  else if (d.cmshape) UNI.lshape = d.cmshape; else if (d.cmsym) UNI.lsym = d.cmsym; else if (d.cmpal) UNI.lpal = +d.cmpal;
+  else return;
+  try { SND.tick(); } catch (er) {} saveUni(); applyUni(); cmRender();
+});
+$('clubMake').addEventListener('input', e => { if (e.target.id === 'cmTeam') { UNI.team = e.target.value.slice(0, 10); saveUni(); applyUni(); cmPrev(); } }); // 打っている途中は作り直さない
+$('cmNext').onclick = () => { if (cmStep < 2) { cmStep++; cmRender(); } else cmDone(); };
+$('cmBack').onclick = () => { if (cmStep > 0) { cmStep--; cmRender(); } };
+$('cmSkip').onclick = () => cmDone(); // おまかせ：今の名前・ユニフォーム・ロゴのまま
+$('setClub').onclick = () => clubMakeOpen(null);
+function renderTeams0() {
   const rec = loadRecords(), star = n => `<span class="stars"><span style="width:${n / 5 * 100}%">★★★★★</span>☆☆☆☆☆</span>`; // 0.5きざみ：金の星を幅で切って重ねる
   let cur = teamIdx(); if (!teamOpen(rec, cur)) { cur = 0; try { localStorage.setItem('ovd_team', '0'); } catch (e) {} }
   let html = '';
@@ -9441,11 +9777,12 @@ function renderRecords() {
   const w = a.filter(r => r.win).length, qa = Math.round(a.reduce((t, r) => t + (r.q || 0), 0) / a.length), run = a.reduce((t, r) => t + (r.run || 0), 0);
   const d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
   $('recBody').innerHTML = `<div class="recSum"><div>試合<b>${a.length}</b></div><div>勝ち<b>${w}</b></div><div>平均トス精度<b>${qa}%</b></div><div>走った距離<b>${run}m</b></div></div>
-    <h3>最近の試合（新しい順・最大20）</h3><table>${a.map(r => `<tr><td>${d(r.d)}</td><td style="color:${r.win ? '#e2c487' : '#e0533a'}">${r.win ? '勝ち' : '負け'}</td><td>${r.tm ? 'vs ' + r.tm + '・' : ''}${r.m === 'short' ? '短い試合' : '3セットマッチ'}・${r.lv}</td><td>${r.sc}</td><td>精度 ${r.q}%</td></tr>`).join('')}</table>`;
+    <h3>最近の試合（新しい順・最大20）</h3><table>${a.map(r => `<tr><td>${d(r.d)}</td><td style="color:${r.win ? '#e2c487' : '#e0533a'}">${r.win ? '勝ち' : '負け'}</td><td>${r.tm ? 'vs ' + r.tm + '・' : ''}${r.m === 'short' ? '短い試合' : '3セットマッチ'}・${r.lv === 'ふつう' ? 'リアル' : r.lv}</td><td>${r.sc}</td><td>精度 ${r.q}%</td></tr>`).join('')}</table>`;
 }
 function renderSettings() {
   $('setBgm').value = Math.round(bgmVol * 100); $('setBgmV').textContent = Math.round(bgmVol * 100);
   $('setSe').textContent = game.muted ? 'オフ' : 'オン'; $('setSe').classList.toggle('on', !game.muted);
+  $('setLvEasy').classList.toggle('on', LEVEL === 'easy'); $('setLvReal').classList.toggle('on', LEVEL !== 'easy');
   $('setGlance').textContent = GLANCE_ON ? 'オン' : 'オフ'; $('setGlance').classList.toggle('on', GLANCE_ON);
   $('setCourtNeo').classList.toggle('on', courtKind !== 'arena'); $('setCourtArena').classList.toggle('on', courtKind === 'arena');
 }
@@ -9454,11 +9791,19 @@ $('setCourtArena').onclick = () => { setCourt('arena'); renderSettings(); };
 $('setBgm').oninput = () => { setBgmVol($('setBgm').value / 100); $('setBgmV').textContent = $('setBgm').value; };
 $('setSe').onclick = () => { setMuted(!game.muted); if (typeof updateMuteBtn === 'function') updateMuteBtn(); renderSettings(); };
 $('setGlance').onclick = () => { setGlance(!GLANCE_ON); renderSettings(); }; // ちら見モード（経験者 2026-12-11）
+$('lvEasy').onclick = () => { setLevel('easy'); goScreen('home'); };
+$('lvReal').onclick = () => { setLevel('real'); goScreen('home'); };
+$('setLvEasy').onclick = () => { setLevel('easy'); renderSettings(); };
+$('setLvReal').onclick = () => { setLevel('real'); renderSettings(); };
 $('setLayout').onclick = () => startLayoutEdit(); // ボタンの配置の編集画面（経験者 2026-12-09）
 $('setClear').onclick = () => { if (confirm('試合の記録をすべて消します。元にもどせません。よろしいですか？')) { try { localStorage.removeItem('ovd_records'); } catch (e) {} } };
 $('btnEasy').onclick = () => newGame(0.8, true);
 $('btnTut').onclick = () => startTutorial();
-$('btnNormal').onclick = () => newGame(1.0, false);
+$('btnNormal').onclick = () => clubMakeOr(() => vsIntro(startLevelGame)); // まだクラブを作っていなければ、先に作る（経験者 2026-12-14） // 実践の「試合開始」：起動直後か設定で選んだ難しさで（経験者 2026-12-14）
+// 難しさ（経験者 2026-12-14）：'easy'＝かんたん（少しスロー＋ガイド）／'real'＝リアル（本当の速さ・ガイドなし。前の「ふつう」）。まだ選んでいなければ null
+let LEVEL = (() => { try { const v = localStorage.getItem('ovd_level'); return v === 'easy' || v === 'real' ? v : null; } catch (e) { return null; } })();
+function setLevel(k) { LEVEL = k === 'easy' ? 'easy' : 'real'; try { localStorage.setItem('ovd_level', LEVEL); } catch (e) {} }
+function startLevelGame() { if (LEVEL === 'easy') newGame(0.8, true); else newGame(1.0, false); }
 // 試合の長さの選択（次に開いたときも覚えておく）
 function setMatchMode(m) {
   game.matchMode = m; try { localStorage.setItem('sv_match', m); } catch (e) {}
@@ -10128,7 +10473,7 @@ function tick(t) {
     else { const dt = raw * game.timeScale; now += dt; update(dt); syncBallVisual(dt); drawMini(); }
   } else if (game.state === 'over' && replay) { replayTick(raw); // リザルト画面から、いいプレーを見返す
   } else if (game.state === 'title') {
-    camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0);
+    let pv = false; try { pv = screenNow === 'prep'; } catch (e) {} if (pv) { camera.position.set(Math.sin(t / 9000) * 3, 2.4, 13.5); camera.lookAt(0, 2.2, -4); } else { camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0); } // 実践の画面：自分たちの後ろから相手コートを見る（経験者 2026-12-14）
   }
   if (arenaOn && VENUE) { VENUE.update(t / 1000, raw); if (game.state === 'play' && !replay) arenaWatch(); } // アリーナの観客のゆれと声（数字を書きかえるだけで軽い）
   updateHeroGlow(); poseBodies(); if (!(replay && replayArms())) { holdBallVisual(); ballNudge(); } recFinish(); // リプレイ：記録した腕とボールを当てる／試合中：画面に映る腕とボールを記録へ
