@@ -131,6 +131,17 @@
   @keyframes tutSwipe{0%{transform:translate(0,0);opacity:0}15%{opacity:1}70%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
   /* ダイジェスト（リプレイ） */
   #replayUI{position:fixed;inset:0;z-index:60;pointer-events:auto;cursor:pointer}
+  /* ワイプ：斜めの帯が左から右へ横切る。帯の幅は画面の2.5倍あり、まん中を通る間（約0.1秒）は画面を全部おおう。そこで映像を切り替える（経験者 2026-12-14） */
+  #rpWipe{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden;display:none}
+  #rpWipe.go{display:block}
+  #rpWipe .w{position:absolute;top:-25%;height:150%;left:0;width:250vw;transform:translateX(-270vw) skewX(-16deg);background:linear-gradient(90deg,#f5c542 0 1.2%,#0f1a30 1.2% 98.8%,#f5c542 98.8%);display:flex;align-items:center;justify-content:center}
+  #rpWipe .w b{transform:skewX(16deg);font:italic 900 min(15vw,150px)/1 sans-serif;letter-spacing:.06em;color:#f5c542;text-shadow:0 0 30px rgba(245,197,66,.45)}
+  #rpWipe.go .w{animation:rpW .6s cubic-bezier(.45,0,.55,1) forwards}
+  @keyframes rpW{from{transform:translateX(-270vw) skewX(-16deg)}to{transform:translateX(130vw) skewX(-16deg)}}
+  /* 決めの瞬間の白い光 */
+  #rpFlash{position:fixed;inset:0;z-index:65;background:#fff;opacity:0;pointer-events:none}
+  #rpFlash.go{animation:rpF .4s ease-out}
+  @keyframes rpF{from{opacity:.85}to{opacity:0}}
   #replayUI .bar{position:absolute;left:0;right:0;height:9vh;background:#000}
   #replayUI .bar.top{top:0} #replayUI .bar.bot{bottom:0}
   #replayUI .rpMark{position:absolute;left:20px;top:calc(9vh + 12px);background:#d81e2c;color:#fff;font-weight:bold;font-size:15px;padding:4px 12px;border-radius:6px;letter-spacing:.08em}
@@ -599,6 +610,7 @@
   <div id="btnMute" class="tbtn">🔊</div>
   <div id="btnTO" class="tbtn">TO<small>タイム</small></div>
 </div>
+<div id="rpWipe"><div class="w"><b>REPLAY</b></div></div><div id="rpFlash"></div>
 <div id="replayUI" class="hidden"><div class="bar top"></div><div class="bar bot"></div><div class="rpMark">● REPLAY</div><div id="rpCap"></div><div id="rpSpd"></div><div class="rpSkip">タップ／キーでスキップ</div></div>
 <div id="tutBox" class="hidden"></div>
 <div id="layBar" class="hidden"></div>
@@ -4709,13 +4721,13 @@ function setMuted(m) { game.muted = m; try { localStorage.setItem('sv_muted', m 
 // 割り当て（経験者）：起動・ホーム・メニュー＝一閃、試合前＝気合、プレイバック＝疾風、試合結果＝残心。試合中は流さない
 // どの曲も頭に0.02秒の無音があるので、そこを飛ばして始める。一閃は尺八のイントロ（約10.9秒）を最初の1回だけ流し、本体（10.93〜98.20秒）をくり返す
 // 4曲とも小節の区切りぴったりで書き出されている（BPMと小節数から計算した長さと0.02秒以内で合う）。効果音とは別の音量（設定画面）で、効果音のオン・オフの影響は受けない
-const BGM = { issen: { f: '一閃', ls: 10.929, le: 98.202 }, kiai: { f: '気合', ls: 0.02, le: 83.498 }, shippu: { f: '疾風', ls: 0.02, le: 43.656 }, zanshin: { f: '残心', ls: 0.02, le: 33.02 } };
+const BGM = { issen: { f: '一閃', ls: 10.929, le: 98.202 }, kiai: { f: '気合', ls: 0.02, le: 83.498 }, shippu: { f: '疾風', ls: 0.02, le: 43.656 }, zanshin: { f: '残心', ls: 0.02, le: 33.02 }, kachidoki: { f: '勝鬨', ls: 0.02, le: 82.5, d: '20261214' } }; // 勝鬨：勝ったときの結果画面（経験者 2026-12-14）
 const BGM_LEVEL = 0.32; // 4曲とも音が大きめ（いちばん大きい所で割れかけている）ので下げて流す
 let bgmVol = (() => { try { const v = parseFloat(localStorage.getItem('ovd_bgm')); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7; } catch (e) { return 0.7; } })();
 let bgmNow = null, bgmWant = null; const bgmBufs = {};
 const bgmRawP = {};
 function bgmRaw(k) { // 曲のファイルを取ってくるだけ（起動画面で4曲とも先に取る。経験者 2026-12-11「曲とかコートが読み込まれる前にページが遷移することがある」）
-  if (!bgmRawP[k]) bgmRawP[k] = fetch('assets/bgm/20261208_BGM_' + BGM[k].f + '_v1.m4a').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  if (!bgmRawP[k]) bgmRawP[k] = fetch('assets/bgm/' + (BGM[k].d || '20261208') + '_BGM_' + BGM[k].f + '_v1.m4a').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
   return bgmRawP[k];
 }
 function bgmLoad(k) {
@@ -6343,6 +6355,20 @@ function blockOutFly(P, blockSide, onEnd) {
   const K = bwAimHand(blockSide < 0 ? 'opp' : 'us', P, new V3(P.x + rand(-0.25, 0.25), 2.7, 0.12 * blockSide)); // ブロッカーの実際の手のひらへ（近くに手が無ければネット上）
   launch(P, velTo(P, K, 0.08), 0.08, () => {
     SND.block();
+    { // ブロックアウトの種類を増やす（経験者 2026-12-14「1〜4」）
+      const ax = Math.abs(P.x), r0 = grnd(), sx = Math.sign(P.x) || pick([-1, 1]), Q = ball.pos.clone(), fin = () => { SND.thud(); bounceOut(); onEnd(); };
+      const kind = window.__boKind || (ax > 2.5 ? (r0 < 0.15 ? 'wipe' : r0 < 0.25 ? 'antenna' : r0 < 0.35 ? 'back' : r0 < 0.42 ? 'high' : 'old') : (r0 < 0.05 ? 'wipe' : r0 < 0.17 ? 'back' : r0 < 0.25 ? 'high' : 'old'));
+      rally.boKind = kind;
+      if (kind === 'antenna') { antennaHit(Q, blockSide, onEnd, null, 0.18); return; } // 外側の手から横へはじかれて、アンテナに当たる
+      if (kind === 'wipe') { const L = new V3(sx * rand(5.2, 6.8), BALL_R, blockSide * rand(0.3, 1.6)), tf = rand(0.35, 0.5); launch(Q, velTo(Q, L, tf), tf, fin); return; } // ネットに沿って横へ吹っ飛ぶ
+      if (kind === 'high') { const L = new V3(sx * rand(7.5, 9.5), BALL_R, blockSide * rand(2, 8)), tf = rand(2.6, 3.0); launch(Q, velTo(Q, L, tf), tf, fin); return; } // 天井・観客席まで高く舞う
+      if (kind === 'back') { // 打った側のコートへ跳ね返って外へ。打った側が追いかけてつなげる
+        const as = -blockSide, L = new V3(clamp(P.x + rand(-2.5, 2.5), -7, 7), BALL_R, as * rand(9.8, 12)), tf = rand(1.4, 1.9);
+        if (as > 0) rally.boMine = { until: now + tf + 0.05 };
+        if (blockOutChase(Q, L, tf, as, onEnd)) return;
+        launch(Q, velTo(Q, L, tf), tf, fin); return;
+      }
+    }
     const wide = Math.abs(P.x) > 2 ? grnd() < 0.7 : grnd() < 0.3;
     const sx = Math.sign(P.x) || pick([-1, 1]);
     const L = wide ? new V3(sx * rand(5.3, 7.5), BALL_R, blockSide * rand(0.5, 6))      // サイドラインの外へ
@@ -7692,7 +7718,7 @@ function oppFeint(P, def) {
   chaseLost(g, L, now + tf); toFloor(P, L, tf, lost);
 }
 function resolveOppSpike(pLose, why) {
-  SND.spike();
+  if (!(rally.oppAtk && rally.oppAtk.tactic === 'feint')) SND.spike(); // フェイントは強打の音を鳴らさない（指の「ポン」だけ。経験者 2026-12-14）
   if (setterFront() && me.pos.z < 1.6) rally.track = true; // 自分がブロックに跳んだら、その後のボールを目で追う
   const P = ball.pos.clone(), def = rally.def;
   let n = 0;
@@ -7887,7 +7913,7 @@ function resMvp(s) { // いちばん活躍した人：アタッカーは決定�
 }
 function gameOver() {
   game.state = 'over'; crowdStop(); SND.chargeStop();
-  const win = game.sets.us > game.sets.opp;
+  const win = game.sets.us > game.sets.opp; game.lastWin = win; // 結果画面の曲（勝ち＝勝鬨・負け＝残心）
   win ? SND.win() : SND.lose();
   if (document.pointerLockElement) document.exitPointerLock();
   const s = game.stats;
@@ -7912,7 +7938,7 @@ function gameOver() {
   document.getElementById('again').onclick = () => newGame(game.timeScale, game.guide);
   document.getElementById('toTitle').onclick = () => goScreen('posMenu');
   if (!game.tut) saveRecord(win, avgQ);
-  setTimeout(() => { if (game.state === 'over') bgmPlay('zanshin', 0.3); }, 1800); // 勝ち・負けの音のあとで、試合結果の曲（残心）
+  setTimeout(() => { if (game.state === 'over') bgmPlay(win ? 'kachidoki' : 'zanshin', 0.3); }, 1800); // 勝ち・負けの音のあとで、試合結果の曲（勝ち＝勝鬨・負け＝残心。経験者 2026-12-14）
 }
 function resShow(tab) {
   const R = RES; if (!R) return; R.tab = tab;
@@ -7978,8 +8004,8 @@ function resFlowWire() {
 }
 function resPlayClip(i) { // いいプレーを中継カメラで見返す。終わったらリザルトの「流れ」へ戻る
   const c = game.clips && game.clips[i]; if (!c || !c.fr || replay) return;
-  hide('over');
-  startReplay(Object.assign({}, c.info, { frames: c.fr, onEnd: () => { show('over'); if (typeof bgmPlay === 'function') bgmPlay('zanshin', 0.3); } }));
+  rpWipe(() => { hide('over');
+  startReplay(Object.assign({}, c.info, { frames: c.fr, onEnd: () => { show('over'); if (typeof bgmPlay === 'function') bgmPlay(game.lastWin ? 'kachidoki' : 'zanshin', 0.3); } })); });
 }
 function resAllocHtml() {
   const R = RES, s = game.stats, pos = { left: [18, 19], quick: [50, 19], right: [82, 19], pipe: [50, 68] };
@@ -8928,7 +8954,7 @@ function maybeDigest(main, setWon) {
   if (d.sc < need || game.digestN >= 5) return;
   game.digestN++; game.lastDigestPt = pts;
   const info = { tKey: rally.keyT, focus: (rally.keyFocus || ball.pos).clone(), tPoint: now, caption: d.why.slice(0, 2).join('・') || main.replace('！', '') };
-  later(1.5, () => { pendingReplay = info; }); // 次のフレームの最初に再生を始める（途中で始めると、そのフレームの残りの処理が表示を戻してしまう）
+  later(1.5, () => { rpWipe(() => { pendingReplay = info; }); }); // ワイプが画面をおおったところで始める // 次のフレームの最初に再生を始める（途中で始めると、そのフレームの残りの処理が表示を戻してしまう）
 }
 // --- 再生係
 let replay = null, pendingReplay = null;
@@ -8940,9 +8966,11 @@ function startReplay(info) {
   const fr = (info.frames || rec.frames).slice(), tEnd = fr[fr.length - 1][0];
   const tKey = Math.min(info.tKey, tEnd - 0.5);
   const tA = Math.max(fr[0][0], tKey - 3.0), tS0 = Math.max(tA, tKey - 0.6), tS1 = tKey + 1.0;
-  const tB = Math.min(tEnd, Math.max(tS1 + 0.6, info.tPoint + 0.5));
+  const tB = Math.min(tEnd, Math.max(tKey + 1.0, info.tPoint + 0.4)); // 1本目の終わり：得点の少しあと
+  const kind = /サービスエース/.test(info.caption || '') ? 'serve' : 'net'; // 2本目の角度
+  const tA2 = Math.max(fr[0][0], tKey - 0.75), tB2 = Math.min(tEnd, tKey + clamp((info.tPoint ?? tKey) - tKey + 0.25, 1.0, kind === 'serve' ? 2.2 : 1.6));
   const save = { snap: snapPeople(now), vis: HIDE_IN_REPLAY().map(m => m.visible), labels: PEOPLE.map(g => g.userData.label ? g.userData.label.visible : null), fov: camera.fov, meVis: meBody.visible };
-  replay = { fr, k: 0, t: tA, tA, tS0, tS1, tB, tKey, info, save, look: new V3(info.focus.x * 0.5, 1.2, -1), fov: 50 };
+  replay = { fr, k: 0, t: tA, tA, tS0, tS1, tB, tKey, info, save, look: new V3(info.focus.x * 0.5, 1.2, -1), fov: 50, pass: 1, kind, tA2, tB2, freeze: 0, froze: false };
   for (const m of HIDE_IN_REPLAY()) m.visible = false;
   for (const g of PEOPLE) if (g.userData.label) g.userData.label.visible = false;
   for (const h of hands) h.visible = false;
@@ -8950,24 +8978,53 @@ function startReplay(info) {
   $('rpCap').textContent = info.caption; $('rpSpd').textContent = '';
   hideEl('msg'); hideEl('sub'); hideEl('toss');
 }
+// ワイプ：帯が画面をおおったところ（0.3秒後）で cb を呼ぶ
+function rpWipe(cb) {
+  const w = $('rpWipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
+  clearTimeout(rpWipe.t); rpWipe.t = setTimeout(() => w.classList.remove('go'), 650);
+  setTimeout(cb, 300);
+}
+function rpFlash() { const f = $('rpFlash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+// 終わる（最後まで流れた・スキップした）ときもワイプを通す
+function endReplaySoon() { const r = replay; if (!r || r.ending) return; r.ending = true; rpWipe(() => { if (replay === r) endReplay(); }); }
+// 2本目の速さ：決め手の0.55秒前から0.45秒かけて0.22倍へ、決め手の0.35秒あとから0.4秒かけて元へ（なめらかに）
+const RP_SLOW = 0.22, RP_FREEZE = 0.14;
+function rpSpeed(r) {
+  const d = r.t - r.tKey;
+  if (d < 0) return 1 - (1 - RP_SLOW) * sstep(clamp((d + 0.55) / 0.45, 0, 1));
+  return RP_SLOW + (1 - RP_SLOW) * sstep(clamp((d - 0.35) / 0.4, 0, 1));
+}
 function replayTick(rawDt) {
-  const r = replay; if (!r) return;
-  const slow = r.t >= r.tS0 && r.t < r.tS1;
-  r.t += rawDt * (slow ? 0.4 : 1);
-  if (r.t >= r.tB) { endReplay(); return; }
+  const r = replay; if (!r || r.ending) return;
+  if (r.freeze > 0) { r.freeze -= rawDt; return; } // 決めの瞬間で一瞬止める（そのコマのまま）
+  const sp = r.pass === 2 ? rpSpeed(r) : 1, t0 = r.t;
+  r.t += rawDt * sp;
+  if (r.pass === 1 && r.t >= r.tB) { r.pass = 2; r.t = r.tA2; r.k = 0; r.look = null; } // 決め手だけ、別の角度でもう一度
+  else if (r.pass === 2 && !r.froze && t0 < r.tKey && r.t >= r.tKey) { r.t = r.tKey; r.froze = true; r.freeze = RP_FREEZE; rpFlash(); }
+  if (r.pass === 2 && r.t >= r.tB2) { endReplaySoon(); return; }
   const fr = r.fr; while (r.k < fr.length - 2 && fr[r.k + 1][0] <= r.t) r.k++;
   const a = fr[r.k], b = fr[r.k + 1], u = clamp((r.t - a[0]) / Math.max(1e-4, b[0] - a[0]), 0, 1);
   applySnap(a, b, u);
   meBody.visible = true; // 自分（セッター）は、記録では「見えない」になっているので、リプレイ中は必ず映す
   { const mm = meMesh(); if (mm && mm.userData.full) mm.geometry.setIndex(mm.userData.full); } // リプレイでは頭も映す
-  $('rpSpd').textContent = slow ? 'スロー ×0.4' : '';
-  // 中継カメラ：こちらのエンドラインの後ろ、高め。決め手（スロー）はズームして、その瞬間の場所を見る
+  $('rpSpd').textContent = r.pass === 2 ? (sp < 0.9 ? 'スーパースロー' : 'アングル2') : '';
   const F = r.info.focus, bx = ballMesh.position.x, by = ballMesh.position.y, bz = ballMesh.position.z;
-  const zoom = slow || (r.t > r.tS1 && r.t < r.tS1 + 0.3);
-  const tgt = zoom ? new V3(F.x * 0.7 + bx * 0.3, Math.max(1.4, F.y * 0.7 + by * 0.3) - 0.3, F.z * 0.6 + bz * 0.4) : new V3(bx * 0.45, clamp(by * 0.4, 0.8, 2.2), clamp(bz * 0.5 - 1.5, -5, 3));
-  const k = 1 - Math.exp(-(zoom ? 5 : 3) * rawDt);
-  r.look.lerp(tgt, k); r.fov += ((zoom ? 22 : 48) - r.fov) * k;
-  camera.position.set(F.x * 0.25, 5.4, 14.5);
+  let tgt, fov;
+  if (r.pass === 1) { // 1本目：中継カメラ（こちらのエンドラインの後ろ・高め）で、流れ全体をふつうの速さで
+    tgt = new V3(bx * 0.45, clamp(by * 0.4, 0.8, 2.2), clamp(bz * 0.5 - 1.5, -5, 3)); fov = 48;
+    camera.position.set(F.x * 0.25, 5.4, 14.5);
+  } else if (r.kind === 'serve') { // 2本目・サービスエース：サーバーの後ろから、飛んでいくボールを追う
+    const sz = Math.sign(F.z) || 1;
+    camera.position.set(F.x + 1.4, 2.4, F.z + 3.4 * sz);
+    tgt = new V3(F.x * 0.35 + bx * 0.65, Math.max(1.2, F.y * 0.35 + by * 0.65), F.z * 0.35 + bz * 0.65); fov = 42;
+  } else { // 2本目・スパイク・ブロック・ツーなど：ネットの横（打った側のサイドライン）から、ネットと同じくらいの高さで
+    const sx = F.x >= 0 ? 1 : -1;
+    camera.position.set(sx * 10.0, 2.5, clamp(F.z, -2, 4) * 0.5 + 1.8);
+    tgt = new V3(F.x * 0.8 + bx * 0.2, clamp(F.y * 0.8 + by * 0.2 - 0.5, 1.3, 2.9), F.z * 0.8 + bz * 0.2); fov = 34;
+  }
+  if (!r.look) { r.look = tgt.clone(); r.fov = fov; } // 角度を切り替えた直後は、すぐその向き
+  const k = 1 - Math.exp(-(r.pass === 2 ? 6 : 3) * rawDt);
+  r.look.lerp(tgt, k); r.fov += (fov - r.fov) * k;
   camera.fov = r.fov; camera.updateProjectionMatrix();
   camera.lookAt(r.look);
 }
@@ -8986,7 +9043,7 @@ function endReplay() {
   if (r.info.onEnd) r.info.onEnd(); // リザルト画面から見返したときは、リザルトへ戻る
 }
 // リザルト画面から見返しているときは、画面をタップ（クリック）すると飛ばしてリザルトへ戻る（試合中のスキップは今までどおり）
-$('replayUI').addEventListener('pointerdown', () => { if (replay && game.state === 'over') endReplay(); });
+$('replayUI').addEventListener('pointerdown', () => { if (replay && game.state === 'over') endReplaySoon(); });
 function setDigest(on) { game.digest = on; try { localStorage.setItem('sv_digest', on ? '1' : '0'); } catch (e) {} const b = document.getElementById('btnDigest'); if (b) b.innerHTML = `ダイジェスト：${on ? 'ON' : 'OFF'}<small>いいプレーをリプレイ</small>`; if (b) b.classList.toggle('on', on); }
 
 // ================= 入力 =================
@@ -8994,7 +9051,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 function lockMouse() { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 const keys = {};
 addEventListener('keydown', e => {
-  if (replay) { e.preventDefault(); endReplay(); return; } // リプレイはどのキーでもスキップ
+  if (replay) { e.preventDefault(); endReplaySoon(); return; } // リプレイはどのキーでもスキップ
   if (game.tutHold) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); tutResume(); return; } if (e.code !== 'KeyN' && e.code !== 'KeyH') return; }
   if (game.tut && game.tut.auto && e.code !== 'KeyN' && e.code !== 'KeyH' && e.code !== 'Escape') return; // お手本の間は見るだけ // チュートリアルの案内で止まっている間
   keys[e.code] = true;
@@ -9031,7 +9088,7 @@ addEventListener('mousemove', e => {
   me.pitch = clamp(me.pitch - e.movementY * 0.0022, -1.2, 1.45);
 });
 canvas.addEventListener('mousedown', e => {
-  if (replay) { endReplay(); return; }
+  if (replay) { endReplaySoon(); return; }
   if (game.state !== 'play') return;
   if (document.pointerLockElement === canvas && game.tutHold) { tutResume(); return; }
   if (game.tut && game.tut.auto) return; // お手本の間は見るだけ // チュートリアルの案内で止まっている：クリックで再開
