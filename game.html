@@ -1435,7 +1435,7 @@ function poseBody(g) {
   if (!window.__noDiveAim && g.userData.dive) diveAim(g, M);
   if (!window.__noFootAim && !g.userData.ju && rally.boChase && rally.boChase.g === g && rally.boChase.foot && rally.boChase.P) footAim(g, M, rally.boChase); // 走って入って両腕：面をボールの真下へ（2026-12-13）
   if (!window.__noBackAim && g.userData.bk) backAim(g, M);
-  if (!window.__noRunLook && g.userData.look) headLook(g, M); // ボールを目で追う（2026-12-13） // 背中向きのアンダー：組んだ腕を持ち上げてボールへ（2026-12-13）
+  if (!window.__noRunLook && g.userData.runLook) headLook(g, M); // ボールを目で追う（2026-12-13） // 背中向きのアンダー：組んだ腕を持ち上げてボールへ（2026-12-13）
   if (!window.__noJuAim && g.userData.ju) juAim(g, M); // 前を向いて跳んでアンダー：伸ばした腕の面をボールへ（2026-12-12）
   if (!window.__noJuAim && g.userData.ju && !window.__noFootAim && rally.boChase && rally.boChase.g === g && rally.boChase.foot) footAim(g, M, { P: g.userData.ju.B, tc: g.userData.ju.tc }, true); // 跳んだあとの残りを、体ごと合わせ直す（2026-12-13）
   if (!window.__noArmClear) armClear(M);
@@ -2875,7 +2875,7 @@ function backAim(g, M) {
 }
 // 首をボールの方へ回す（走りながらの背中向き。経験者 2026-12-13「ボールの位置を目で追いながら」）。顔の向き＝頭の骨の、立った形での体の前（+z）
 function headLook(g, M) {
-  const lk = g.userData.look; if (!lk || now > lk.t1) { g.userData.look = null; return; }
+  const lk = g.userData.runLook; if (!lk || !(now <= lk.t1)) { g.userData.runLook = null; return; }
   const m = M.map, rest = BODY.rest; if (!m.head || !m.neck_01 || !rest.head) return;
   const w = clamp((lk.t1 - now) / 0.25, 0, 1); M.holder.updateWorldMatrix(true, true);
   const hq = M.holder.getWorldQuaternion(new THREE.Quaternion()), Fb = new V3(0, 0, 1).applyQuaternion(hq), Ub = new V3(0, 1, 0).applyQuaternion(hq), Lb = new V3(1, 0, 0).applyQuaternion(hq);
@@ -6394,7 +6394,7 @@ function blockOutChase(Q, L, tf, side, onEnd, opt = {}) {
   const b = best, tc = now + b.t, bg = b.h ? b.h.pos : b.g.position;
   const u = b.face === 'diag' ? juFace(b.ds, net) : b.face === 'net' ? new V3(0, 0, net) : new V3(b.P.x - bg.x, 0, b.P.z - bg.z).normalize(); // 触れるときに体が向く向き
   rally.boChase = { g: b.g, S: b.S, face: b.face, tc, u, foot: b.key === 'foot', diag: !!b.diag, runThru: !!b.runThru, P: b.P ? b.P.clone() : null };
-  if (b.runThru) b.g.userData.look = { t1: tc + 0.8 }; // 走りながらの背中向き：ボールを目で追う（headLook）
+  if (b.runThru) b.g.userData.runLook = { t1: tc + 0.8 }; // 走りながらの背中向き：ボールを目で追う（headLook）
   if (b.key === 'dive') later(Math.max(0, b.t - (b.pc ? PC_T : 0.26) - 0.01), () => { if (rally.boChase && rally.boChase.g === b.g) startDive(b.g, b.P, tc, false, 0, b.pc ? 'pancake' : b.one != null ? 'one' : null, b.one); });
   else if (b.key === 'foot') later(Math.max(0, b.t - (RCK.recv_c_hi.contact || 0.5) - 0.01), () => { // 走って入る：両腕で受けるレシーブの動き（手を組み、前腕の所でボールを捉える。立つ位置の前後は recvClip が合わせる）
     const c = rally.boChase; if (!c || c.g !== b.g) return;
