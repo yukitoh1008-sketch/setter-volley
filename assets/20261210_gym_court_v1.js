@@ -574,11 +574,12 @@ export function buildGym(THREE, opts = {}) {
     ];
     const tgt = new THREE.Vector3(), a = new THREE.Vector3(), b2 = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3(), toC = new THREE.Vector3(), mid = new THREE.Vector3();
     const mtx = new THREE.Matrix4(), qd = new THREE.Quaternion(), sc3 = new THREE.Vector3(), cA = new THREE.Color(), cB = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
-    let burstT = 99, lastCheer = 0;
+    let burstT = 99, lastCheer = 0, rk = 0; // rk：ラリー中の度合い（0＝点の間の演出、1＝ラリー中：観客席だけを照らす。林さん 2026-12-14）
     const ss = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
     fx = (t, dt, cheerNow) => {
       const cam = opts.camera; if (!cam) return;
-      if (cheerNow - lastCheer > 0.25) burstT = 0; lastCheer = cheerNow; burstT += dt;
+      rk += ((opts.rally && opts.rally() ? 1 : 0) - rk) * (1 - Math.exp(-dt * 8));
+      if (cheerNow - lastCheer > 0.25 && rk < 0.5) burstT = 0; lastCheer = cheerNow; burstT += dt; // ラリー中に沸いても、まん中に集まらない
       const SEG = 8, mi = Math.floor(t / SEG), f = ss((t - mi * SEG) / 1.5), m0 = MODES[(mi + 3) % 4], m1 = MODES[mi % 4];
       const p0 = PAL[(mi + 3) % 4], p1 = PAL[mi % 4];
       // 点が入ったとき：0〜0.7秒でまん中へ集まる → 白く光る → 2.4秒までに観客席へ開く
@@ -586,6 +587,7 @@ export function buildGym(THREE, opts = {}) {
       const flash = burstT < 1.6 ? Math.max(0, 1 - Math.abs(burstT - 0.8) / 0.5) : 0;
       FIX.forEach((F, i) => {
         a.fromArray(m0(F.s, F.k, t)); b2.fromArray(m1(F.s, F.k, t)); tgt.lerpVectors(a, b2, f);
+        if (rk > 0.001) { a.fromArray(MODES[3](F.s, F.k, t)); tgt.lerp(a, rk); } // ラリー中は観客席を照らす
         if (bIn > 0) { // 集まる → 開く
           const ang = (i / N) * Math.PI * 2, open = ss((burstT - 0.75) / 0.9);
           a.set(Math.cos(ang) * 0.8, 0, Math.sin(ang) * 0.8); b2.set(Math.cos(ang) * 22, 7, Math.sin(ang) * 28);
@@ -594,7 +596,7 @@ export function buildGym(THREE, opts = {}) {
         F.cur.lerp(tgt, 1 - Math.exp(-dt * 6)); // 照明の首は少し遅れてついてくる
         dir.subVectors(F.cur, F.p); const L = dir.length(); dir.multiplyScalar(1 / L);
         cA.set(p0[(F.k + (F.s > 0 ? 1 : 0)) % 2]); cB.set(p1[(F.k + (F.s > 0 ? 1 : 0)) % 2]); F.col.copy(cA).lerp(cB, f).lerp(WHITE, Math.min(1, flash + gather * 0.6 * bIn));
-        const inten = (0.55 + cheerNow * 0.6 + flash * 1.0) * (CFG.beamK ?? 1);
+        const inten = (0.55 + cheerNow * 0.6 + flash * 1.0) * (CFG.beamK ?? 1) * (1 - 0.6 * rk); // ラリー中は暗く
         // 帯：軸のまわりでカメラの方へ回した板。正面から見る向きでは薄く
         mid.copy(F.p).addScaledVector(dir, L / 2); toC.subVectors(cam.position, mid).normalize();
         side.crossVectors(dir, toC); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); nrm.crossVectors(side, dir);

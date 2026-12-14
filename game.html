@@ -759,6 +759,51 @@
   .clubCd.uni .ed{position:absolute;right:10px;top:8px;font-size:12px;padding:2px 8px;border:1px solid rgba(201,164,92,.6);border-radius:3px;color:#e2c487}
   #clubMake .cmArmC{display:inline-flex;gap:inherit;margin-left:14px;flex-wrap:wrap} /* どちらの腕と色を1行に */
   @media (max-height:450px){ .clubCd.uni{gap:2px} .clubCd.uni .uniBar{height:5px;margin-top:2px} .clubCd.uni .ed{font-size:10px;padding:1px 6px;top:4px;right:6px} }
+  /* ===== スキルツリーを華やかに（経験者 2026-12-14） ===== */
+  .skTabs{border-bottom:none;gap:5px}
+  .skTabs button{background:linear-gradient(180deg,#1d2335,#141927);border-color:color-mix(in srgb,var(--bc) 35%,#3a4562);color:#c9d2e6;padding-left:9px}
+  .skTabs button::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bc);margin-right:6px;vertical-align:1px;box-shadow:0 0 6px var(--bc)}
+  .skTabs button.on{background:linear-gradient(180deg,var(--bc),color-mix(in srgb,var(--bc) 45%,#000));border-color:var(--bc);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);box-shadow:0 -2px 16px -2px var(--bc)}
+  .skTabs button.on::before{background:#fff;box-shadow:0 0 8px #fff} .skTabs button.on small{color:rgba(255,255,255,.85)}
+  .skTabs button.can::after{background:var(--bc);box-shadow:0 0 8px var(--bc)}
+  .skTree{border:1px solid color-mix(in srgb,var(--bc) 40%,#2c3346);border-top:2px solid var(--bc);box-shadow:inset 0 14px 40px -24px var(--bc);
+    background:radial-gradient(ellipse 70% 55% at 50% -8%,color-mix(in srgb,var(--bc) 28%,transparent),transparent 70%),
+      repeating-linear-gradient(120deg,rgba(255,255,255,.022) 0 1px,transparent 1px 22px),
+      linear-gradient(90deg,rgba(9,11,17,.97) 0%,rgba(9,11,17,.9) 40%,rgba(9,11,17,.7) 75%,rgba(9,11,17,.58) 100%),
+      var(--ph) right -4% top 28%/auto 135% no-repeat,#0b0e16}
+  .skCanvas>svg path{stroke:#273047}
+  .skCanvas>svg path.lit{stroke:var(--bc);opacity:.85}
+  .skCanvas>svg path.got{stroke:var(--bc);stroke-width:4;filter:drop-shadow(0 0 4px var(--bc))}
+  .skCanvas>svg path.pulse{stroke:#fff;stroke-width:3;stroke-dasharray:6 140;stroke-linecap:round;animation:skPulse 2.4s linear infinite;filter:drop-shadow(0 0 4px #fff)}
+  @keyframes skPulse{from{stroke-dashoffset:146}to{stroke-dashoffset:0}}
+  .skN .ic{background:radial-gradient(circle at 50% 32%,#252c40,#0d111b 78%);border-color:#323b55;box-shadow:inset 0 2px 5px rgba(255,255,255,.06),0 4px 10px rgba(0,0,0,.65)}
+  .skN.got{color:color-mix(in srgb,var(--bc) 45%,#fff);font-weight:bold}
+  .skN.got .ic{background:radial-gradient(circle at 34% 26%,#fff 0,color-mix(in srgb,var(--bc) 55%,#fff) 16%,var(--bc) 52%,color-mix(in srgb,var(--bc) 45%,#000) 100%);
+    border-color:color-mix(in srgb,var(--bc) 35%,#fff);color:#151008;box-shadow:0 0 14px var(--bc),0 0 34px -6px var(--bc),inset 0 -5px 9px rgba(0,0,0,.3)}
+  .skN.got .ic::after{content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 62%,color-mix(in srgb,var(--bc) 40%,#fff) 82%,transparent 100%);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));animation:skSpin 3.2s linear infinite}
+  .skN.can{color:#fff}
+  .skN.can .ic{border-color:var(--bc);color:var(--bc);background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--bc) 24%,#1a1f2c),#0d111b 80%);animation:skGlow2 1.6s ease-in-out infinite}
+  .skN.can .ic::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--bc) 80%,transparent);pointer-events:none;animation:skSpin 7s linear infinite}
+  .skN.can .cost{background:var(--bc);color:#111;border-color:#fff;font-weight:bold;box-shadow:0 0 8px var(--bc)}
+  @keyframes skGlow2{0%,100%{box-shadow:0 0 4px -2px var(--bc),0 4px 10px rgba(0,0,0,.65)}50%{box-shadow:0 0 22px 2px var(--bc),0 4px 10px rgba(0,0,0,.65)}}
+  @keyframes skSpin{to{transform:rotate(360deg)}}
+  .skN.root .ic::before{content:"";position:absolute;inset:-18px;border-radius:50%;pointer-events:none;z-index:-1;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--bc) 55%,transparent) 0 5deg,transparent 5deg 18deg);
+    -webkit-mask:radial-gradient(circle,transparent 45%,#000 55%,transparent 72%);mask:radial-gradient(circle,transparent 45%,#000 55%,transparent 72%);animation:skSpin 24s linear infinite}
+  .skN.lv .ic,.skN.req .ic{filter:saturate(.5) brightness(.85)} .skN.pts .ic{border-color:color-mix(in srgb,var(--bc) 35%,#3a3f50);color:color-mix(in srgb,var(--bc) 55%,#8a8f9e)}
+  .skN.sel .ic{outline:2px solid #fff;outline-offset:5px}
+  .skN.just .ic{animation:skPop .55s cubic-bezier(.2,1.7,.4,1)}
+  .skN .ic .burst{position:absolute;inset:0;border-radius:50%;border:3px solid var(--bc);pointer-events:none;animation:skBurst .8s ease-out forwards}
+  .skN .ic .spark{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;pointer-events:none;
+    box-shadow:0 -34px var(--bc),24px -24px #fff,34px 0 var(--bc),24px 24px #fff,0 34px var(--bc),-24px 24px #fff,-34px 0 var(--bc),-24px -24px #fff;animation:skSpark .75s ease-out forwards}
+  @keyframes skPop{0%{transform:scale(.6)}60%{transform:scale(1.22)}100%{transform:scale(1)}}
+  @keyframes skBurst{from{transform:scale(1);opacity:1}to{transform:scale(2.8);opacity:0}}
+  @keyframes skSpark{from{transform:scale(.35);opacity:1}to{transform:scale(1.5);opacity:0}}
+  .ptBox.has .ptN{display:inline-block;min-width:30px;height:30px;line-height:30px;padding:0 4px;box-sizing:border-box;text-align:center;border-radius:15px;font-size:18px;color:#2a1a00;
+    background:radial-gradient(circle at 35% 28%,#fff6cf,#f0b84a 55%,#8a6420);box-shadow:0 0 14px rgba(240,184,74,.85);animation:skCoin 1.8s ease-in-out infinite}
+  @keyframes skCoin{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @media (max-height:520px){ .skN.root .ic::before{inset:-12px} .skN.can .ic::after{inset:-6px} .ptBox.has .ptN{min-width:24px;height:24px;line-height:24px;font-size:14px} }
+  @media (prefers-reduced-motion:reduce){ .skN .ic,.skN .ic::after,.skN .ic::before,.skCanvas>svg path,.ptBox .ptN{animation:none!important} }
 </style>
 <script src="assets/player_body_v3.js"></script>
 <script src="assets/setter_anims_v1.js?v=20261206c"></script>
@@ -1180,8 +1225,10 @@ function loadVenue(k) {
   if (k === 'arena') return ARENA ? Promise.resolve(ARENA) : import('./assets/20261209_arena_court_v2.js?v=20261211').then(m => {
     if (!ARENA) { ARENA = m.buildArena(THREE, { mobile: IS_TOUCH, netH: NET_H }); ARENA.crowdVol = 1; ARENA.group.visible = false; scene.add(ARENA.group); } return ARENA; });
   if (GYMS[k]) return Promise.resolve(GYMS[k]);
-  return Promise.all([import('./assets/20261210_gym_court_v1.js?v=33'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]).then(([m, L, BU]) => {
-    if (!GYMS[k]) { const V = GYMS[k] = m.buildGym(THREE, { kind: k, mobile: IS_TOUCH, netH: NET_H, camera, GLTFLoader: L.GLTFLoader, mergeGeometries: BU.mergeGeometries,
+  return Promise.all([import('./assets/20261210_gym_court_v1.js?v=34'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]).then(([m, L, BU]) => {
+    if (!GYMS[k]) { const V = GYMS[k] = m.buildGym(THREE, { kind: k, mobile: IS_TOUCH, netH: NET_H, camera,
+      rally: () => game.state === 'play' && !replay && !['prep', 'over'].includes(rally.phase), /* ラリー中はスポットライトを観客席へ（経験者 2026-12-14） */
+      GLTFLoader: L.GLTFLoader, mergeGeometries: BU.mergeGeometries,
       names: () => ({ us: (UNI && UNI.team) || 'われらのクラブ', opp: game.team ? game.team.short : '町のクラブ', // 世界大会の掲示板はアルファベット（経験者 2026-12-10）。自分で付けたチーム名が英字ならそのまま
         usEn: (UNI && UNI.team && /^[\x20-\x7e]+$/.test(UNI.team)) ? UNI.team.toUpperCase() : 'OUR CLUB', oppEn: (game.team && game.team.en) || 'GUEST' }),
       score: () => { const sc = game.score || { us: 0, opp: 0 }, st = game.sets || { us: 0, opp: 0 }, to = game.timeouts || {}; // 電光掲示板に出すもの（2026-12-10 掲示板 v2）
@@ -4752,6 +4799,11 @@ function skLayout(list, br) {
   for (const s of L) place(s, 0);
   return { pos, cols: Math.max(1, ...Object.values(pos).map(p => p.x + 1)), rows: 1 + Math.max(0, ...Object.values(pos).map(p => p.y)), L };
 }
+// 枝の色（経験者 2026-12-14「スキルツリーをもっと華やかにしたい」）
+const SK_BR_COL = { '配球': '#f0b84a', 'トス技術': '#4fc8f5', 'ツー': '#c58cff', 'フットワーク': '#5fd68f', 'サーブ': '#ff7a59', 'ディフェンス': '#5d8dff',
+  '攻撃': '#ff5c7a', 'レシーブ': '#45d6c6', 'ブロック': '#a7b0ff', 'ディグ': '#3fb8ff', 'つなぎ': '#ffd166', '2段トス': '#f4a261' };
+const skBrCol = br => SK_BR_COL[br] || '#e2c487';
+let skJust = null; // いま取ったスキル（取った瞬間の演出に使う）
 function skTreeHtml(pid, br, box = null) {
   const list = skList(pid), { pos, cols, rows, L } = skLayout(list, br), PAD = 12;
   // 枝全体が、ツリーの枠に入る大きさにする（入らないときは最小の大きさでスクロール）。box＝枠の幅と高さ
@@ -4765,15 +4817,15 @@ function skTreeHtml(pid, br, box = null) {
     const p = pos[s.id], par = s.req[0] && pos[s.req[0]]; if (!par) continue;
     const st = skState(pid, s), lit = skHas(pid, s.req[0]) ? (st === 'got' ? 'got' : 'lit') : '';
     const x1 = cx(par), y1 = cy(par) + N / 2 + (par.s.name.length > 9 ? 26 : 15), x2 = cx(p), y2 = cy(p) - N / 2 - 2, ym = y2 - Math.min(10, (y2 - y1) / 2); // 名前の下から出して、子の少し上で横へ
-    lines += `<path class="${lit}" d="M${x1} ${y1} V${ym} H${x2} V${y2}"/>`;
+    lines += `<path class="${lit}" d="M${x1} ${y1} V${ym} H${x2} V${y2}"/>` + (lit === 'got' ? `<path class="pulse" d="M${x1} ${y1} V${ym} H${x2} V${y2}"/>` : ''); // 取った線には光の粒を流す
   }
   const nodes = L.map(s => {
     const p = pos[s.id], st = skState(pid, s);
-    return `<button class="skN ${st}${clubNode === s.id ? ' sel' : ''}${pid === 'me' && s.id === 'par' && CLUB.me.guide === 'skill' ? ' guideHot' : ''}" data-clubn="${s.id}" style="left:${cx(p) - CW / 2}px;top:${cy(p) - N / 2}px;width:${CW}px">`
-      + `<span class="ic" style="width:${N}px;height:${N}px">${skPicto(s.id)}${s.cost && st !== 'got' ? `<i class="cost">${s.cost}</i>` : ''}${st === 'lv' ? `<i class="lock lvl">Lv${s.lv}</i>` : st === 'req' ? '<i class="lock">🔒</i>' : ''}</span>`
+    return `<button class="skN ${st}${s.cost ? '' : ' root'}${skJust === s.id ? ' just' : ''}${clubNode === s.id ? ' sel' : ''}${pid === 'me' && s.id === 'par' && CLUB.me.guide === 'skill' ? ' guideHot' : ''}" data-clubn="${s.id}" style="left:${cx(p) - CW / 2}px;top:${cy(p) - N / 2}px;width:${CW}px">`
+      + `<span class="ic" style="width:${N}px;height:${N}px">${skJust === s.id ? '<i class="burst"></i><i class="spark"></i>' : ''}${skPicto(s.id)}${s.cost && st !== 'got' ? `<i class="cost">${s.cost}</i>` : ''}${st === 'lv' ? `<i class="lock lvl">Lv${s.lv}</i>` : st === 'req' ? '<i class="lock">🔒</i>' : ''}</span>`
       + `<span class="nm">${s.name.replace(/^ツー：/, '')}</span></button>`;
   }).join('');
-  return `<div class="skTree"><div class="skCanvas" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${lines}</svg>${nodes}</div></div>`;
+  return `<div class="skTree" style="--bc:${skBrCol(br)};--ph:url(assets/card_v1/${pid}.jpg?v=4)"><div class="skCanvas" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${lines}</svg>${nodes}</div></div>`;
 }
 // ===== クラブの「ユニフォーム」（経験者 2026-12-10「ユニフォーム作ろう」） =====
 const uniBtn = () => `<button class="clubP uniP${clubSel === 'uni' ? ' on' : ''}" data-clubp="uni"><b>ユニフォーム</b><span class="uniSw" style="background:linear-gradient(90deg,${uniCombo().base} 60%,${uniCombo().acc} 60% 85%,${uniCombo().third} 85%)"></span></button>`;
@@ -4862,8 +4914,8 @@ function renderClub() {
   let h = `<div class="clubHd"><button class="sub" data-clubback="1">← 選手</button><b class="nm">${skName(clubSel)}</b><span class="lv">Lv${p.lv}</span>`
     + `<span class="lvBar" title="${p.lv < LV_MAX ? '次のLvまで ' + (expNext(p.lv) - p.exp) : '最高'}"><i style="width:${w}%"></i></span>`
     + (clubSel === 'me' ? `<button class="sub${CLUB.me.no ? '' : ' hot'}" data-clubno="1">${CLUB.me.no ? '✎ 背番号' : '背番号を決める'}</button>` : '')
-    + `<span class="sp"></span><span class="ptBox">ポイント <b class="ptN">${left}</b></span><button class="sub" data-clubreset="1"${p.sk.length ? '' : ' disabled'}>ツリーを戻す</button></div>`
-    + `<div class="clubMsg"></div>${clubSel === 'me' ? guideBarHtml('tree') : ''}<div class="skTabs">${brs.map(b => `<button class="${b === br ? 'on' : ''}${canIn(b) ? ' can' : ''}" data-clubbr="${b}">${b}<small>${cnt(b)}</small></button>`).join('')}</div>`
+    + `<span class="sp"></span><span class="ptBox${left > 0 ? ' has' : ''}">ポイント <b class="ptN">${left}</b></span><button class="sub" data-clubreset="1"${p.sk.length ? '' : ' disabled'}>ツリーを戻す</button></div>`
+    + `<div class="clubMsg"></div>${clubSel === 'me' ? guideBarHtml('tree') : ''}<div class="skTabs">${brs.map(b => `<button class="${b === br ? 'on' : ''}${canIn(b) ? ' can' : ''}" data-clubbr="${b}" style="--bc:${skBrCol(b)}">${b}<small>${cnt(b)}</small></button>`).join('')}</div>`
     + skTreeHtml(clubSel, br);
   const s = list.find(x => x.id === clubNode && x.br === br), D = clubSel === 'me' ? SK_DESC_ME : SK_DESC_MATE;
   if (s) { // 押したスキルの説明は、ツリーの上に小窓で出す
@@ -4890,7 +4942,7 @@ document.addEventListener('click', e => {
     if (!(n >= 1 && n <= 99)) flashClub('1〜99の数字で決めてね');
     else if (who) flashClub(`#${n}は${MATE_NAME[who]}の番号。ほかの番号にしよう`);
     else { CLUB.me.no = n; saveClub(); applyUni(); flashClub(`あなたの背番号は #${n}`); } }
-  else if (d.clubtake) { if (skTake(clubSel, d.clubtake)) SND.tick(); } // 配球のスキルは、取ったあと作戦ボードで入れる（説明の欄に出す）
+  else if (d.clubtake) { if (skTake(clubSel, d.clubtake)) { SND.tick(); try { SND.chime(true); } catch (e) {} skJust = d.clubtake; setTimeout(() => { if (skJust === d.clubtake) skJust = null; }, 900); } } // 取った瞬間の演出（skJust） // 配球のスキルは、取ったあと作戦ボードで入れる（説明の欄に出す）
   else if (d.clubreset) { if (!confirm(`${skName(clubSel)}のスキルを全部戻して、ポイントを返します。よろしいですか？（取り直しはいつでもできる）`)) return; skPlayer(clubSel).sk = []; saveClub(); clubNode = null; }
   else if (d.clubnew) { if (!confirm('クラブを最初からにします。全員のレベル・経験値・スキルが消えて、戻せません。よろしいですか？（試合の記録とリーグは消えない）')) return; CLUB = newClub(); saveClub(); clubSel = 'me'; clubNode = null; clubView = 'list'; }
   renderClub();
@@ -5479,15 +5531,85 @@ function wallHitT(sg) {
   }
   return null;
 }
+// ---- 観客席（経験者 2026-12-14「観客席にボールが入るようにしてほしい」） ----
+// その場所の観客席の床（段の上）の高さ。観客席でなければ -1、観客席の後ろの壁（会場の外）なら 99
+const stepY = (d, D, y0, H, rows) => d < 0 ? -1 : d >= rows * D ? 99 : y0 + Math.floor(d / D) * H;
+function standY(x, z) {
+  if (!arenaOn || !venueKind) return null; // 近未来コート：今までの見えない壁
+  const ax = Math.abs(x), az = Math.abs(z);
+  switch (venueKind) {
+    case 'arena': { // 横は x=11.2m から15段（スマホは11段）、奥は z=17.2m から12段（9段）。1段 0.85m・0.42m、最前列 1.15m
+      const sr = IS_TOUCH ? 11 : 15, er = IS_TOUCH ? 9 : 12;
+      const s = az <= 17.2 ? stepY(ax - 11.2, 0.85, 1.15, 0.42, sr) : -1, e = ax <= 11.2 + sr * 0.85 ? stepY(az - 17.2, 0.85, 1.15, 0.42, er) : (az > 17.2 ? 99 : -1);
+      return Math.max(s, e); }
+    case 'gym': // 市民体育館：両側の2階（x=±15.2m より外・高さ4.5m）。壁は x=±17m・z=±21m
+      return ax > 16.9 || az > 20.3 ? 99 : ax >= 15.2 ? 4.5 : -1;
+    case 'pref': // 県立体育館：左（−x）に固定席8段（x=−13m から・高さ3.2m）、右の2階（x=18.5m より外・5.0m）。壁は x=±20m・z=±24m
+      if (ax > 19.9 || az > 23.9) return 99;
+      return x <= -13 ? stepY(-13 - x, 0.85, 3.2, 0.42, 8) : x <= -10.06 ? 3.2 : x >= 18.5 ? 5.0 : -1;
+    case 'reg': // 2部：両側に12段（|x|=13m から・1.6m、|z|≤21m）。壁は x=±24m・z=±26m
+      if (ax > 23.9 || az > 25.9) return 99;
+      return az <= 21 ? stepY(ax - 13, 0.85, 1.6, 0.45, 12) : -1;
+    case 'top': case 'world': { // 丸く囲む2層（角の丸い四角。下の層・上の層。間は通路）
+      const B = venueKind === 'top' ? { X0: 13, Z0: 20, R: 6, t1: 14, t2: [14, 18, 9.6] } : { X0: 14, Z0: 22, R: 7, t1: 16, t2: [16, 22, 10.5] };
+      const cx = B.X0 - B.R, cz = B.Z0 - B.R, qx = ax - cx, qz = az - cz;
+      const d = (qx > 0 && qz > 0 ? Math.hypot(qx, qz) : Math.max(qx, qz)) - B.R;
+      if (d < 0) return -1;
+      if (d < B.t1 * 0.85) return 1.6 + Math.floor(d / 0.85) * 0.45;
+      if (d < B.t2[0]) return 1.6 + (B.t1 - 1) * 0.45;                           // 下の層と上の層の間の通路
+      return stepY(d - B.t2[0], 0.8, B.t2[2], 0.55, B.t2[1]); }
+  }
+  return null;
+}
+// 弾んだ球が、観客席・壁に当たる時刻と種類。{ t, kind: 'wall'（跳ね返る）| 'stand'（観客席に入る）, ax: 'x'|'z'（跳ね返る向き） }
+function standHitT(sg) {
+  if (standY(0, 0) == null) { const t = wallHitT(sg); return t == null ? null : { t, kind: 'wall', ax: null }; } // 近未来コート
+  let prev = posAt(sg, 0);
+  for (let t = 0.02; t <= sg.dur + 1e-6; t += 0.02) {
+    const q = posAt(sg, Math.min(t, sg.dur)), y = standY(q.x, q.z);
+    if (y >= 0 && q.y - BALL_R < y) {
+      let a = t - 0.02, b = Math.min(t, sg.dur); // 当たった時刻をしぼる
+      for (let i = 0; i < 8; i++) { const m = (a + b) / 2, r = posAt(sg, m), ym = standY(r.x, r.z); if (ym >= 0 && r.y - BALL_R < ym) b = m; else a = m; }
+      const r = posAt(sg, a), y0 = standY(r.x, r.z), vy = velAt(sg, b).y;
+      // 段の上に上から落ちた → 観客席に入った。前の面（最前列の下・2階の下・後ろの壁）に横から当たった → 跳ね返る
+      const top = y < 99 && vy < 0 && r.y - BALL_R >= y - 0.3 && y0 < y + 0.3;
+      const ax = standY(q.x, prev.z) > standY(prev.x, q.z) ? 'x' : 'z';
+      return { t: a, kind: top ? 'stand' : 'wall', ax };
+    }
+    prev = q;
+  }
+  return null;
+}
+// 横（sx の向き）の、z の所にある観客席の段の上の1点（最前列から 0.5〜4m 奥）。観客席が無ければ null
+function seatSpot(sx, z) {
+  if (standY(0, 0) == null) return null;
+  for (let x = 9; x < 40; x += 0.1) { const y = standY(sx * x, z); if (y >= 99) return null; if (y >= 0) {
+    const x2 = x + 0.5 + Math.random() * 3.5, y2 = standY(sx * x2, z); if (y2 < 0 || y2 >= 99) return new V3(sx * (x + 0.3), standY(sx * (x + 0.3), z) + BALL_R, z);
+    return new V3(sx * x2, y2 + BALL_R, z); } }
+  return null;
+}
+// 観客席に入った球：座席や人に当たって勢いが消え、弱く1〜2回はねて止まる。最初の1回だけ観客が「おおっ」と沸く
+function intoStands(q, w, k) {
+  SND.thud(Math.min(0.5, Math.max(0.08, Math.abs(w.y) / 14)), q.clone());
+  if (k === 0 && arenaOn && VENUE) { const cs = arenaSound(); if (cs && cs.buffers && cs.buffers.ooh) cs.ooh(); VENUE.cheer(0.4); }
+  if (k >= 2 || Math.abs(w.y) < 2) return; // 止まる
+  const nv = new V3(w.x * 0.25 + (Math.random() - 0.5) * 0.6, Math.abs(w.y) * 0.3, w.z * 0.25 + (Math.random() - 0.5) * 0.6); // 見た目だけのぶれなので、ゲームの乱数は使わない（試合の流れを変えない）
+  const sg = mkSeg(q, nv); sg.dur = tFloor(q, nv);
+  const hit = standHitT(sg); if (!hit) return; // 念のため（観客席の上なら必ず段に当たる）
+  launch(q, nv, hit.t, () => { const s = ball.last, w2 = velAt(s, s.dur); intoStands(ball.pos.clone(), w2, k + 1); });
+}
 function flyBounce(p, v, n, walls = 0) {
   v.spin = null; // 弾んだあとの球の回転は小さいので、曲がり（マグヌス）は付けない
   const tf = tFloor(p, v), sg = mkSeg(p, v); sg.dur = tf;
-  const tw = walls < 3 ? wallHitT(sg) : null;
-  if (tw != null) {
+  const hit = walls < 3 ? standHitT(sg) : null, tw = hit ? hit.t : null;
+  if (hit && hit.kind === 'stand') {
+    launch(p, v, tw, () => { const s = ball.last, w = velAt(s, s.dur); intoStands(ball.pos.clone(), w, 0); });
+  } else if (tw != null) {
     launch(p, v, tw, () => {
       const s = ball.last, w = velAt(s, s.dur), q = ball.pos.clone();
       const nv = new V3(w.x * 0.8, w.y * 0.8, w.z * 0.8);
-      if (Math.abs(q.x) >= WALL_X - 0.01) { nv.x = -w.x * 0.6; q.x = Math.sign(q.x) * (WALL_X - 0.02); }
+      if (hit.ax) { if (hit.ax === 'x') nv.x = -w.x * 0.6; else nv.z = -w.z * 0.6; } // 観客席の前の面・会場の壁（当たる少し手前の位置から返す）
+      else if (Math.abs(q.x) >= WALL_X - 0.01) { nv.x = -w.x * 0.6; q.x = Math.sign(q.x) * (WALL_X - 0.02); }
       else { nv.z = -w.z * 0.6; q.z = Math.sign(q.z) * (WALL_Z - 0.02); }
       SND.thud(Math.min(0.9, Math.max(0.1, Math.hypot(w.x, w.z) / 14)), q.clone()); // 壁に当たる「ドン」
       flyBounce(q, nv, n, walls + 1);
@@ -6616,7 +6738,9 @@ function blockOutFly(P, blockSide, onEnd) {
       rally.boKind = kind;
       if (kind === 'antenna') { antennaHit(Q, blockSide, onEnd, null, 0.18); return; } // 外側の手から横へはじかれて、アンテナに当たる
       if (kind === 'wipe') { const L = new V3(sx * rand(5.2, 6.8), BALL_R, blockSide * rand(0.3, 1.6)), tf = rand(0.35, 0.5); launch(Q, velTo(Q, L, tf), tf, fin); return; } // ネットに沿って横へ吹っ飛ぶ
-      if (kind === 'high') { const L = new V3(sx * rand(7.5, 9.5), BALL_R, blockSide * rand(2, 8)), tf = rand(2.6, 3.0); launch(Q, velTo(Q, L, tf), tf, fin); return; } // 天井・観客席まで高く舞う
+      if (kind === 'high') { const L = new V3(sx * rand(7.5, 9.5), BALL_R, blockSide * rand(2, 8)), tf = rand(2.6, 3.0);
+        const S = seatSpot(sx, L.z); if (S) { launch(Q, velTo(Q, S, tf), tf, () => { const s = ball.last, w = velAt(s, s.dur); intoStands(ball.pos.clone(), w, 0); onEnd(); }); return; } // 観客席へ落ちる（経験者 2026-12-14）
+        launch(Q, velTo(Q, L, tf), tf, fin); return; } // 天井・観客席まで高く舞う
       if (kind === 'back') { // 打った側のコートへ跳ね返って外へ。外へ出れば打った側の点なので、誰も追わない（経験者 2026-12-14「なぜか相手がとってる」）
         const as = -blockSide, L = new V3(clamp(P.x + rand(-2.5, 2.5), -7, 7), BALL_R, as * rand(9.8, 12)), tf = rand(1.4, 1.9);
         launch(Q, velTo(Q, L, tf), tf, fin); return;
@@ -10744,7 +10868,8 @@ addEventListener('pointerup', e => { const d = layEdit && layEdit.drag; if (!d |
 addEventListener('touchstart', e => { if (layEdit && LAYOUT_ITEMS.some(([id]) => $(id) && $(id).contains(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true, passive: false });
 // パソコンはホイールでも大きさを変えられる
 addEventListener('wheel', e => { if (!layEdit) return; const L = layoutOf(layEdit.sel); L.s = clamp(Math.round((L.s - Math.sign(e.deltaY) * 0.05) * 100) / 100, 0.6, 1.6); applyLayout(); saveLayout(); renderLayBar(); }, { passive: true });
-window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, ballNudge: () => ballNudge(), oppPassToSetter: (...a) => oppPassToSetter(...a), doPass: (...a) => doPass(...a), // 点検用（パンケーキのポップ 2026-12-14）
+window.__vb = { goScreen, get bgm() { return bgmNow ? bgmNow.k : null; }, get bgmWant() { return bgmWant; }, get screenNow() { return screenNow; }, loadRecords, standY: (x, z) => standY(x, z), flyBounce: (p, v) => flyBounce(p, v, 0), useVenue: k => useVenue(k), get venueKind() { return venueKind; }, // 点検用（観客席 2026-12-14）
+  ballNudge: () => ballNudge(), oppPassToSetter: (...a) => oppPassToSetter(...a), doPass: (...a) => doPass(...a), // 点検用（パンケーキのポップ 2026-12-14）
   blockOutChase: (...a) => blockOutChase(...a), diving: g => diving(g), BO_SAVE, CHASE_KEYS: () => Object.keys(RCK), tutResume: () => tutResume(), tutSc, TUT, glanceK, oppKillTo, performTwo: (q, j) => performTwo(q, j), oppFrontFree, oppFormation: () => oppFormation(), diggers: () => diggers, overNet: (P, L, t, m) => overNet(P, L, t, m), OPP_SAVE_COMP, VARS, ourOverpass: () => ourOverpass(), doJump: () => doJump(), meJousting: () => meJousting(), diveWould: () => { const sp = Math.hypot(me.vel.x, me.vel.z), f = facing(); return !!diveAimPick(sp > 1 ? me.vel.x / sp : f.x, sp > 1 ? me.vel.z / sp : f.z); }, standDigSoon: () => standDigSoon(), blockOutFly: (P, s, cb) => blockOutFly(P, s, cb), shankPass: () => shankPass(), posAt: (s, t) => posAt(s, t), doDive: () => doDive(), meDiving: () => meDiving(), minatoRescue: () => minatoRescue(), doPass: (w, a, s) => doPass(w, a, s), gameOver: () => gameOver(), newGame: (a, b) => newGame(a, b), expNext, gainExp, TIER_EXP, clubAfterMatch: w => clubAfterMatch(w), CLUB: () => CLUB, courseCheck: (n, read) => { const c = { straight: 0, cross: 0, inner: 0 }; for (let i = 0; i < n; i++) c[pickCourse(-3, -1, [-3.2], [{ x: 3, z: 7.5 }, { x: -3, z: 7 }, { x: 0, z: 8 }], 'L', read).course]++; return c; }, photoHide: () => [...HIDE_IN_REPLAY(), ...hands], photoVenue: k => useVenue(k), standSpot: () => standSpot(), shankPass: () => shankPass(), oppStepCheck: n => { const c = {}; for (let i = 0; i < n; i++) { const K = pickOppSet(0.3 + 0.7 * (i % 7) / 6, [null, 'A', 'B', 'C'][i % 4]); c[K.id] = (c[K.id] || 0) + 1; } return { lv: game.team && game.team.lv, step: oppStep(), c }; }, /* 点検用：レベルごとに選ばれるトス */ /* カード写真の撮影用（tools/card_pose_v1.js） */ meMesh: () => meMesh(), logoURL, teamKit, oppKitNow, applyUni, get CLUB() { return CLUB; }, get pbMake() { return pbMake; }, makeTier, makeDist, pbMakeVar, pbMakeLive, pbPos0, makeHard, slotPid, mateStat, clubBonus, clubDrillDone, tutNext, flickAll, updateSel, skPicto, SK_SETTER, SK_MATE, renderClub, skTake, skState, clubAfterMatch, skPtsLeft, expNext, clubPromos, gameOver, serveType, twoType, setServeType, signShown, flickOptions0, clubPreset, clubOn, skMe, skMate, varsOf, tossErrK, runK, assistR, matePowK, mateBlkK, rcvAdj, OPP_TEAMS, TS, srvW, startLayoutEdit, applyLayout,  serveAimCtx, atkLate, SERVE_K, SPIKE_UPK, SPIKE_BALL, ARM_FIX, get armNums() { return { TOUCH_LO, TOUCH_HI, BLOCK_JUMP_H, SPIKE_UP, NET_H }; }, get diggers() { return diggers; }, bwCapsules, bwHit, bwBlockers, segSegDist, bwAimHand, shallowSpot, bounceOut, launch, CLIP, clip, ac, velAt, segH, segZ, mkSeg, velTo, cdOf, renderer, scene, pickCourse, blockXs, oppReadSpots, defenseSpots, RCK, recvClip, rcWeights, get libero() { return libero; }, oppCounter, OPP_SETS, QUICK_SPREAD, liberoSecondSet, get B() { return B; }, alignToBall, fitBall, holdBallVisual, hiTouch, tossLink, TG, planSpike, SPIKE_BALL, SPK_S,  tick: () => tick(last + 16), recvClip, RCK, rcWeights, ballMesh, doServe, meshOf, shankPass, oppShank, meSpikeSet, trySpike, myDig, oppTwoKind, oppPassToSetter, beginDefense, endSet, gameOver, netPass, setTwoType, TWO_TYPES, strayToss, strayChance, crouchSet, oneHandSet, handPoint, doPass, get BODY() { return BODY; }, CLIPS, addSetEvent, get SET_EVENTS() { return SET_EVENTS; }, PEOPLE, poseBodies, camera, startReplay, endReplay, get replay() { return replay; }, rec, digestScore, meBody, setDigest, startTutorial, tutNext, TUT, doDive, startDive, meDiving, setSign, SIGNS, signMain, applyFlick, flickOptions,  setVar, varDef,  server, schedulePreApproach,  underContactPoint, pointAtHeight, overReachable, clearTimers() { timers = []; }, oppOverpass, callTimeout, ourOverpass, tryDirect,  setMatchMode, get MASTER() { return MASTER; }, SND, setMuted, get AC() { return AC; }, oppSetter, IS_IOS, IS_STANDALONE, FS_OK, startBlockCover, joy, IS_TOUCH, performTwo, setterFront, startRally, startCharge, doMyServe, predictServe, serveStart, serveVel, serveShot, setServeType, SERVE_TYPES, posAt, tDown, setupCoverage, quickChance, game, me, ball, H, B, trySet, doJump, contactPoint, newGame, get rally() { return rally; }, get now() { return now; },
   setRandom(f) { grnd = f || Math.random; }, leftRoutePts, leftShifted, quickCurveAt, VAR_ORDER, varsOf,
   step(dt) { if (pendingReplay) { startReplay(pendingReplay); pendingReplay = null; } if (replay) { replayTick(dt); return; } now += dt; update(dt); syncBallVisual(dt); drawMini(); } };
