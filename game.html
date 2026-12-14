@@ -576,12 +576,14 @@
   @media (max-height:450px){ .logo .lsub{font-size:min(12px,1.6vw)} .logo .lmain{font-size:min(50px,7.6vw)} .logo .brush{height:20px;margin-top:-8px;width:380px} .logo .tag{font-size:min(17px,2.8vw);margin-top:6px} .tap{margin-top:16px}
     .posGrid button::after,.menuGrid button::after{font-size:64px;bottom:-10px} }
   /* ===== 実践画面 v2：中継のマッチデー（経験者 2026-12-14「A」） ===== */
-  #prep{--tc:#c9a45c;--tc2:#3a2f18;--ca:#1b2a4a;--cb:#3c4048;display:block}
+  #prep{--tc:#c9a45c;--tc2:#3a2f18;--ca:#1b2a4a;--cb:#3c4048;display:block;
+    /* 端のボタンを押しやすく（経験者 2026-12-14「画面一杯で戻るボタンとかの端っこのボタンが押しづらい」）：画面の端から内側へ寄せる。スマホの丸い角・切り欠き（セーフエリア）の分も空ける */
+    --peL:max(clamp(14px,3vw,36px),calc(env(safe-area-inset-left) + 8px));--peR:max(clamp(14px,3vw,36px),calc(env(safe-area-inset-right) + 8px));--peB:max(clamp(8px,2vh,16px),env(safe-area-inset-bottom));--pTopH:calc(clamp(48px,12vh,68px) + env(safe-area-inset-top))}
   #prep.overlay.menu{background:linear-gradient(180deg,rgba(4,5,8,.7) 0,rgba(4,5,8,.15) 22%,rgba(4,5,8,0) 45%,rgba(4,5,8,.35) 62%,rgba(4,5,8,.85) 100%)}
   #prep button{font-family:inherit}
-  #prep .pTop{position:absolute;left:0;right:0;top:0;height:clamp(40px,9vh,64px);display:flex;align-items:center;gap:clamp(8px,1.6vw,18px);padding:0 clamp(8px,1.6vw,20px);
+  #prep .pTop{position:absolute;left:0;right:0;top:0;height:var(--pTopH);padding-top:env(safe-area-inset-top) !important;box-sizing:border-box;display:flex;align-items:center;gap:clamp(8px,1.6vw,18px);padding:0 var(--peR) 0 var(--peL);
     background:linear-gradient(90deg,var(--tc2) 0%,rgba(8,9,12,.75) 55%,rgba(8,9,12,.35));border-bottom:2px solid var(--tc);box-shadow:0 4px 24px -6px var(--tc)}
-  #prep .pBack{padding:4px 12px;font-size:16px;letter-spacing:0;min-width:0}
+  #prep .pBack{padding:0 16px;min-height:clamp(34px,7vh,44px);font-size:clamp(13px,2.4vh,16px);letter-spacing:.08em;min-width:0;white-space:nowrap}
   #prep .pTier{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
   #prep .pTier small{font-size:clamp(9px,1.4vh,12px);letter-spacing:.3em;color:var(--tc);font-weight:700}
   #prep .pTier b{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:clamp(18px,4vh,30px);letter-spacing:.14em;color:#fff;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.8)}
@@ -590,9 +592,9 @@
   #pPips{display:flex;gap:5px} #pPips b{width:clamp(9px,1.7vh,13px);height:clamp(9px,1.7vh,13px);border-radius:50%;border:2px solid var(--tc);box-sizing:border-box} #pPips b.on{background:var(--tc);box-shadow:0 0 8px var(--tc)}
   #pNote em{font-style:normal;font-weight:700;color:var(--tc)}
   #prep .pLadder{display:flex;gap:3px;align-items:flex-end;height:26px} #prep .pLadder i{width:7px;background:rgba(239,230,210,.2)} #prep .pLadder i.done{background:rgba(239,230,210,.55)} #prep .pLadder i.now{background:var(--tc);box-shadow:0 0 8px var(--tc)}
-  #prep .pVen{position:absolute;left:clamp(10px,2vw,24px);top:calc(clamp(40px,9vh,64px) + 12px);display:flex;flex-direction:column;line-height:1.35;text-shadow:0 2px 8px #000}
+  #prep .pVen{position:absolute;left:var(--peL);top:calc(var(--pTopH) + 12px);display:flex;flex-direction:column;line-height:1.35;text-shadow:0 2px 8px #000}
   #prep .pVen small{font-size:clamp(9px,1.4vh,11px);letter-spacing:.3em;color:var(--tc)} #prep .pVen b{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;font-size:clamp(14px,2.8vh,22px);color:#fff;letter-spacing:.1em} #prep .pVen span{font-size:clamp(10px,1.6vh,13px);color:var(--washi2)}
-  #prep .pSide{position:absolute;right:clamp(8px,1.6vw,20px);top:calc(clamp(40px,9vh,64px) + 10px);width:clamp(150px,22vw,230px);display:flex;flex-direction:column;gap:5px}
+  #prep .pSide{position:absolute;right:var(--peR);top:calc(var(--pTopH) + 10px);width:clamp(150px,22vw,230px);display:flex;flex-direction:column;gap:5px}
   #pTabs{display:flex;gap:4px;justify-content:flex-end} #pTabs button{padding:2px 8px;font-size:clamp(9px,1.4vh,11px);letter-spacing:.05em;background:rgba(8,9,12,.7);border:1px solid rgba(239,230,210,.2);color:var(--washi2);box-shadow:none}
   #pTabs button.on{border-color:var(--tc);color:#fff;background:var(--tc2)}
   #teamList{display:flex;flex-direction:column;gap:4px}
@@ -601,7 +603,7 @@
   #teamList button em{margin-left:auto;font-style:normal;font-size:10px;color:#9dffcf;border:1px solid rgba(157,255,207,.5);padding:0 4px;border-radius:2px}
   #prep #teamList button.on{border-color:var(--tc);background:linear-gradient(90deg,var(--tc2),rgba(8,9,12,.85));box-shadow:0 0 12px -3px var(--tc)}
   #prep .card #teamList button:hover,#teamList button:hover{border-color:var(--tc)}
-  #prep .pBand{position:absolute;left:0;right:0;bottom:clamp(52px,12vh,84px);height:clamp(86px,24vh,170px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  #prep .pBand{position:absolute;left:0;right:0;bottom:calc(clamp(52px,12vh,84px) + var(--peB));height:clamp(86px,24vh,170px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
     background:linear-gradient(90deg,var(--ca) 0%,var(--ca) 44%,var(--cb) 56%,var(--cb) 100%);clip-path:polygon(0 14%,100% 0,100% 86%,0 100%);box-shadow:inset 0 0 0 2000px rgba(0,0,0,.28)}
   #prep .pBand::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(120deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px);pointer-events:none}
   #prep .pBand .ps{display:flex;align-items:center;gap:clamp(8px,1.6vw,18px);padding:0 clamp(14px,3vw,40px);min-width:0;position:relative;z-index:1} #prep .pBand .ps.r{flex-direction:row-reverse;text-align:right}
@@ -611,8 +613,8 @@
   #prep .pBand small{display:block;font-size:clamp(9px,1.6vh,13px);color:rgba(255,255,255,.85);text-shadow:0 1px 4px #000}
   #prep .pBand .st{display:inline-block;margin-left:8px;font-size:clamp(9px,1.4vh,11px);color:rgba(255,255,255,.8)} #prep .pBand .st:first-child{margin-left:0} #prep .pBand .st i{font-style:normal;color:#ffd76a}
   #prep .pBand .vx{position:relative;z-index:1;font:italic 900 clamp(30px,8vh,64px) "Arial Black",Arial,sans-serif;color:#fff;text-shadow:4px 4px 0 var(--shu),0 0 20px rgba(0,0,0,.6)}
-  #prep .pBot{position:absolute;left:0;right:0;bottom:0;height:clamp(52px,12vh,84px);display:flex;align-items:center;gap:10px;padding:0 clamp(8px,1.6vw,20px)}
-  #prep .pOpt{display:flex;gap:5px} #prep .pOpt button{padding:4px 10px;font-size:clamp(10px,1.6vh,13px);background:rgba(8,9,12,.7);letter-spacing:.04em;white-space:nowrap}
+  #prep .pBot{position:absolute;left:0;right:0;bottom:var(--peB);height:clamp(52px,12vh,84px);display:flex;align-items:center;gap:10px;padding:0 var(--peR) 0 var(--peL)}
+  #prep .pOpt{display:flex;gap:5px} #prep .pOpt button{padding:0 12px;min-height:clamp(30px,6.5vh,40px);display:inline-flex;align-items:center;justify-content:center;flex-direction:row;font-size:clamp(10px,1.6vh,13px);background:rgba(8,9,12,.7);letter-spacing:.04em;white-space:nowrap}
   #prep .pOpt button small{display:none} #prep .pOpt button.mode.on{border-color:var(--tc);color:#fff;background:var(--tc2)} #prep .pOpt button.mode:not(.on){opacity:.7}
   #btnNormal.startBig{margin-left:auto;min-width:clamp(200px,32vw,380px);padding:clamp(6px,1.4vh,12px) 20px;font-size:clamp(17px,3.4vh,24px);font-weight:900;letter-spacing:.35em;display:flex;flex-direction:column;align-items:center;line-height:1.25;
     background:linear-gradient(180deg,var(--shu2),var(--shu));border:1px solid #ffb29f;animation:startPulse 1.8s ease-in-out infinite}
@@ -882,7 +884,7 @@
 </div>
 <div id="prep" class="overlay menu hidden">
   <div class="pTop">
-    <button class="sub back pBack" data-go="posMenu">←</button>
+    <button class="sub back pBack" data-go="posMenu">← 戻る</button>
     <div class="pTier"><small id="pStage"></small><b id="pTierName"></b><i id="pTierEn"></i></div>
     <div class="pProg"><div id="pPips"></div><div id="pNote"></div></div><div class="pLadder" id="pLadder"></div>
   </div>
@@ -6615,10 +6617,8 @@ function blockOutFly(P, blockSide, onEnd) {
       if (kind === 'antenna') { antennaHit(Q, blockSide, onEnd, null, 0.18); return; } // 外側の手から横へはじかれて、アンテナに当たる
       if (kind === 'wipe') { const L = new V3(sx * rand(5.2, 6.8), BALL_R, blockSide * rand(0.3, 1.6)), tf = rand(0.35, 0.5); launch(Q, velTo(Q, L, tf), tf, fin); return; } // ネットに沿って横へ吹っ飛ぶ
       if (kind === 'high') { const L = new V3(sx * rand(7.5, 9.5), BALL_R, blockSide * rand(2, 8)), tf = rand(2.6, 3.0); launch(Q, velTo(Q, L, tf), tf, fin); return; } // 天井・観客席まで高く舞う
-      if (kind === 'back') { // 打った側のコートへ跳ね返って外へ。打った側が追いかけてつなげる
+      if (kind === 'back') { // 打った側のコートへ跳ね返って外へ。外へ出れば打った側の点なので、誰も追わない（経験者 2026-12-14「なぜか相手がとってる」）
         const as = -blockSide, L = new V3(clamp(P.x + rand(-2.5, 2.5), -7, 7), BALL_R, as * rand(9.8, 12)), tf = rand(1.4, 1.9);
-        if (as > 0) rally.boMine = { until: now + tf + 0.05 };
-        if (blockOutChase(Q, L, tf, as, onEnd)) return;
         launch(Q, velTo(Q, L, tf), tf, fin); return;
       }
     }
