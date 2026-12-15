@@ -804,6 +804,44 @@
   @keyframes skCoin{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
   @media (max-height:520px){ .skN.root .ic::before{inset:-12px} .skN.can .ic::after{inset:-6px} .ptBox.has .ptN{min-width:24px;height:24px;line-height:24px;font-size:14px} }
   @media (prefers-reduced-motion:reduce){ .skN .ic,.skN .ic::after,.skN .ic::before,.skCanvas>svg path,.ptBox .ptN{animation:none!important} }
+  /* ===== 鍛錬「バレーの言葉」（経験者 2026-12-14） ===== */
+  .lexChap h3{color:var(--kin2)} .lexBtn .lexStar{font-style:normal;color:#ffd84a;margin-left:auto;letter-spacing:1px;font-size:13px}
+  body.lexOn #crosshair,body.lexOn #info,body.lexOn #tossPanel{display:none!important}
+  #lexUI{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:"Meiryo UI",sans-serif;color:#fff}
+  #lxTags{position:absolute;inset:0;overflow:hidden}
+  .lxTag{position:absolute;left:0;top:0;padding:3px 9px;border-radius:8px;background:rgba(10,14,24,.78);border:1px solid rgba(255,255,255,.25);font-size:clamp(11px,1.6vw,15px);white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none}
+  .lxTag.blue{border-color:#4fa8ff;color:#bfe0ff} .lxTag.green{border-color:#5fe08f;color:#c9ffd9} .lxTag.red{border-color:#ff6060;color:#ffc9c9} .lxTag.gold{border-color:#ffd84a;color:#ffe9a0}
+  .lxTag.orange{border-color:#ff9a3c;color:#ffd6a8} .lxTag.cyan{border-color:#7fe0ff;color:#d4f6ff} .lxTag.dim{color:#d8dde8}
+  .lxTag.num{width:clamp(26px,3.4vw,36px);height:clamp(26px,3.4vw,36px);padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(14px,2vw,20px);background:rgba(255,216,74,.9);color:#2a1e00;border:2px solid #fff}
+  .lxTag.big{font-size:clamp(18px,3vw,30px);padding:6px 16px;border-color:#ffd84a;color:#ffe9a0}
+  .lxTag.pop{animation:lxPop 1.3s ease-out forwards;font-size:clamp(13px,1.9vw,18px);border-color:#fff} .lxTag.pop.bad{background:rgba(160,20,20,.88);border-color:#ff8080} .lxTag.pop.good{background:rgba(20,120,60,.88);border-color:#8fffb8}
+  @keyframes lxPop{0%{opacity:0;margin-top:10px}12%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-14px}}
+  .lxTag.mark{pointer-events:auto;cursor:pointer;width:clamp(40px,5.5vw,54px);height:clamp(40px,5.5vw,54px);padding:0;border-radius:50%;font-size:clamp(18px,2.6vw,26px);font-weight:900;color:#2a1e00;
+    background:radial-gradient(circle at 40% 30%,#fff6c8,#ffd84a 60%,#c99a10);border:3px solid #fff;box-shadow:0 0 14px rgba(255,216,74,.9);animation:lxBeat 1.1s ease-in-out infinite;min-height:0}
+  .lxTag.mark.yes{background:#2fd47a;color:#fff;animation:none;box-shadow:0 0 18px #2fd47a} .lxTag.mark.no{background:#e04848;color:#fff;animation:none}
+  @keyframes lxBeat{0%,100%{box-shadow:0 0 8px rgba(255,216,74,.6)}50%{box-shadow:0 0 22px rgba(255,216,74,1)}}
+  #lxTop{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:10px;display:flex;align-items:center;gap:10px;pointer-events:auto;font-size:clamp(12px,1.6vw,15px)}
+  #lxTop .lxT{font-weight:bold;padding:5px 12px;background:rgba(10,14,24,.8);border-left:4px solid var(--shu,#c8361f);border-radius:4px} #lxTop .lxSub{color:#c9d2e6} #lxTop .sp{flex:1}
+  #lxTop .lxSc{font-size:clamp(18px,2.6vw,26px);font-weight:900;color:#ffe27a;text-shadow:0 0 10px rgba(255,200,60,.6)} #lxTop .lxSc small{font-size:12px;margin-left:2px}
+  #lxTop .lxCombo{padding:2px 10px;border-radius:12px;background:linear-gradient(90deg,#ff7a2f,#ffd84a);color:#2a1200;font-weight:900;animation:lxBeat 0.8s infinite}
+  #lxTop .lxX{min-height:34px;padding:0 14px;font-size:13px}
+  #lxCard{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 24px));box-sizing:border-box;padding:12px 18px 14px;pointer-events:auto;
+    background:linear-gradient(180deg,rgba(16,20,32,.93),rgba(10,12,20,.96));border:1px solid rgba(255,255,255,.14);border-top:3px solid var(--kin,#c9a45c);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+  #lxCard .lxK{font-size:11px;color:var(--kin2,#e2c487);letter-spacing:.1em} #lxCard .lxH{font-size:clamp(17px,2.6vw,24px);font-weight:900;margin:2px 0 4px} #lxCard .lxH.lxQ b{color:#ffe27a}
+  #lxCard .lxX2{margin:4px 0 8px;font-size:clamp(12px,1.7vw,15px);line-height:1.65;color:#e4e8f2} #lxCard .lxX2 b{color:#ffe27a} #lxCard .lxBest{margin:0 0 6px;color:#ffd84a;font-size:13px}
+  #lxCard .lxHint{margin:4px 0 0;color:#c9d2e6;font-size:13px}
+  .lxBtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap} .lxBtns button,#lxCard>.lxGo{min-height:40px;padding:0 18px;font-size:14px}
+  #lxCard .lxGo{background:var(--shu,#c8361f);border-color:var(--shu,#c8361f);color:#fff;font-weight:bold} #lxCard>.lxGo{display:block;margin:8px 0 0 auto}
+  .lxTime{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 8px} .lxTime i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fd47a,#ffd84a);transition:width .1s linear} .lxTime i.low{background:#e04848}
+  .lxOpts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px} .lxOpt{min-height:44px;font-size:15px;font-weight:bold;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3);color:#fff;box-shadow:none} .lxOpt:hover{background:rgba(255,255,255,.16)}
+  .lxOpt.yes{background:#1f9e58!important;border-color:#8fffb8!important;color:#fff!important} .lxOpt.no{background:#a82a2a!important;border-color:#ff9090!important;color:#fff!important}
+  .lxFb{margin-top:8px;padding:8px 12px;border-radius:8px;font-size:14px} .lxFb small{display:block;margin-top:3px;color:#e4e8f2;font-size:13px} .lxFb em{font-style:normal;color:#ffd84a;font-weight:900}
+  .lxFb.ok{background:rgba(31,158,88,.25);border:1px solid #2fd47a} .lxFb.ng{background:rgba(168,42,42,.25);border:1px solid #e04848}
+  .lxStars{display:flex;gap:10px;font-size:clamp(34px,6vw,54px);margin:2px 0} .lxStars i{font-style:normal;color:#3a3f50} .lxStars i.on{color:#ffd84a;text-shadow:0 0 18px rgba(255,216,74,.9);animation:lxStar .5s cubic-bezier(.2,1.7,.4,1) both}
+  @keyframes lxStar{from{transform:scale(.2) rotate(-40deg);opacity:0}to{transform:none;opacity:1}}
+  .lxBig{font-size:1.3em;color:#ffe27a;margin-left:8px} .lxNew{color:#ff9a3c}
+  @media (max-height:520px){ #lxCard{padding:6px 12px 8px;width:min(720px,calc(100vw - 140px));left:auto;right:max(10px,env(safe-area-inset-right));transform:none} #lxCard .lxH{font-size:16px;margin:0 0 2px} #lxCard .lxX2{font-size:12px;line-height:1.5;margin:2px 0 4px}
+    .lxBtns button,#lxCard>.lxGo{min-height:34px;padding:0 12px;font-size:13px} .lxOpt{min-height:36px;font-size:13px} .lxOpts{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:5px} .lxTime{margin:3px 0 5px} .lxFb{margin-top:4px;padding:4px 8px;font-size:13px} .lxFb small{font-size:12px} }
 </style>
 <script src="assets/player_body_v3.js"></script>
 <script src="assets/setter_anims_v1.js?v=20261206c"></script>
@@ -844,6 +882,7 @@
 <div id="tutBox" class="hidden"></div>
 <div id="layBar" class="hidden"></div>
 <div id="tutOver"></div>
+<div id="lexUI" class="hidden"><div id="lxTags"></div><div id="lxTop"></div><div id="lxCard"></div></div>
 <div id="playbook" class="overlay menu hidden"><div class="card wide pbCard" id="pbCard"></div></div>
 <div id="club" class="overlay menu hidden"><div class="card wide clubCard" id="clubCard"></div></div><!-- クラブ（育成。経験者 2026-12-10） -->
 <div id="rotate" class="overlay hidden"><div>スマホを<b>横向き</b>にしてください<br><span style="font-size:14px;color:#bbb">（縦向きだと画面が狭すぎます）</span></div></div>
@@ -922,7 +961,7 @@
 <div id="training" class="overlay menu hidden">
   <div class="card wide">
     <h2 class="scr">鍛錬　<small>セッター</small></h2>
-    <p class="lead">1つのレッスンは「なぜ → 手本 → ドリル → ★評価」。いまは第1章の1つめ（チュートリアル）だけ遊べる。</p>
+    <p class="lead">1つのレッスンは「なぜ → 手本 → ドリル → ★評価」。いま遊べるのは、第0章（バレーの言葉）と第1章の1つめ（チュートリアル）。</p><div class="chap lexChap"><h3>第0章　バレーの言葉</h3><div class="lessons"><button class="lesson lexBtn" data-lex="1"><b>0-1</b> コートと位置<i class="lexStar" data-lexstar="1"></i></button><button class="lesson lexBtn" data-lex="2"><b>0-2</b> 反則と試合の流れ<i class="lexStar" data-lexstar="2"></i></button></div></div>
     <div class="chap"><h3>第1章　位置どり</h3><div class="lessons"><button id="btnTut" class="lesson"><b>1-1</b> はじめての1ラリー（チュートリアル）</button><button class="lesson" disabled><b>1-2</b> 落下点ダッシュ<em>準備中</em></button><button class="lesson" disabled><b>1-3</b> リリース（サーブの瞬間に走り出す）<em>準備中</em></button><button class="lesson" disabled><b>1-4</b> 止まってから上げる<em>準備中</em></button></div></div><div class="chap"><h3>第2章　ボールさばき</h3><div class="lessons"><button class="lesson" disabled><b>2-1</b> オーバー・アンダー・ジャンプトス<em>準備中</em></button><button class="lesson" disabled><b>2-2</b> 上げる方へ体を向ける<em>準備中</em></button><button class="lesson" disabled><b>2-3</b> しゃがんでオーバー<em>準備中</em></button></div></div><div class="chap"><h3>第3章　配球の判断</h3><div class="lessons"><button class="lesson" disabled><b>3-1</b> 相手ミドルを見る<em>準備中</em></button><button class="lesson" disabled><b>3-2</b> ブロックの薄い方へ<em>準備中</em></button><button class="lesson" disabled><b>3-3</b> 散らす<em>準備中</em></button></div></div><div class="chap"><h3>第4章　コンビ</h3><div class="lessons"><button class="lesson" disabled><b>4-1</b> クイックのタイミング<em>準備中</em></button><button class="lesson" disabled><b>4-2</b> 時間差<em>準備中</em></button><button class="lesson" disabled><b>4-3</b> ブロード<em>準備中</em></button><button class="lesson" disabled><b>4-4</b> 一人時間差<em>準備中</em></button><button class="lesson" disabled><b>4-5</b> サイン<em>準備中</em></button></div></div><div class="chap"><h3>第5章　ルール</h3><div class="lessons"><button class="lesson" disabled><b>5-1</b> 後衛のツー<em>準備中</em></button><button class="lesson" disabled><b>5-2</b> ドリブル・8秒・アタックライン<em>準備中</em></button></div></div><div class="chap"><h3>第6章　守り</h3><div class="lessons"><button class="lesson" disabled><b>6-1</b> ブロック<em>準備中</em></button><button class="lesson" disabled><b>6-2</b> スパイクカバー<em>準備中</em></button><button class="lesson" disabled><b>6-3</b> フライング<em>準備中</em></button></div></div>
     <div class="btns"><button class="sub back" data-go="posMenu">← メニュー</button></div>
   </div>
@@ -4549,7 +4588,7 @@ function clubBonus(base) {
 }
 // 鍛錬（ドリル）の経験値。はじめてクリアしたときだけ、セッターに入る（くり返しで稼げないように）。
 // いま遊べる鍛錬はチュートリアルだけなので、Lv2 にちょうど届く量（平行を覚えられる）。Lv1→2 を 16 に下げたので、70 から 16 に合わせた。ドリルが増えたら DRILL_EXP に足す
-const DRILL_EXP = { tut: 16 };
+const DRILL_EXP = { tut: 16, lex1: 6, lex2: 6 }; // lex＝鍛錬「バレーの言葉」（経験者 2026-12-14）
 function clubDrillDone(id) {
   if (!clubOn() || !DRILL_EXP[id]) return null;
   const d = CLUB.me.drills || (CLUB.me.drills = {}); if (d[id]) return null;
@@ -5188,7 +5227,7 @@ function crowdLevel(side, main) {
   if (main === 'ブロック！' || main === 'あなたのブロック！') lv = 3;                 // ドシャット
   if (main === 'キル！' && (rally.lastPow || 0) >= BIG_SPEED) lv = Math.max(lv, 2);  // 強いスパイクが決まった（ド派手な音と同じ基準：秒速32m以上）
   if (main === 'サービスエース！') lv = Math.max(lv, 2);
-  if (sets >= 3) lv = Math.max(lv, 2); if (sets >= 5) lv = 3;                       // ロングラリー（味方のトスが3本・5本以上）
+  if (sets >= 3) lv = Math.max(lv, 2); if (sets >= 5 || rallyAtk() >= 8) lv = 3;                       // ロングラリー（味方のトスが3本・5本以上）
   if (rally.flySaves || rally.superDigs) lv = Math.max(lv, 2) + (lv >= 2 ? 1 : 0);  // スーパーレシーブでつないだ点
   return Math.min(3, lv);
 }
@@ -5212,7 +5251,7 @@ function arenaWatch() {
     if (pv && pv.v0.length() >= 24 && pv.v0.z > 0 && sg.v0.y > 3 && Math.abs(sg.v0.z) < 6 && sg.p0.z > 0.8) { sup = true; rally.superDigs = (rally.superDigs || 0) + 1; }
   }
   if (sup && now - _awT > 1.5) { _awT = now; const cs = arenaSound(); if (cs && cs.buffers.ooh) cs.ooh(); VENUE && VENUE.cheer(0.7); }
-  if (ARENA_SND) ARENA_SND.tension(Math.min(1, (rally.ourSets || 0) / 5));
+  if (ARENA_SND) ARENA_SND.tension(Math.min(1, rallyAtk() / 8)); // 両チームの攻撃の本数で（勝負所の長いラリー 2026-12-14）
 }
 // 拍手：小さな破裂音をたくさん散らす
 function applause(dur, vol, panSide = 0) {
@@ -5655,7 +5694,8 @@ function resetRally() {
   hideEl('toss');
 }
 function startRally() {
-  resetRally(); game.state = 'play';
+  resetRally(); game.state = 'play'; rallyCountHide();
+  if (!game.tut && clutchNow() && window.__clutch == null) later(0.6, () => { if (rally.phase !== 'over') flashToss('勝負所！ 粘って取りきれ', '#ffd36a'); }); // 勝負所の長いラリー（2026-12-14）
   const st = ROT_START[game.rot]; me.pos.set(st[0], 0, st[1]);
   if (game.serving === 'us' && game.rot === 1) {
     // 自分のサーブ：右後ろ（ポジション1）にいるときだけ。エンドラインの外から
@@ -7166,7 +7206,33 @@ function resolveSoft(P, id, n, force = null) {
     launch(P, velTo(P, D, tL), tL, () => { SND.bump(); oppPassToSetter(D, new V3(D.x * 0.5, 2.6, -1.8), 1.3, 0.55, `${nm}を拾われた${why}`); });
   }
 }
+// ===== 勝負所の長いラリー（経験者 2026-12-14） =====
+function clutchNow() {
+  if (window.__clutch != null) return !!window.__clutch;
+  if (window.__noClutch || game.tut || !game.score) return false;
+  let tg = 25; try { tg = setTarget(); } catch (e) {}
+  const a = game.score.us, b = game.score.opp, hi = Math.max(a, b);
+  return hi >= tg - 1 || (hi >= tg - 4 && Math.abs(a - b) <= 2);
+}
+const rallyAtk = () => (rally.ourSets || 0) + (rally.oppAtks || 0); // このラリーで攻めた本数（両チーム）
+function rallyK() { // 決まりやすさの係数（1＝今までどおり）
+  if (window.__noClutch || game.tut) return 1;
+  const n = rallyAtk(); return clutchNow() ? Math.min(1, 0.15 + 0.04 * n) : Math.min(1, 0.85 + 0.03 * n);
+}
+// ラリーの本数の表示と観客（攻撃のたびに呼ぶ）
+function rallyCount() {
+  const n = rallyAtk(); let el = document.getElementById('rallyN');
+  if (!el) { el = document.createElement('div'); el.id = 'rallyN'; el.style.cssText = 'position:fixed;left:50%;top:clamp(54px,11vh,96px);transform:translateX(-50%);z-index:30;pointer-events:none;font-weight:900;letter-spacing:.06em;text-shadow:0 2px 8px #000,0 0 18px rgba(0,0,0,.6);transition:font-size .25s,color .25s,opacity .3s;opacity:0;white-space:nowrap'; document.body.appendChild(el); }
+  if (n < 4 || game.state !== 'play' || rally.phase === 'over') { el.style.opacity = 0; return; }
+  const hot = Math.min(1, (n - 4) / 8);
+  el.textContent = `ラリー ${n}本目` + (clutchNow() ? '　勝負所' : '');
+  el.style.fontSize = `${Math.round(18 + 16 * hot)}px`; el.style.color = `rgb(255,${Math.round(235 - 150 * hot)},${Math.round(150 - 120 * hot)})`; el.style.opacity = 1;
+  el.animate([{ transform: 'translateX(-50%) scale(1.35)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 300, easing: 'ease-out' });
+  if (arenaOn && VENUE) VENUE.cheer(Math.min(0.85, 0.25 + 0.05 * n));
+}
+function rallyCountHide() { const el = document.getElementById('rallyN'); if (el) el.style.opacity = 0; }
 function resolveAttack() {
+  rallyCount();
   const id = rally.sel, q = rally.setQ, P = ball.pos.clone(), base = rally.base;
   const off = Math.hypot(P.x - base.x, P.z - base.z);
   const sv = rally.setVar || { offTol: 0.6, pow: 1 };
@@ -7202,10 +7268,11 @@ function resolveAttack() {
   const kk = keep[lo] * (1 - fr) + keep[Math.min(3, lo + 1)] * fr;
   let pKill = power * kk * (rally.late > 0 ? 1 - rally.late * 2 : 1) * (1 - 0.18 * TS('def')), pBlock = clamp(nE * 0.17 * (1.25 - q * 0.5) * (1 + 0.45 * TS('blk')) * mateHitK(id), 0, 0.6); // 打つ人の打点 // 相手チームのブロックの力
   const rescue = minatoRescue(); if (rescue) { pKill = Math.max(pKill, 0.75); pBlock = 0; } // みなとに負けそうなときは、ブロックされず決まりやすい
+  const RK = rescue ? 1 : rallyK(), pKill0 = pKill; pKill *= RK; pBlock *= Math.pow(RK, 0.75); // 勝負所は決まりにくい（減った分は相手のスーパーレシーブ）
   const r = tutF ? (tutF === 'kill' ? -1 : 9) : window.__forceBlocked ? pKill + 1e-4 : grnd() /* 点検用：__forceBlocked でドシャット（はね返り）にする */, bt = blockText(Math.round(n * 2) / 2 >= 0.5 ? Math.ceil(n) : 0);
   const detail = `${H[id].name}・${bt}・トス精度${Math.round(q * 100)}%` + (rally.course ? `・${COURSE_NAME[rally.course]}` : '') + (rally.late > 0.02 ? '・助走が遅れて低い打点' : '') + (rally.kindWhy && !rally.course ? `・${rally.kindWhy}` : '');
   const HR = window.__forceBlocked ? true : bwReach('opp', P); if (!HR) pBlock = 0; // 相手の手が打点の前に出ていなければ、ブロックにはならない（打ち抜けた球は blockWatch が手・体との重なりを見る）
-  if (!tutF && !window.__forceBlocked && !rescue && HR && grnd() < blockOutChance(n, power, P.x)) {
+  if (!tutF && !window.__forceBlocked && !rescue && HR && grnd() < blockOutChance(n, power, P.x) * RK) { // 勝負所はブロックアウトも少ない
     blockOutFly(P, -1, () => { game.stats.kills[id]++; mateStat(id, 'kill'); game.stats.blockOuts++; pointTo('us', 'ブロックアウト！', `${H[id].name}が${bt}に当てて外へ出した`); });
   } else if (r < pKill) {
     const nb = n < 0.25 && P.z < 1.5; // ノーブロック（バックアタックは後ろから打つので除く）
@@ -7222,10 +7289,16 @@ function resolveAttack() {
       startBlockCover(L, stuffMark(STUFF_COVER_T), `${bt}に捕まった（${H[id].name}）`);
     });
   } else {
-    const Lr = (n < 0.25 && P.z < 1.5 ? shallowSpot(rally.course, P) : courseSpot(rally.course, P)) || new V3(rand(-4, 4), 0, rand(-8.3, -2.5)), dg = diggers.filter(d => d.visible).reduce((a, c) => a.position.distanceTo(Lr) < c.position.distanceTo(Lr) ? a : c);
-    const dd = Math.hypot(dg.position.x - Lr.x, dg.position.z - Lr.z);
+    const sup = RK < 1 && r < pKill0 + pBlock && !window.__forceBlocked; // 本当なら決まっていた球：相手のスーパーレシーブ
+    let Lr = (n < 0.25 && P.z < 1.5 ? shallowSpot(rally.course, P) : courseSpot(rally.course, P)) || new V3(rand(-4, 4), 0, rand(-8.3, -2.5)); const dg = diggers.filter(d => d.visible).reduce((a, c) => a.position.distanceTo(Lr) < c.position.distanceTo(Lr) ? a : c);
+    let dd = Math.hypot(dg.position.x - Lr.x, dg.position.z - Lr.z);
+    if (sup) { // 遠い所（2.2〜3.2m）へ飛び込んで拾う。後ろへ抜ける向きは横へ回す
+      let ux = (Lr.x - dg.position.x) / (dd || 1), uz = (Lr.z - dg.position.z) / (dd || 1); if (uz < -0.4) { uz = -0.2; ux = Math.sign(ux || 1) * 0.98; }
+      const R = rand(2.2, 3.2); Lr = new V3(clamp(dg.position.x + ux * R, -4.3, 4.3), 0, clamp(dg.position.z + uz * R, -8.6, -1.2)); dd = Math.hypot(dg.position.x - Lr.x, dg.position.z - Lr.z);
+      rally.superDigs = (rally.superDigs || 0) + 1; later(0.35, () => flashToss('相手のスーパーレシーブ！', '#ffb0b0'));
+    }
     // 後ろ（コートの奥）へ抜ける球は、後ろ向きに飛び込まず、頭の上を通るところをオーバーで取る（経験者 2026-12-07「オーバーレシーブでとれる球を後ろ向きのフライングでとろうとしてる」）
-    const oppOver = dd > 1.1 && Lr.z < dg.position.z - 0.5 && (dg.position.z - Lr.z) / dd > 0.6, oppFly = !oppOver && dd > 1.1 && dd < 3.6; // 遠いコースはフライングで拾う（片手で30cm遠くまで届くので 3.4→3.6m。経験者 2026-12-08）
+    const oppOver = !sup && dd > 1.1 && Lr.z < dg.position.z - 0.5 && (dg.position.z - Lr.z) / dd > 0.6, oppFly = !oppOver && dd > 1.1 && dd < 3.6; // 遠いコースはフライングで拾う（片手で30cm遠くまで届くので 3.4→3.6m。経験者 2026-12-08）
     const D = oppOver ? new V3(dg.position.x + clamp(Lr.x - dg.position.x, -0.2, 0.2), rand(1.65, 1.85), dg.position.z + 0.3) : oppFly ? new V3(Lr.x, 0.35, Lr.z) : new V3(dg.position.x, 0.8, dg.position.z + 0.3);
     if (oppFly) rally.oppDigRun = { m: dg, to: new V3(Lr.x - (Lr.x - dg.position.x) / dd * 1.2, 0, Lr.z - (Lr.z - dg.position.z) / dd * 1.2) };
     later(0.15, beginDefense); // 拾われた瞬間から守備の陣形へ
@@ -8113,6 +8186,7 @@ function oppFeint(P, def) {
   chaseLost(g, L, now + tf); toFloor(P, L, tf, lost);
 }
 function resolveOppSpike(pLose, why) {
+  rally.oppAtks = (rally.oppAtks || 0) + 1; rallyCount(); // ラリーの本数（勝負所の長いラリー）
   if (!(rally.oppAtk && rally.oppAtk.tactic === 'feint')) SND.spike(); // フェイントは強打の音を鳴らさない（指の「ポン」だけ。経験者 2026-12-14）
   if (setterFront() && me.pos.z < 1.6) rally.track = true; // 自分がブロックに跳んだら、その後のボールを目で追う
   const P = ball.pos.clone(), def = rally.def;
@@ -8133,7 +8207,7 @@ function resolveOppSpike(pLose, why) {
   // 後衛のセッターがブロックに触れたら反則（FIVB 14.6.2）
   if (!setterFront() && me.pos.z < 1.3 && Math.abs(me.pos.x - P.x) < 0.9 && me.y >= JUMP_H * 0.5) { backRowBlockFault(P); return; }
   // 相手もまれにアンテナに当てる
-  if (!tutSc() && Math.abs(P.x) > 3 && grnd() < 0.05) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
+  if (!tutSc() && Math.abs(P.x) > 3 && grnd() < 0.05 * rallyK()) { antennaHit(P, 1, () => pointTo('us', '相手のアンテナ', '相手のスパイクがアンテナに当たった')); return; }
   if (minatoRescue() && grnd() < 0.5) { // みなとに負けそうなときは、相手のスパイクの半分がミス
     SND.spike(P); rally.phase = 'dead';
     if (grnd() < 0.6) toFloor(P, new V3(clamp(P.x + rand(-1, 1), -4, 4) + (P.x >= 0 ? 1 : -1) * rand(0.5, 2), BALL_R, rand(9.6, 11)), 0.75, () => pointTo('us', '相手のスパイクがアウト', '相手のミス。落ち着いてつなごう'));
@@ -8143,13 +8217,15 @@ function resolveOppSpike(pLose, why) {
   const oa = rally.oppAtk, tactic = oa && oa.tactic;
   if (tactic === 'feint') { oppFeint(P, def); return; } // フェイント：ブロックの上を越して後ろへ落とす（経験者 2026-12-08）
   const nE = n * courseShade(rally.oppAtk && rally.oppAtk.course ? rally.oppAtk.courseCov : null); // 空いたコースへ打たれたら、ブロックの効きが少し弱まる（2026-12-06）
-  const pBlock = (nE * 0.11 * mateBlkK() + (meBlock ? 0.08 : 0)) * (window.__noOppSave ? 1 : OPP_SAVE_COMP.stuff); // 味方のブロックのスキル（相手がフォローで拾う分だけ足す）
-  const pL = clamp(pLose + (inPos ? -0.12 : 0.08) - nE * 0.05 + 0.12 * TS('atk') + libDigAdj() + opDigAdj(), 0.1, 0.9) * (minatoRescue() ? 0.3 : 1); // みなとに負けそうなときは、味方がほとんど拾う // 相手チームの攻撃の力で決まりやすさが変わる
+  const RKo = minatoRescue() ? 1 : rallyK(); // 勝負所は決まりにくい（減った分は味方のスーパーレシーブ）
+  const pBlock = (nE * 0.11 * mateBlkK() + (meBlock ? 0.08 : 0)) * (window.__noOppSave ? 1 : OPP_SAVE_COMP.stuff) * Math.pow(RKo, 0.75); // 味方のブロックのスキル（相手がフォローで拾う分だけ足す）
+  let pL = clamp(pLose + (inPos ? -0.12 : 0.08) - nE * 0.05 + 0.12 * TS('atk') + libDigAdj() + opDigAdj(), 0.1, 0.9) * (minatoRescue() ? 0.3 : 1), pL0 = pL;
+  pL *= RKo; // みなとに負けそうなときは、味方がほとんど拾う // 相手チームの攻撃の力で決まりやすさが変わる
   const r0 = tutSc() ? 9 : grnd(); // チュートリアル：味方が拾う
   const pOneTouch = n > 0 ? (0.12 + 0.06 * nE) * mateBlkK() + (meBlock ? 0.05 : 0) : 0;
   const HR = meBlock || !!bwReach('us', P); // 味方の手が打点の前に出ているか（自分のブロックは画面の手で決める）。出ていなければ、ブロックにはならない
   const r = HR || r0 >= 1 ? r0 : pBlock + r0 * (1 - pBlock); // 手が出ていないときは、ブロックの分を「決まる・拾う」に同じ割合で分ける（相手の得点ばかり増えないように）
-  const pBO = HR ? blockOutChance(n, 0.6, P.x) : 0, tool = tactic === 'tool' && n > 0 && HR; // tool：ブロックの外の手を狙って打った（経験者 2026-12-08「ブロックアウトねらったり」）
+  const pBO = HR ? blockOutChance(n, 0.6, P.x) * RKo : 0, tool = tactic === 'tool' && n > 0 && HR && grnd() < RKo; // 勝負所はブロックアウトも少ない // tool：ブロックの外の手を狙って打った（経験者 2026-12-08「ブロックアウトねらったり」）
   if (!tutSc() && grnd() < (tool ? Math.max(0.4, pBO) : pBO)) {
     blockOutFly(P, 1, () => pointTo('opp', 'ブロックアウト', tool ? (meBlock ? 'あなたの外側の手を狙われた。外側の手は内側へ向けて、ボールをコートの中へ落とそう' : `${n}枚ブロックの外側の手を狙われた`) : meBlock ? 'あなたのブロックに当たって外へ出た。外側の手は内側へ向けよう' : `${n}枚ブロックに当たって外へ出た`));
   } else if (HR && grnd() < pOneTouch) {
@@ -8189,21 +8265,23 @@ function resolveOppSpike(pLose, why) {
     rally.bw = { side: 'us', seg: ball.seg, prev: P.clone(), onHit: (Q, part) => ourBlockTouched(Q, part) };
   } else {
     // 後衛で守備位置にいれば、ときどき自分が拾う。2本目はリベロがトス
-    if (!tutSc() && !setterFront() && inPos && grnd() < 0.3) { myDig(P); return; }
+    const sup = RKo < 1 && r < pBlock + pL0; // 本当なら決められていた球：味方のスーパーレシーブ
+    if (!sup && !tutSc() && !setterFront() && inPos && grnd() < 0.3) { myDig(P); return; }
     // 拾うのは後衛か、ブロックに跳ばなかった前衛
     const cands = [{ p: libero.position, name: 'リベロ', g: libero }, { p: H.pipe.pos, name: H.pipe.name, g: H.pipe.mesh }];
     for (const k of ['left', 'right']) if (!def[k].block) cands.push({ p: H[k].pos, name: H[k].name, g: H[k].mesh });
-    const c = pick(cands); let fly = grnd() < 0.35; // ときどき、少し離れたコースをフライングで拾う
+    const c = pick(cands); let fly = sup || grnd() < 0.35; // ときどき、少し離れたコースをフライングで拾う（スーパーレシーブは必ず飛び込む）
     let D = new V3(c.p.x + rand(-0.4, 0.4), rand(0.45, 1.1), c.p.z - 0.2); // 強打は体の正面から少しずれて来る（ディグの形が変わる）
     let ovr = false;
-    const a = fly ? rand(0, Math.PI * 2) : 0;
+    let a = fly ? rand(0, Math.PI * 2) : 0; if (sup && Math.sin(a) > 0.35) a = -a; // スーパーレシーブは横か前へ飛び込む
     if (fly && Math.sin(a) > 0.35) { fly = false; ovr = true; D = new V3(c.p.x + Math.cos(a) * 0.2, rand(1.65, 1.85), c.p.z - 0.2); } // 後ろ（コートの奥）へ抜ける球は後ろ向きに飛び込まず、頭の上を通るところをオーバーで取る（経験者 2026-12-07）
     let tS = spikeT(P, D, SPIKE_DIG_V); // 段5：トップ男子の強打の速さ（前は0.45秒）
-    const fd = 1.6 + 0.7 * Math.abs(Math.sin(a * 3)); // 飛び込む距離 1.6〜2.3m（2m より遠いと片手）。乱数を増やさず向きから決める
+    const fd = sup ? 2.1 + 0.25 * Math.abs(Math.sin(a * 3)) : 1.6 + 0.7 * Math.abs(Math.sin(a * 3)); // 飛び込む距離（スーパーレシーブは遠く） 1.6〜2.3m（2m より遠いと片手）。乱数を増やさず向きから決める
     if (fly) tS = Math.max(tS, DIVE_REACT + 0.27); // 打たれてから反応して飛ぶ（経験者 2026-12-08「スパイクが来る前に選手がフライングをしてレシーブしてる」）ので、飛び込んで届く間がある球だけ
     if (ovr) recvClip(c.g, D, now + tS, 'recv', c.p); else if (fly) { D = new V3(clamp(c.p.x + Math.cos(a) * fd, -4.3, 4.3), 0.35, clamp(c.p.z + Math.sin(a) * fd, 0.8, 8.6)); startDive(c.g, D, now + tS, false, DIVE_REACT); rally.flySaves = (rally.flySaves || 0) + 1; } else recvClip(c.g, D, now + 0.45, 'dig', c.p);
     launch(P, velTo(P, D, tS), tS, () => {
-      flashMsg(fly ? 'フライングで拾った！' : ovr ? 'オーバーで拾った！' : 'ナイスレシーブ！', `${c.name}が拾った。もう一度トスを上げよう`, '#9dffcf');
+      if (sup) rally.superDigs = (rally.superDigs || 0) + 1;
+      flashMsg(sup ? 'スーパーレシーブ！' : fly ? 'フライングで拾った！' : ovr ? 'オーバーで拾った！' : 'ナイスレシーブ！', `${c.name}が拾った。もう一度トスを上げよう`, '#9dffcf');
       if (c.g === libero) { game.stats.libDigs = (game.stats.libDigs || 0) + 1; mateStat('libero', 'dig'); } // リベロのディグ（育成の活躍。コートにいた方のリベロに付ける）
       rally.def = null; rally.oppAtk = null;
       doPass([0.25, 0.45, 0.3], 0);
@@ -8216,7 +8294,7 @@ function pointTo(side, main, sub) {
   if (window.__ptLog) window.__ptLog.push({ side, main, rescue: minatoRescue(), sc: (game.score.us + '-' + game.score.opp) }); // 点検用：だれの点で、なぜか
   if (rally.phase === 'over') return;
   if (game.tut) { tutRallyEnd(side, main, sub); return; }
-  rally.phase = 'over';
+  rally.phase = 'over'; rallyCountHide();
   if (arenaOn && VENUE) VENUE.cheer(side === 'us' ? 0.6 + 0.2 * crowdLevel(side, main) : 0.5); // アリーナの観客が沸く（味方の得点ほど・見せ場ほど大きく跳ねる）
   game.score[side]++;
   // リザルトの「流れ」のための記録：1点ずつ、どちらが取ったか。味方のいいプレー（ダイジェストと同じ点数）は、あとで見返せるように記録を取っておく（経験者 2026-12-11 リザルト画面 案C）
@@ -8638,7 +8716,8 @@ function logoURL(t, px = 64, txt = false) { const k = t.short + px + txt; if (LO
   const cv = document.createElement('canvas'); cv.width = cv.height = px * 2; drawLogo(cv.getContext('2d'), teamKit(t), px, px, px * 1.9, txt); return (LOGO_CACHE[k] = cv.toDataURL()); }
 const teamIdx = () => { try { const i = parseInt(localStorage.getItem('ovd_team'), 10); return i >= 0 && i < OPP_TEAMS.length ? i : 0; } catch (e) { return 0; } };
 // TS(k)：その力が3からどれだけ離れているか（−1〜+1）。チュートリアルとチーム未設定は0（これまでどおり）
-const TS = k => !game.team || game.tut ? 0 : (game.team[k] - 3) / 2;
+const TIER_UP = { '国内トップリーグ': 0.5, '世界クラブ選手権': 1.0 }; // リーグの格の上乗せ（経験者 2026-12-14「トップチームをもっと強く」「世界はレベルmaxでも苦戦するように」）
+const TS = k => !game.team || game.tut ? 0 : (game.team[k] - 3) / 2 + (window.__noTierUp ? 0 : TIER_UP[game.team.tier] || 0);
 // いちばん弱い相手（推奨Lv1・みなと町）：経験者 2026-12-11「相手は推奨レベル１にしては強すぎる　相手はオープンとAしかできないし　ブロックも追いつかない　レシーブもしばしばはじくくらいにしないと」
 // 地域リーグ（Lv1〜4）の相手は、レベルごとに使える攻撃・ツー・サーブを絞り、ブロックとレシーブも甘くする
 // なぜ：経験者 2026-12-11「相手は推奨レベル１にしては強すぎる」→ みなと町（Lv1）を弱くした → 「段階をつけて」「ツーの使える種類も変えて」
@@ -8672,7 +8751,7 @@ const OPP_BSPD = () => { const s = oppStep(); return s && s.bspd != null ? s.bsp
 function srvW(jump) {
   const w = jump ? [0.3, 0.42, 0.28] : [0.5, 0.35, 0.15], ace = jump ? 0.1 : 0.06, t = TS('srv'); if (!t) return [w, ace];
   const a = Math.max(0.05, w[0] - 0.12 * t), c = Math.max(0.03, w[2] + 0.12 * t), n = a + w[1] + c;
-  return [[a / n, w[1] / n, c / n], Math.max(0.01, ace * (1 + 0.7 * t))];
+  return [[a / n, w[1] / n, c / n], clamp(ace * (1 + 0.7 * t) * Math.sqrt(rallyK()), 0.01, jump ? 0.2 : 0.13)]; // 勝負所はエースも少ない // エースは多すぎないように上限
 }
 function newGame(timeScale, guide) {
   if (game.venueWait) return; // 会場の準備中にもう一度押された
@@ -9155,6 +9234,339 @@ function tutRallyEnd(side, main, sub) {
 }
 function tutEnd() { game.tut = null; hide('tutBox'); tutRing.visible = false; $('tutOver').innerHTML = ''; }
 // チュートリアルをやめるときはページを読み直す（試合の状態を確実に消すため）。読み直したあとは鍛錬の画面へもどす
+// ================= 鍛錬「バレーの言葉」（経験者 2026-12-14） =================
+const LXV = (x, y, z) => new THREE.Vector3(x, y, z);
+const LX_ZC = { 1: [3, 6], 2: [3, 1.5], 3: [0, 1.5], 4: [-3, 1.5], 5: [-3, 6], 6: [0, 6] }; // こちらのコートの番号の場所（真ん中）
+const LX_NEXT = { 1: 6, 6: 5, 5: 4, 4: 3, 3: 2, 2: 1 }; // ローテーション（時計回り）
+const LX_ROLE = { S: 'セッター', OH1: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', OH2: 'アウトサイド', L: 'リベロ' };
+const LX_AB = { S: 'S', OH1: 'OH', MB: 'MB', OP: 'OP', OH2: 'OH', L: 'L' };
+const lexG = new THREE.Group(); lexG.visible = false; scene.add(lexG);
+let LX = null; window.__lexDbg = () => LX; // 点検用
+const lexActors = () => ({ S: meBody, OH1: H.left.mesh, MB: H.quick.mesh, OP: H.right.mesh, OH2: H.pipe.mesh, L: libero });
+const lexOpp = () => [[B[0].mesh, -3, -1.5], [B[1].mesh, 0, -1.5], [B[2].mesh, 3, -1.5], [diggers[0], 3, -6], [diggers[1], 0, -6.6], [oppSetter, -3, -6]];
+function lexLoad() { try { return JSON.parse(localStorage.getItem('ovd_lex') || '{}'); } catch (e) { return {}; } }
+function lexStars() { const d = lexLoad(); document.querySelectorAll('[data-lexstar]').forEach(el => { const r = d['lex' + el.dataset.lexstar]; el.textContent = r ? '★'.repeat(r.star) + '☆'.repeat(3 - r.star) : ''; }); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lex]'); if (b) lexStart(+b.dataset.lex); });
+
+// ---- 3Dの光るもの（線・面・輪・柱） ----
+const lxMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); // 足し算の光にすると、オレンジの床の上で青が桃色に見えたので、ふつうの重ね方
+function lxAdd(m, pulse = true) { m.userData.pulse = pulse; m.userData.o0 = m.material.opacity; lexG.add(m); return m; }
+function lxLine(x1, z1, x2, z2, c = 0xffd84a, w = 0.14) { // 床の上の光る線
+  const L = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.PlaneGeometry(L + w, w), lxMat(c));
+  m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(z2 - z1, x2 - x1); m.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); return lxAdd(m);
+}
+function lxArea(x1, z1, x2, z2, c, o = 0.28) { const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(x2 - x1), Math.abs(z2 - z1)), lxMat(c, o)); m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, 0.025, (z1 + z2) / 2); return lxAdd(m); }
+function lxRing(x, z, c = 0xffd84a, r = 0.62) { const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.13, r, 40), lxMat(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, z); return lxAdd(m); }
+function lxPole(x, c = 0xff5050) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.9, 10), lxMat(c, 0.95)); m.position.set(x, NET_H + 0.05, 0); return lxAdd(m); }
+function lxNet(c = 0x6fd0ff, o = 0.35) { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 1), lxMat(c, o)); m.position.set(0, NET_H - 0.5, 0); return lxAdd(m); }
+function lxCourt(c = 0x7fe0ff) { lxLine(-4.5, -9, 4.5, -9, c); lxLine(-4.5, 9, 4.5, 9, c); lxLine(-4.5, -9, -4.5, 9, c); lxLine(4.5, -9, 4.5, 9, c); }
+
+// ---- 画面の上の字・印（3Dの位置を画面へ写す） ----
+function lxTag(p, html, cls = '', onTap = null) {
+  const el = document.createElement(onTap ? 'button' : 'div'); el.className = 'lxTag ' + cls; el.innerHTML = html;
+  if (onTap) el.addEventListener('click', ev => { ev.stopPropagation(); onTap(el); });
+  $('lxTags').appendChild(el); const t = { p: p.clone(), el, life: null }; LX.tags.push(t); return t;
+}
+function lxPop(p, html, cls = 'pop') { const t = lxTag(p, html, cls); t.life = 1.3; return t; } // 少しして消える吹き出し
+function lxActorP(id, y = 2.25) { const m = lexActors()[id]; return LXV(m.position.x, m.position.y + y, m.position.z); }
+function lxClear() { // 札を変えるたびに、光るもの・字・動きを消す
+  for (const o of [...lexG.children]) { lexG.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  if (LX) { for (const t of LX.tags) t.el.remove(); LX.tags = []; LX.seq = null; LX.follow = {}; }
+  ball.pos.set(0, -5, 0); ball.seg = null;
+}
+
+// ---- 人の置き方 ----
+function lxPlace(map, instant = false) { // map：{ S: [x, z], ... }。instant でなければ歩いて行く
+  const A = lexActors();
+  for (const k in map) { const [x, z] = map[k], m = A[k]; LX.goal[k] = LXV(x, 0, z); if (instant) m.position.set(x, 0, z); }
+}
+function lxLineup(rot = 0, instant = false) { // S1 の並び（rot 回だけ回した所）
+  const z0 = { S: 1, OH1: 2, MB: 3, OP: 4, OH2: 5, L: 6 }, map = {};
+  for (const k in z0) { let z = z0[k]; for (let i = 0; i < rot; i++) z = LX_NEXT[z]; map[k] = LX_ZC[z]; LX.zone[k] = z; }
+  lxPlace(map, instant);
+}
+function lxResetPeople() {
+  const A = lexActors();
+  for (const k in A) { const m = A[k]; m.visible = true; m.position.y = 0; m.rotation.set(0, 0, 0); if (m.userData.label) m.userData.label.visible = false; m.userData.arms[0].rotation.x = m.userData.arms[1].rotation.x = 0; }
+  for (const [m, x, z] of lexOpp()) { m.visible = true; m.position.set(x, 0, z); m.rotation.set(0, 0, 0); if (m.userData.label) m.userData.label.visible = false; m.userData.arms[0].rotation.x = m.userData.arms[1].rotation.x = 0; }
+  LX.jump = {}; lxLineup(0, true);
+}
+function lxJump(id, h = 0.8, d = 0.75, arm = 3.0) { LX.jump[id] = { t0: LX.t, h, d, arm }; }
+
+// ---- 動きの台本：[秒, 始めにすること, 毎コマ(k)] を順に流す ----
+const lxArc = (a, b, h, k) => LXV(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + h * 4 * k * (1 - k), a.z + (b.z - a.z) * k);
+const S_fly = (a, b, h, d) => [d, null, k => ball.pos.copy(lxArc(a, b, h, k))];
+const S_do = f => [0, f, null];
+const S_wait = d => [d, null, null];
+const S_touch = (p, n, c = '') => S_do(() => { lxPop(p, n, 'pop ' + c); SND.tick(); });
+const S_foul = (p, t = '反則！') => S_do(() => { lxPop(p, '<b>' + t + '</b>', 'pop bad'); try { SND.whistle ? SND.whistle() : SND.chime(false); } catch (e) {} });
+function lxPlay(steps, done = null) { LX.seq = { steps: steps.filter(Boolean), i: -1, t: 0, done }; lxStep(); }
+function lxStep() { const q = LX.seq; q.i++; q.t = 0; if (q.i >= q.steps.length) { const d = q.done; LX.seq = null; if (d) d(); return; } const st = q.steps[q.i]; if (st[1]) st[1](); if (st[0] <= 0) lxStep(); }
+const BP = (x, y, z) => LXV(x, y, z); // ボールの位置
+
+// ---- カメラ ----
+const LX_CAM = {
+  all: [LXV(0, 15, 19), LXV(0, 0, 1.5)], top: [LXV(0, 15.5, 12.5), LXV(0, 0, 0.8)], ours: [LXV(0, 10.5, 15.5), LXV(0, 0, 3.6)],
+  net: [LXV(8.5, 4.2, 6.5), LXV(0, 1.8, 0.2)], side: [LXV(12.5, 5.5, 3.2), LXV(0, 1, 2.2)], end: [LXV(2.5, 4.5, 15), LXV(0, 0.8, 7)],
+};
+function lxCam(k) { const c = LX_CAM[k] || k; LX.camGoal = [c[0].clone(), c[1].clone()]; }
+
+// ================= 0-1 コートと位置 =================
+const LEX1 = [
+  { t: 'コート', cam: 'top', x: 'たて<b>18m</b>・よこ<b>9m</b>。まん中のネットで、<b>9m×9m</b> の2つのコートに分かれる。こちら側が自分たちのコート。',
+    s: () => { lxCourt(); lxArea(-4.5, 0, 4.5, 9, 0x3d8bff, 0.18); lxArea(-4.5, -9, 4.5, 0, 0xff5050, 0.12); lxTag(LXV(5.4, 0.2, 0), '18m', 'dim'); lxTag(LXV(-2.2, 0.2, 9.6), '9m', 'dim'); lxTag(LXV(0, 0.2, 4.5), '自分たち', 'blue'); lxTag(LXV(0, 0.2, -4.5), '相手', 'red'); } },
+  { t: 'エンドライン・サイドライン', cam: 'all', x: 'うしろの線が<b>エンドライン</b>、横の線が<b>サイドライン</b>。ボールが<b>ラインに少しでも触れたらイン</b>（ラインもコートの中）。',
+    s: () => { lxLine(-4.5, 9, 4.5, 9, 0xff9a3c); lxLine(-4.5, -9, 4.5, -9, 0xff9a3c); lxLine(-4.5, -9, -4.5, 9, 0x7fe0ff); lxLine(4.5, -9, 4.5, 9, 0x7fe0ff);
+      lxTag(LXV(0, 0.2, 9.4), 'エンドライン', 'orange'); lxTag(LXV(-5.3, 0.2, 4.5), 'サイドライン', 'cyan');
+      lxPlay([S_wait(0.6), S_fly(BP(1, 3, -6), BP(-4.47, 0.11, 6), 4, 1.2), S_touch(LXV(-4.5, 0.4, 6), '<b>イン！</b> ラインに触れた', 'good'), S_fly(BP(-4.47, 0.11, 6), BP(-6.5, 0.11, 9), 1.2, 0.8)]); } },
+  { t: 'ネット・アンテナ', cam: 'net', x: 'ネットの高さは<b>男子2m43・女子2m24</b>。両はしの紅白の棒が<b>アンテナ</b>。ボールはアンテナの<b>内側</b>を通す。アンテナに当たる・外を通ると<b>アウト</b>。',
+    s: () => { lxNet(); lxPole(-4.5); lxPole(4.5); lxTag(LXV(4.5, NET_H + 1.3, 0), 'アンテナ', 'red'); lxTag(LXV(0, NET_H + 0.4, 0), 'ネット', 'cyan');
+      lxPlay([S_wait(0.5), S_fly(BP(5.6, 1, 5), BP(5.3, 0.11, -6), 3.2, 1.3), S_foul(LXV(5.3, 0.6, -6), 'アンテナの外 → アウト')]); } },
+  { t: 'センターライン', cam: 'net', x: 'ネットの真下の線。プレー中に足が<b>ぜんぶ</b>この線をこえて相手コートに入ると反則（少しなら OK）。',
+    s: () => { lxLine(-4.5, 0, 4.5, 0, 0xff5050, 0.2); lxTag(LXV(-2, 0.3, 0.6), 'センターライン', 'red'); } },
+  { t: '3mライン（アタックライン）', cam: 'all', x: 'ネットから<b>3m</b>の線。ネットとこの線の間が<b>フロントゾーン</b>。後衛の選手は、この線より<b>うしろで跳ばないと</b>スパイクを打てない。',
+    s: () => { lxLine(-4.5, 3, 4.5, 3, 0xffd84a, 0.18); lxLine(-4.5, -3, 4.5, -3, 0xffd84a, 0.18); lxArea(-4.5, 0, 4.5, 3, 0xffd84a, 0.16); lxArea(-4.5, -3, 4.5, 0, 0xffd84a, 0.1);
+      lxTag(LXV(5.6, 0.2, 3), '3mライン', 'gold'); lxTag(LXV(0, 0.2, 1.5), 'フロントゾーン', 'gold'); } },
+  { t: '前衛と後衛', cam: 'ours', x: 'ネットに近い3人が<b>前衛</b>（ブロック・スパイクができる）。うしろの3人が<b>後衛</b>。前衛・後衛はローテーションで入れかわる。',
+    s: () => { for (const k of ['OH1', 'MB', 'OP']) { const m = lexActors()[k]; LX.follow[k] = lxRing(m.position.x, m.position.z, 0x4fa8ff); lxTag(LXV(0, 0, 0), '前衛', 'blue').follow = k; }
+      for (const k of ['S', 'OH2', 'L']) { const m = lexActors()[k]; LX.follow[k] = lxRing(m.position.x, m.position.z, 0x5fe08f); lxTag(LXV(0, 0, 0), '後衛', 'green').follow = k; } } },
+  { t: 'ポジション番号', cam: 'ours', x: '<b>サーブを打つ右うしろが「1」</b>。そこから反時計回りに、2（右前）・3（中央前）・4（左前）・5（左うしろ）・6（中央うしろ）。',
+    s: () => { for (const n in LX_ZC) { const [x, z] = LX_ZC[n]; lxTag(LXV(x + 0.9, 0.1, z + 0.9), n, 'num'); } lxLine(-4.5, 3, 4.5, 3, 0x888888, 0.06); lxLine(-1.5, 0, -1.5, 9, 0x888888, 0.04); lxLine(1.5, 0, 1.5, 9, 0x888888, 0.04); } },
+  { t: 'ローテーション', cam: 'ours', x: '相手からサーブ権を取りかえしたら、6人が<b>時計回りに1つ</b>ずつ回る（2→1、1→6、6→5…）。新しく「1」に来た人がサーブを打つ。',
+    s: () => { for (const n in LX_ZC) { const [x, z] = LX_ZC[n]; lxTag(LXV(x + 0.9, 0.1, z + 0.9), n, 'num'); }
+      for (const k in LX_AB) lxTag(LXV(0, 0, 0), LX_AB[k], k === 'S' ? 'gold' : 'dim').follow = k;
+      const turn = r => S_do(() => { lxLineup(r); lxPop(LXV(0, 1, 4), r ? '時計回りに1つ' : 'はじめの並び', 'pop'); });
+      lxPlay([S_wait(1.2), turn(1), S_wait(2.6), turn(2), S_wait(2.6), turn(0), S_wait(2.6)]); } },
+  { t: 'S1〜S6', cam: 'ours', x: '<b>セッターがいる番号</b>が、そのまま並びの呼び名。セッターが1なら<b>S1</b>。<b>S2・S3・S4</b>はセッターが前衛（ツー・ブロックができる）、<b>S1・S5・S6</b>は後衛。',
+    s: () => { for (const n in LX_ZC) { const [x, z] = LX_ZC[n]; lxTag(LXV(x, 0.1, z + 1.3), 'S' + n, +n >= 2 && +n <= 4 ? 'gold' : 'dim'); } const m = meBody; LX.follow.S = lxRing(m.position.x, m.position.z, 0xffd84a); lxTag(LXV(0, 0, 0), 'セッター', 'gold').follow = 'S'; } },
+  { t: 'リベロ', cam: 'end', x: '守り専門の選手で、<b>色ちがいのユニフォーム</b>。後衛だけでプレーし、ミドルと入れかわる。<b>サーブ・ブロック・ネットより高い球のアタックはできない</b>。',
+    s: () => { const m = libero; LX.follow.L = lxRing(m.position.x, m.position.z, 0x5fe08f); lxTag(LXV(0, 0, 0), 'リベロ', 'green').follow = 'L'; } },
+  { t: 'ポジションの名前', cam: 'ours', x: '<b>S</b>＝セッター（トスを上げる司令塔）・<b>OH</b>＝アウトサイド（レフトから打つ）・<b>MB</b>＝ミドル（クイックとブロックの中心）・<b>OP</b>＝オポジット（セッターの対角。ライトから打つ）・<b>L</b>＝リベロ',
+    s: () => { for (const k in LX_AB) lxTag(LXV(0, 0, 0), `<b>${LX_AB[k]}</b> ${LX_ROLE[k]}`, k === 'S' ? 'gold' : k === 'L' ? 'green' : 'blue').follow = k; } },
+];
+// 小テスト（0-1）：type 'tap'＝印をタップ（ans は印の id。複数なら全部）、'pick'＝ボタンで選ぶ（show で場面を流してから）
+function lexQ1() {
+  const playerMarks = () => Object.keys(LX_AB).map(k => ({ id: k, follow: k, label: '?' }));
+  const zoneMarks = () => Object.keys(LX_ZC).map(n => ({ id: 'z' + n, p: LXV(LX_ZC[n][0], 0.1, LX_ZC[n][1]), label: '?' }));
+  return [
+    { type: 'tap', cam: 'ours', q: '<b>前衛</b>の選手を<b>全部</b>タップ', marks: playerMarks, ans: ['OH1', 'MB', 'OP'], why: '前衛はネットに近い3人（2・3・4の場所）' },
+    { type: 'tap', cam: 'ours', q: 'ポジション<b>「1」</b>はどこ？', marks: zoneMarks, ans: ['z1'], why: '1はサーブを打つ右うしろ' },
+    { type: 'tap', cam: 'all', q: '<b>3mライン</b>はどれ？', marks: () => [{ id: 'end', p: LXV(0, 0.1, 9), label: 'A' }, { id: 'atk', p: LXV(0, 0.1, 3), label: 'B' }, { id: 'ctr', p: LXV(0, 0.1, 0.05), label: 'C' }],
+      pre: () => { lxLine(-4.5, 9, 4.5, 9, 0xffffff, 0.1); lxLine(-4.5, 3, 4.5, 3, 0xffffff, 0.1); lxLine(-4.5, 0, 4.5, 0, 0xffffff, 0.1); }, ans: ['atk'], why: 'ネットから3mの線（A＝エンドライン、C＝センターライン）' },
+    { type: 'tap', cam: 'end', q: '<b>リベロ</b>はどの選手？', marks: playerMarks, ans: ['L'], why: '色ちがいのユニフォームの守り専門の選手' },
+    { type: 'tap', cam: 'ours', q: '<b>ミドル（MB）</b>はどの選手？', marks: playerMarks, ans: ['MB'], why: 'S1 の並びでは、ミドルは前衛の真ん中（3）' },
+    { type: 'tap', cam: 'ours', q: '次のローテーションで、<b>セッター</b>（いま1）はどこへ動く？', marks: zoneMarks, ans: ['z6'], pre: () => { const m = meBody; LX.follow.S = lxRing(m.position.x, m.position.z, 0xffd84a); }, why: '時計回りに1つ。1の人は6（中央うしろ）へ' },
+    { type: 'pick', cam: 'all', q: 'このボールは？', opts: ['イン', 'アウト'], ans: 0, why: 'ラインに触れたらイン',
+      show: () => [S_fly(BP(-1, 3, -6), BP(4.46, 0.11, 7), 4.2, 1.3), S_touch(LXV(4.5, 0.4, 7), '…'), S_fly(BP(4.46, 0.11, 7), BP(6.4, 0.11, 9.4), 1.1, 0.7)] },
+    { type: 'pick', cam: 'net', q: 'このボールは？', opts: ['イン（得点）', 'アウト'], ans: 1, why: 'アンテナの外を通ったら、コートに落ちてもアウト',
+      show: () => [S_do(() => { lxPole(-4.5, 0xff5050); lxPole(4.5, 0xff5050); }), S_fly(BP(5.6, 1, 5), BP(3.5, 0.11, -6), 3.2, 1.4), S_touch(LXV(3.5, 0.4, -6), '…')] },
+  ];
+}
+
+// ================= 0-2 反則と試合の流れ =================
+const P_ = (k, y = 1.2) => { const m = lexActors()[k]; return LXV(m.position.x, y, m.position.z - 0.3); }; // 人の手元のボールの位置
+const sc4 = () => [S_do(() => lxLineup(0, true)), S_fly(BP(0, 3, -7), P_('L', 0.9), 4.5, 1.1), S_touch(P_('L', 1.6), '1'), S_fly(P_('L', 0.9), P_('OH2', 0.9), 2.2, 0.75), S_touch(P_('OH2', 1.6), '2'),
+  S_fly(P_('OH2', 0.9), P_('OH1', 1.0), 2.4, 0.8), S_touch(P_('OH1', 1.7), '3'), S_fly(P_('OH1', 1.0), P_('MB', 2.6), 2.4, 0.85), S_touch(P_('MB', 3.0), '4', 'bad')];
+const sc3ok = () => [S_do(() => lxLineup(0, true)), S_fly(BP(0, 3, -7), P_('L', 0.9), 4.5, 1.1), S_touch(P_('L', 1.6), '1'), S_fly(P_('L', 0.9), LXV(0.6, 2.3, 0.7), 3.0, 1.0), S_touch(LXV(0.6, 2.8, 0.7), '2'),
+  S_do(() => lxJump('OH1', 0.85, 0.8)), S_fly(LXV(0.6, 2.3, 0.7), LXV(-3, 3.2, 0.6), 1.2, 0.75), S_touch(LXV(-3, 3.6, 0.6), '3'), S_fly(LXV(-3, 3.2, 0.6), BP(-1.5, 0.11, -6.5), 0, 0.5)];
+const scDribble = () => [S_do(() => lxPlace({ S: [0.6, 0.8] }, true)), S_fly(BP(0, 1, 6), LXV(0.6, 2.3, 0.5), 3.5, 1.1), S_touch(LXV(0.6, 2.8, 0.5), '1'), S_fly(LXV(0.6, 2.3, 0.5), LXV(0.62, 2.3, 0.5), 0.9, 0.6), S_touch(LXV(0.6, 2.8, 0.5), '2', 'bad')];
+const scHold = () => [S_do(() => lxPlace({ S: [0.6, 0.8] }, true)), S_fly(BP(0, 1, 6), LXV(0.6, 2.3, 0.5), 3.5, 1.1), S_touch(LXV(0.6, 2.8, 0.5), 'つかんだ…', 'bad'), S_wait(0.9), S_fly(LXV(0.6, 2.3, 0.5), LXV(-3, 3.2, 0.6), 1.4, 0.8)];
+const scNet = () => [S_do(() => { lxPlace({ MB: [0.4, 0.35] }, true); lxJump('MB', 0.75, 0.8); }), S_wait(0.35), S_do(() => { lxNet(0xff4040, 0.6).userData.life = 1.2; }), S_touch(LXV(0.4, NET_H + 0.2, 0), 'ネットにさわった', 'bad')];
+const scFoot = () => [S_do(() => { lxPlace({ S: [2.5, 8.95] }, true); }), S_do(() => lxLine(-4.5, 9, 4.5, 9, 0xff4040, 0.16)), S_fly(LXV(2.5, 1.9, 9.2), LXV(2.5, 3.2, 9.0), 0, 0.6), S_touch(LXV(2.5, 0.4, 9.0), 'ラインをふんでいる', 'bad'), S_fly(LXV(2.5, 3.2, 9.0), BP(-1, 0.11, -6), 3, 1.1)];
+const scCenter = () => [S_do(() => { lxPlace({ MB: [0.4, 0.5] }, true); lxLine(-4.5, 0, 4.5, 0, 0xff4040, 0.2); }), S_wait(0.4), S_do(() => lxPlace({ MB: [0.4, -0.6] })), S_wait(0.9), S_touch(LXV(0.4, 0.4, -0.5), '足が全部こえた', 'bad')];
+const scLineIn = () => [S_fly(BP(-1, 3, -6), BP(4.46, 0.11, 7), 4.2, 1.3), S_touch(LXV(4.5, 0.4, 7), '…'), S_fly(BP(4.46, 0.11, 7), BP(6.4, 0.11, 9.4), 1.1, 0.7)];
+const scBlockOut = () => [S_do(() => { lxPlace({ OP: [-3.2, 0.8] }, true); }), S_do(() => { lxJump('OP', 0.6, 0.9); for (const b of [B[1].mesh, B[0].mesh]) b.position.set(b === B[1].mesh ? -2.6 : -3.4, 0, -0.5); LX.jumpOpp = LX.t; }),
+  S_fly(LXV(-2.5, 2.6, 2), LXV(-3.1, 3.2, 0.7), 1.0, 0.55), S_touch(LXV(-3.1, 3.5, 0.7), 'スパイク'), S_fly(LXV(-3.1, 3.2, 0.7), LXV(-3.2, 3.0, -0.25), 0, 0.12), S_touch(LXV(-3.2, 3.3, -0.25), 'ブロックに当たった', 'good'),
+  S_fly(LXV(-3.2, 3.0, -0.25), BP(-7, 0.11, -4), 1.6, 0.9), S_touch(LXV(-7, 0.4, -4), '外に出た')];
+const LEX2 = [
+  { t: 'ラリーポイント', cam: 'ours', x: 'どちらのサーブでも、<b>ラリーに勝った方に1点</b>。点を取った方が、次のサーブを打つ。',
+    s: () => lxPlay([S_wait(0.4), ...sc3ok(), S_touch(LXV(-1.5, 0.5, -6.5), '<b>＋1点</b>', 'good')]) },
+  { t: 'セットと試合', cam: 'all', x: '1セットは<b>25点</b>先取。24対24からは<b>2点差</b>がつくまで続く（デュース）。最終セット（3セットマッチなら第3セット、5セットマッチなら第5セット）は<b>15点</b>。このゲームは<b>3セットマッチ</b>（2セット先取）。',
+    s: () => { lxTag(LXV(0, 4.5, 0), '<b>25</b> 点先取', 'big'); lxTag(LXV(0, 3.2, 0), '24-24 → 26-24 まで', 'dim'); } },
+  { t: 'フォアヒット（4回）', cam: 'ours', x: '相手に返すまでに触れるのは<b>3回まで</b>。4回目に触れると反則。<b>ブロックで触ったのは数えない</b>。',
+    s: () => lxPlay([S_wait(0.4), ...sc4(), S_foul(P_('MB', 3.6), '4回 → 反則')]) },
+  { t: 'ドリブル（ダブルコンタクト）', cam: 'net', x: '<b>同じ人が2回続けて</b>触ると反則。ただし、<b>ブロックのあと</b>と、<b>1本目のレシーブの一連の動き</b>の中なら OK。',
+    s: () => lxPlay([S_wait(0.4), ...scDribble(), S_foul(LXV(0.6, 3.4, 0.5), 'ドリブル')]) },
+  { t: 'ホールディング（キャッチ）', cam: 'net', x: 'ボールを<b>つかむ・持って投げる</b>と反則。はじくように短く触る。',
+    s: () => lxPlay([S_wait(0.4), ...scHold(), S_foul(LXV(0.6, 3.4, 0.5), 'ホールディング')]) },
+  { t: 'タッチネット', cam: 'net', x: 'ボールにさわる動きの中で、<b>アンテナの間のネット</b>にさわると反則。',
+    s: () => lxPlay([S_wait(0.4), ...scNet(), S_foul(LXV(0.4, NET_H + 0.9, 0), 'タッチネット')]) },
+  { t: 'オーバーネット', cam: 'net', x: '<b>相手コートの上にあるボール</b>に、相手が攻撃する前に手を出してさわると反則。相手が<b>打ったあとのブロック</b>なら、手がネットをこえても OK。',
+    s: () => lxPlay([S_do(() => lxPlace({ MB: [0.3, 0.4] }, true)), S_fly(BP(1, 1, -5), LXV(0.3, 2.9, -0.35), 2.2, 1.0), S_do(() => lxJump('MB', 0.6, 0.7)), S_wait(0.3), S_touch(LXV(0.3, 3.3, -0.35), '相手の側でさわった', 'bad'), S_foul(LXV(0.3, 3.9, -0.35), 'オーバーネット')]) },
+  { t: 'センターラインの反則', cam: 'net', x: 'プレー中に<b>足が全部</b>センターラインをこえて相手コートに入ると反則（足の一部が線の上や手前に残っていれば OK）。',
+    s: () => lxPlay([...scCenter(), S_foul(LXV(0.4, 1.4, -0.5), 'パッシング・ザ・センターライン')]) },
+  { t: 'フットフォルト', cam: 'end', x: 'サーブを打つ瞬間に、<b>エンドラインやコートの中をふむ</b>と反則。打ったあとならコートに入ってよい。',
+    s: () => lxPlay([S_wait(0.4), ...scFoot(), S_foul(LXV(2.5, 1.6, 9), 'フットフォルト')]) },
+  { t: '8秒ルール', cam: 'end', x: '主審の笛が鳴ってから<b>8秒以内</b>にサーブを打つ。遅れると反則（相手の点）。',
+    s: () => { lxPlace({ S: [2.5, 10] }, true); const t = lxTag(LXV(2.5, 3, 10), '8', 'big'); let n = 8; lxPlay([...Array(8)].map(() => [1, () => { t.el.innerHTML = String(n--); SND.tick(); }, null]).concat([S_foul(LXV(2.5, 2.4, 10), '8秒をこえた')])); } },
+  { t: 'ポジショナルフォールト', cam: 'top', x: 'サーブの瞬間は、<b>前衛と後衛・左右の順番</b>を守って立つ（例：2の人は1の人より前、3の人は2と4の間）。順番がちがうと反則。打ったあとは自由に動ける。',
+    s: () => { for (const n in LX_ZC) { const [x, z] = LX_ZC[n]; lxTag(LXV(x + 0.9, 0.1, z + 0.9), n, 'num'); }
+      lxPlay([S_wait(0.8), S_do(() => { lxPlace({ OH1: [3, 6.5], S: [3, 2.2] }); }), S_wait(2.0), S_foul(LXV(3, 1.4, 4), '2と1が逆')]); } },
+  { t: '後衛のアタック', cam: 'side', x: '後衛の選手が<b>フロントゾーンで跳んで</b>、ネットより高いボールを相手へ打つと反則。<b>3mラインのうしろ</b>で跳べば OK（バックアタック）。',
+    s: () => { lxLine(-4.5, 3, 4.5, 3, 0xffd84a, 0.16); lxPlace({ OH2: [-0.5, 2.2] }, true);
+      lxPlay([S_wait(0.4), S_do(() => lxJump('OH2', 0.8, 0.85)), S_fly(LXV(0.6, 2.6, 0.7), LXV(-0.5, 3.2, 1.7), 1.0, 0.5), S_touch(LXV(-0.5, 3.6, 1.7), '線の前で跳んだ', 'bad'), S_fly(LXV(-0.5, 3.2, 1.7), BP(1, 0.11, -6), 0, 0.5), S_foul(LXV(-0.5, 2, 2.2), '後衛のアタック')]); } },
+  { t: 'リベロのトス', cam: 'side', x: 'リベロが<b>フロントゾーンで指（オーバー）</b>を使って上げたトスを、味方がネットより高い所で打つと反則。<b>アンダー</b>か、<b>3mラインのうしろ</b>からのオーバーなら OK。',
+    s: () => { lxLine(-4.5, 3, 4.5, 3, 0xffd84a, 0.16); lxPlace({ L: [0.5, 1.8], OH1: [-3, 1.2] }, true);
+      lxPlay([S_wait(0.4), S_fly(BP(0, 1, -6), LXV(0.5, 2.2, 1.5), 3.4, 1.1), S_touch(LXV(0.5, 2.7, 1.5), 'リベロがオーバー', 'bad'), S_do(() => lxJump('OH1', 0.85, 0.85)), S_fly(LXV(0.5, 2.2, 1.5), LXV(-3, 3.2, 0.6), 1.4, 0.8), S_fly(LXV(-3, 3.2, 0.6), BP(-1, 0.11, -6), 0, 0.5), S_foul(LXV(-3, 3.8, 0.6), '反則')]); } },
+  { t: 'タイムアウト・交代・コートチェンジ', cam: 'all', x: '<b>タイムアウト</b>は1セットに2回（30秒）。<b>選手交代</b>は1セットに6回まで。セットが終わるたびにコートを入れかえ、最終セットはどちらかが<b>8点</b>になったら入れかえる。',
+    s: () => { lxTag(LXV(-3, 3, 0), 'TO ×2', 'big'); lxTag(LXV(3, 3, 0), '交代 ×6', 'big'); lxTag(LXV(0, 0.3, 4.5), '8点でチェンジ', 'gold'); } },
+  { t: 'ワンタッチとブロックアウト', cam: 'net', x: 'スパイクが<b>ブロックに当たって外に出たら、打った側の点</b>（ブロックアウト）。ブロックのワンタッチは、3回のうちに数えない。',
+    s: () => lxPlay([S_wait(0.4), ...scBlockOut(), S_touch(LXV(-7, 1.4, -4), '<b>打った側の点</b>', 'good')]) },
+];
+const LX_FOULS = ['反則なし', 'フォアヒット', 'ドリブル', 'ホールディング', 'タッチネット', 'フットフォルト', 'センターライン'];
+function lexQ2() {
+  const pick = (ans, n = 4) => { const o = [ans, ...LX_FOULS.filter(f => f !== ans).sort(() => Math.random() - 0.5).slice(0, n - 1)].sort(() => Math.random() - 0.5); return { opts: o, ans: o.indexOf(ans) }; };
+  const J = (cam, show, ans, why, q = 'ジャッジ！ この場面は？') => ({ type: 'pick', cam, q, show, why, ...pick(ans) });
+  return [
+    J('ours', sc4, 'フォアヒット', '相手に返すまでに4回触った'),
+    J('net', scDribble, 'ドリブル', 'セッターが2回続けて触った'),
+    J('net', scHold, 'ホールディング', 'ボールをつかんで止めた'),
+    J('net', scNet, 'タッチネット', 'プレー中にネットにさわった'),
+    J('end', scFoot, 'フットフォルト', 'サーブの瞬間にエンドラインをふんだ'),
+    J('net', scCenter, 'センターライン', '足が全部センターラインをこえた'),
+    J('ours', sc3ok, '反則なし', '3回で返した。正しいプレー'),
+    { type: 'pick', cam: 'net', q: 'どちらの点？', show: scBlockOut, opts: ['打った側（味方）の点', 'ブロックした側（相手）の点'], ans: 0, why: 'ブロックに当たって外に出たら、打った側の点' },
+    { type: 'pick', cam: 'all', q: 'このボールは？', show: scLineIn, opts: ['イン', 'アウト'], ans: 0, why: 'ラインに触れたらイン' },
+  ];
+}
+
+// ================= 進め方 =================
+const LX_LES = { 1: { name: 'コートと位置', cards: LEX1, qs: lexQ1 }, 2: { name: '反則と試合の流れ', cards: LEX2, qs: lexQ2 } };
+function lexStart(n) {
+  if (!BODY || !LX_LES[n]) return;
+  LX = { n, les: LX_LES[n], mode: 'intro', i: 0, t: 0, tags: [], goal: {}, zone: {}, follow: {}, jump: {}, seq: null, camGoal: null, score: 0, combo: 0, maxCombo: 0, ok: 0 };
+  hideMenus(); hide('hud'); hide('touch'); hide('over'); hide('pause'); screenNow = 'lex'; document.body.classList.add('lexOn');
+  game.state = 'lex'; game.paused = false; lexG.visible = true;
+  for (const h of hands) h.visible = false;
+  for (const o of [selRing, tutRing, serveMark, svRing]) if (o) o.visible = false;
+  for (const o of scene.children) if (o.isMesh && o !== blob && o.geometry && /Ring|Circle/.test(o.geometry.type)) o.visible = false; // 床の黄色い円など、試合の印を消す
+  server.visible = false;
+  { const mm = meMesh(); if (mm && mm.userData.full) mm.geometry.setIndex(mm.userData.full); meBody.visible = true; } // 自分の頭も映す
+  camera.fov = 50; camera.updateProjectionMatrix();
+  lxResetPeople(); lxCam('all'); camera.position.copy(LX.camGoal[0]); LX.camLook = LX.camGoal[1].clone();
+  show('lexUI'); lexIntro();
+}
+function lexQuit() { try { sessionStorage.setItem('ovd_ret', 'training'); } catch (e) {} location.reload(); }
+function lxUI(top, card) { $('lxTop').innerHTML = top; $('lxCard').innerHTML = card; }
+function lxTopHtml(sub) { return `<span class="lxT">0-${LX.n}　${LX.les.name}</span><span class="lxSub">${sub}</span><span class="sp"></span>${LX.mode === 'quiz' ? `<span class="lxSc">${LX.score}<small>点</small></span>${LX.combo > 1 ? `<span class="lxCombo">${LX.combo}コンボ</span>` : ''}` : ''}<button class="lxX" id="lxQuit">やめる</button>`; }
+function lxBind() { const q = $('lxQuit'); if (q) q.onclick = lexQuit; }
+function lexIntro() {
+  LX.mode = 'intro'; lxClear(); lxResetPeople(); lxCam('all');
+  const best = lexLoad()['lex' + LX.n];
+  lxUI(lxTopHtml(''), `<div class="lxK">鍛錬　第0章</div><div class="lxH">0-${LX.n}　${LX.les.name}</div><p class="lxX2">${LX.les.cards.length}枚の札で言葉を覚えて、8問の小テストに挑戦。1問10秒、早く当てるほど高得点。続けて当てるとコンボ。</p>`
+    + (best ? `<p class="lxBest">いちばんいい記録：${'★'.repeat(best.star)}${'☆'.repeat(3 - best.star)}　${best.score}点</p>` : '')
+    + `<div class="lxBtns"><button class="lxGo" id="lxLearn">覚える → 小テスト</button><button class="sub" id="lxTest">小テストだけ</button></div>`);
+  lxBind(); $('lxLearn').onclick = () => lexCard(0); $('lxTest').onclick = () => lexQuiz();
+}
+function lexCard(i) {
+  LX.mode = 'card'; LX.i = i; lxClear(); lxResetPeople();
+  const c = LX.les.cards[i], last = i + 1 >= LX.les.cards.length; lxCam(c.cam); c.s();
+  lxUI(lxTopHtml(`覚える ${i + 1} / ${LX.les.cards.length}`), `<div class="lxK">用語</div><div class="lxH">${c.t}</div><p class="lxX2">${c.x}</p>`
+    + `<div class="lxBtns">${i > 0 ? '<button class="sub" id="lxPrev">◀ 前へ</button>' : ''}<button class="sub" id="lxAgain">もう一度見る</button><button class="lxGo" id="lxNext">${last ? '小テストへ ▶' : '次へ ▶'}</button></div>`);
+  lxBind(); $('lxNext').onclick = () => last ? lexQuiz() : lexCard(i + 1); $('lxAgain').onclick = () => lexCard(i); if ($('lxPrev')) $('lxPrev').onclick = () => lexCard(i - 1);
+  SND.tick();
+}
+function lexQuiz() {
+  LX.mode = 'quiz'; LX.score = 0; LX.combo = 0; LX.maxCombo = 0; LX.ok = 0;
+  let qs = LX.les.qs().sort(() => Math.random() - 0.5); qs = qs.slice(0, 8); LX.qs = qs; lexQ(0);
+}
+const LX_LIMIT = 10;
+function lexQ(i) {
+  LX.qi = i; LX.ans = null; LX.picked = []; lxClear(); lxResetPeople();
+  const q = LX.qs[i]; lxCam(q.cam); if (q.pre) q.pre();
+  const head = `<div class="lxK">小テスト ${i + 1} / ${LX.qs.length}</div><div class="lxH lxQ">${q.q}</div>`;
+  const ready = () => { // 時計を動かして、答えを受け付ける
+    LX.qT0 = LX.t; LX.open = true;
+    if (q.type === 'tap') {
+      for (const m of q.marks()) { const t = lxTag(m.p || LXV(0, 0, 0), m.label, 'mark', el => lexTap(m.id, el)); t.markId = m.id; if (m.follow) t.follow = m.follow; }
+      lxUI(lxTopHtml(''), head + '<div class="lxTime"><i id="lxBar"></i></div><p class="lxHint">画面の <b>?</b> をタップ</p>');
+    } else {
+      lxUI(lxTopHtml(''), head + '<div class="lxTime"><i id="lxBar"></i></div><div class="lxOpts">' + q.opts.map((o, j) => `<button class="lxOpt" data-lxo="${j}">${o}</button>`).join('') + '</div>');
+      document.querySelectorAll('[data-lxo]').forEach(b => b.onclick = () => lexAnswer(+b.dataset.lxo === q.ans, b));
+    }
+    lxBind();
+  };
+  if (q.show) { LX.open = false; lxUI(lxTopHtml(''), head + '<p class="lxHint">よく見て！</p>'); lxBind(); lxPlay([S_wait(0.5), ...q.show(), S_wait(0.4)], ready); }
+  else ready();
+}
+function lexTap(id, el) {
+  if (!LX.open) return; const q = LX.qs[LX.qi];
+  if (!q.ans.includes(id)) { el.classList.add('no'); lexAnswer(false); return; }
+  if (LX.picked.includes(id)) return; LX.picked.push(id); el.classList.add('yes'); SND.tick();
+  if (q.ans.every(a => LX.picked.includes(a))) lexAnswer(true);
+}
+function lexAnswer(ok, btn = null) {
+  if (!LX.open) return; LX.open = false;
+  const q = LX.qs[LX.qi], left = Math.max(0, LX_LIMIT - (LX.t - LX.qT0));
+  let gain = 0;
+  if (ok) { LX.combo++; LX.maxCombo = Math.max(LX.maxCombo, LX.combo); LX.ok++; gain = Math.round((100 + 100 * left / LX_LIMIT) * (1 + 0.1 * (LX.combo - 1))); LX.score += gain; SND.chime(true); }
+  else { LX.combo = 0; SND.chime(false); }
+  if (btn) btn.classList.add(ok ? 'yes' : 'no');
+  if (q.type === 'pick') { const b = document.querySelector(`[data-lxo="${q.ans}"]`); if (b) b.classList.add('yes'); }
+  if (q.type === 'tap' && !ok) LX.tags.forEach(t => { if (t.el.classList.contains('mark')) t.el.disabled = true; });
+  $('lxTop').innerHTML = lxTopHtml(''); lxBind();
+  const fb = document.createElement('div'); fb.className = 'lxFb ' + (ok ? 'ok' : 'ng');
+  fb.innerHTML = ok ? `<b>○ 正解！</b> +${gain}${LX.combo > 1 ? `　<em>${LX.combo}コンボ！</em>` : ''}<small>${q.why}</small>` : `<b>× ${left <= 0 ? '時間切れ' : 'ざんねん'}</b><small>正解：${q.type === 'pick' ? q.opts[q.ans] + '。' : ''}${q.why}</small>`;
+  $('lxCard').appendChild(fb);
+  const nx = document.createElement('button'); nx.className = 'lxGo'; nx.textContent = LX.qi + 1 >= LX.qs.length ? '結果を見る ▶' : '次の問題 ▶'; nx.onclick = () => lexNextQ(); $('lxCard').appendChild(nx);
+  if (q.type === 'tap' && !ok) for (const t of LX.tags) if (t.el.classList.contains('mark') && t.markId && q.ans.includes(t.markId)) t.el.classList.add('yes');
+}
+function lexNextQ() { if (LX.qi + 1 >= LX.qs.length) lexResult(); else lexQ(LX.qi + 1); }
+function lexResult() {
+  LX.mode = 'result'; lxClear(); lxResetPeople(); lxCam('all');
+  const n = LX.ok, star = n >= 8 ? 3 : n >= 6 ? 2 : n >= 4 ? 1 : 0, key = 'lex' + LX.n, d = lexLoad(), b = d[key], nb = !b || star > b.star || (star === b.star && LX.score > b.score);
+  if (star > 0 && nb) { d[key] = { star, score: LX.score }; try { localStorage.setItem('ovd_lex', JSON.stringify(d)); } catch (e) {} }
+  const dr = star > 0 ? clubDrillDone(key) : null;
+  if (star > 0) SND.chime(true);
+  lxUI(lxTopHtml('結果'), `<div class="lxK">結果</div><div class="lxStars">${[1, 2, 3].map(k => `<i class="${k <= star ? 'on' : ''}" style="animation-delay:${k * 0.18}s">★</i>`).join('')}</div>`
+    + `<div class="lxH">${n} / ${LX.qs.length} 問正解　<span class="lxBig">${LX.score}点</span></div><p class="lxX2">いちばん長いコンボ：${LX.maxCombo}${nb && star > 0 ? '　<b class="lxNew">自己ベスト！</b>' : ''}${dr ? `<br>育成：あなたの経験値 +${dr.gain}${dr.up ? `（Lv${dr.lv0} → Lv${dr.lv}）` : ''}` : ''}${star === 0 ? '<br>4問以上で★1。札をもう一度見てから挑戦しよう' : ''}</p>`
+    + `<div class="lxBtns"><button class="sub" id="lxLearn">札を見なおす</button><button class="sub" id="lxTest">もう一度テスト</button><button class="lxGo" id="lxBack">鍛錬へもどる</button></div>`);
+  lxBind(); $('lxLearn').onclick = () => lexCard(0); $('lxTest').onclick = () => lexQuiz(); $('lxBack').onclick = lexQuit;
+}
+addEventListener('keydown', e => { // パソコン：Enter・スペース・→ で次へ
+  if (!LX || game.state !== 'lex') return;
+  if (['Enter', 'Space', 'ArrowRight'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); const b = $('lxNext') || document.querySelector('#lxCard .lxFb ~ .lxGo'); if (b) b.click(); }
+  else if (e.code === 'ArrowLeft' && $('lxPrev')) { e.stopImmediatePropagation(); $('lxPrev').click(); }
+  else if (e.code === 'Escape') { e.stopImmediatePropagation(); lexQuit(); }
+}, true);
+
+// 毎コマ
+const _lxV = new THREE.Vector3();
+function lexTick(raw) {
+  if (!LX) return; const dt = Math.max(0, raw); LX.t += dt; now += dt; // 時間が逆に進むコマは止める
+  // 台本
+  const q = LX.seq; if (q) { const st = q.steps[q.i]; q.t += dt; if (st && st[2]) st[2](Math.min(1, q.t / st[0])); if (st && q.t >= st[0]) lxStep(); }
+  // 人：目標へ歩く・跳ぶ
+  const A = lexActors();
+  for (const k in A) {
+    const m = A[k], g = LX.goal[k];
+    if (g) { _lxV.set(g.x - m.position.x, 0, g.z - m.position.z); const L = _lxV.length(), st = Math.min(L, 3.2 * dt); if (L > 1e-3) m.position.addScaledVector(_lxV, st / L); }
+    const j = LX.jump[k]; let y = 0;
+    if (j) { const u = (LX.t - j.t0) / j.d; if (u >= 1) { delete LX.jump[k]; m.userData.arms[0].rotation.x = m.userData.arms[1].rotation.x = 0; } else { y = j.h * 4 * u * (1 - u); m.userData.arms[0].rotation.x = m.userData.arms[1].rotation.x = j.arm; } }
+    m.position.y = y; m.rotation.y = 0;
+    const r = LX.follow[k]; if (r) r.position.set(m.position.x, 0.035, m.position.z);
+  }
+  if (LX.jumpOpp != null) { const u = (LX.t - LX.jumpOpp) / 0.9; for (const b of [B[0].mesh, B[1].mesh]) { b.position.y = u < 1 ? 0.7 * 4 * u * (1 - u) : 0; b.userData.arms[0].rotation.x = b.userData.arms[1].rotation.x = u < 1 ? 3.0 : 0; } if (u >= 1) LX.jumpOpp = null; }
+  animatePeople(dt); syncBallVisual(dt);
+  // 光るものの明滅・消える
+  const pul = 0.75 + 0.25 * Math.sin(LX.t * 4);
+  for (const o of [...lexG.children]) { if (o.userData.life != null) { o.userData.life -= dt; if (o.userData.life <= 0) { lexG.remove(o); o.geometry.dispose(); o.material.dispose(); continue; } } if (o.userData.pulse) o.material.opacity = o.userData.o0 * pul; }
+  // カメラ
+  if (LX.camGoal) { const k = 1 - Math.exp(-2.6 * dt); camera.position.lerp(LX.camGoal[0], k); LX.camLook.lerp(LX.camGoal[1], k); camera.lookAt(LX.camLook); }
+  { const R0 = canvas.getBoundingClientRect(), cd = $('lxCard'), off = Math.round((cd ? cd.offsetHeight : 0) * 0.42); if (LX.vo !== off + 'x' + R0.width + 'x' + R0.height) { LX.vo = off + 'x' + R0.width + 'x' + R0.height; camera.setViewOffset(R0.width, R0.height, 0, off, R0.width, R0.height); } } // 下の札に隠れないよう、絵を上へずらす
+  camera.updateMatrixWorld();
+  // 画面の上の字
+  const R = canvas.getBoundingClientRect();
+  for (const t of [...LX.tags]) {
+    if (t.life != null) { t.life -= dt; if (t.life <= 0) { t.el.remove(); LX.tags.splice(LX.tags.indexOf(t), 1); continue; } }
+    if (t.follow) { const m = A[t.follow]; t.p.set(m.position.x, m.position.y + 2.15, m.position.z); }
+    _lxV.copy(t.p).project(camera);
+    if (_lxV.z > 1) { t.el.style.display = 'none'; continue; }
+    t.el.style.display = ''; t.el.style.transform = `translate(${R.left + (_lxV.x + 1) / 2 * R.width}px,${R.top + (1 - _lxV.y) / 2 * R.height}px) translate(-50%,-50%)`;
+  }
+  // 時計
+  if (LX.mode === 'quiz' && LX.open) { const left = LX_LIMIT - (LX.t - LX.qT0), b = $('lxBar'); if (b) { b.style.width = Math.max(0, left / LX_LIMIT * 100) + '%'; b.classList.toggle('low', left < 3); } if (left <= 0) lexAnswer(false); }
+}
 function tutQuitToMenu() { try { sessionStorage.setItem('ovd_ret', 'training'); } catch (e) {} location.reload(); }
 // ================= 作戦ボードの「見本を見る」（経験者 2026-12-08「見本を見るへ進む」） =================
 // チュートリアルと同じ「パスが来る」仕組みで、Aパスを1本出す。セッターが自動で落下点に入ってそのトスを上げ、アタッカーが入って打つまでを見せる。
@@ -9839,6 +10251,7 @@ function goScreen(id) {
   if (id === 'settings') renderSettings();
   if (id === 'playbook') renderPlaybook();
   if (id === 'club') { clubView = 'list'; renderClub(); }
+  if (id === 'training') lexStars(); // 第0章のいちばんいい★
   if (id === 'posMenu') document.querySelector('[data-go="club"]').classList.toggle('hidden', !clubOn()); // クラブは育成モードのときだけ
   try { guideLockSync(); } catch (e) {} // 最初の成長の案内：光らせるボタンと、押せないボタン（経験者 2026-12-11）
 }
@@ -10765,6 +11178,7 @@ function tick(t) {
     if (replay) replayTick(raw); // リプレイ中はゲームの時間を止めて、記録を再生する
     else { const dt = raw * game.timeScale; now += dt; update(dt); syncBallVisual(dt); drawMini(); }
   } else if (game.state === 'over' && replay) { replayTick(raw); // リザルト画面から、いいプレーを見返す
+  } else if (game.state === 'lex') { lexTick(raw); // 鍛錬「バレーの言葉」（経験者 2026-12-14）
   } else if (game.state === 'title') {
     let pv = false; try { pv = screenNow === 'prep'; } catch (e) {} if (pv) { camera.position.set(Math.sin(t / 9000) * 3, 2.4, 13.5); camera.lookAt(0, 2.2, -4); } else { camera.position.set(Math.sin(t / 6000) * 9, 5, 11 + Math.cos(t / 6000) * 2); camera.lookAt(0, 1.5, 0); } // 実践の画面：自分たちの後ろから相手コートを見る（経験者 2026-12-14）
   }
