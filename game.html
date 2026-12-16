@@ -1315,7 +1315,7 @@ function makeLabel(text, color = '#ffffff') {
 // 実際の関節は、毎フレーム animatePerson が「移動の速さ・高さ・腕の角度」から自動で決める（走る・しゃがむ・前傾・ひじ）
 // 見た目は「CG人形」：筋肉の流れに沿った形を1色のつやのある質感でつなげ、関節に丸みを入れて継ぎ目を目立たなくする
 // 目の高さ：身長190cmの体の目（頭の骨＋8cm）と同じ 1.78m。前は計算の多くが 1.70m のままで、体を映す一人称の目（1.78m）とずれていた（経験者 2026-12-09「目線を直す」）
-const EYE_H = 1.78;
+const EYE_H = 1.78; const FP_EYE_Y = 1.706; // 一人称で固定する頭の骨の高さ（＋8cm で目の高さ1.786m。立っているときの実測）
 const HIP_H = 0.98, LEG_L = 0.90, SKIN = 0xe9c29b, PEOPLE = [];
 const geoCache = {}, matCache = {};
 const gget = (key, make) => geoCache[key] || (geoCache[key] = make());
@@ -1877,13 +1877,13 @@ Object.assign(CLIP_LEAD, { spike_broad: 1.3 }); Object.assign(CLIP_TAIL, { spike
 // 左利き（相手の#9）：右利きのスパイクを左右反対にする（経験者「左利きは右利きを反転すればいい」）。左右の骨を入れかえ、回転の y・z の向きを逆に、腰の横のずれを逆にする
 // 経験者（2026-12-05）「敵も同じ打ち方して」→ コースごとの形（ストレート・インナー・ライトのクロス・インナー）も左右反対の版を作る（spike → spike_l、ほかは名前の後ろに _l）
 const lefthand = n => n === 'spike' ? 'spike_l' : n + '_l';
-for (const nm of ['spike', 'spike_straight', 'spike_inner', 'spike_rcross', 'spike_rinner', 'spike_back', 'spike_broad']) if (CLIPS[nm]) {
+const mirrorSpikes = () => { for (const nm of ['spike', 'spike_straight', 'spike_inner', 'spike_rcross', 'spike_rinner', 'spike_back', 'spike_broad']) if (CLIPS[nm]) {
   const C = CLIPS[nm], nb = C.bones.length, sw = C.bones.map(n => C.bones.indexOf(n.endsWith('_l') ? n.slice(0, -2) + '_r' : n.endsWith('_r') ? n.slice(0, -2) + '_l' : n));
   const q = new Float32Array(C.q.length), p = Float32Array.from(C.p);
   for (let f = 0; f < C.n; f++) for (let j = 0; j < nb; j++) { const a = (f * nb + sw[j]) * 4, b = (f * nb + j) * 4; q[b] = C.q[a]; q[b + 1] = -C.q[a + 1]; q[b + 2] = -C.q[a + 2]; q[b + 3] = C.q[a + 3]; }
   for (let f = 0; f < C.n; f++) p[f * 3] = -C.p[f * 3];
   CLIPS[lefthand(nm)] = { ...C, q, p }; CLIP_LEAD[lefthand(nm)] = 1.3; CLIP_TAIL[lefthand(nm)] = 0.7;
-}
+} }; mirrorSpikes();
 let SPIKE_UP = 1.905; // armFix が腕の長さに合わせて直す
 // 種類ごとの「ボールの中心の高さ − 動きの浮き」（tools/make_spike_anim_v1.py が出す値）。フェイント・プッシュは指先で触れるので手が高い
 const SPIKE_UPK = { spike: 1.905, spike_straight: 1.897, spike_inner: 1.917, spike_rcross: 1.902, spike_rinner: 1.899, spike_back: 1.779, spike_broad: 1.852, spike_feint: 2.166, spike_push: 2.166 };
@@ -1935,11 +1935,18 @@ function serveTick(sv, onHit) { // 毎コマ：トスの時刻が来たら、手
   SND.toss(); launch(P, velTo(P, sv.Hp, dt), dt, onHit);
 }
 const spikeJump = (ty, kind = 'spike') => CLIPS.spike ? Math.max(0.5, ty - (CLIPS[kind] ? SPIKE_UPK[kind] : SPIKE_UP)) : 0.8 + Math.max(0, ty - 3.3);
+/* 打った（跳ぶふりの人も）あと、着地してひと呼吸おくまで、体をネットへ寄せない。なぜ：打った0.1秒後に次のブロックの位置（ネットから50cm）へ動き出し、空中と着地で体が前へ最大60cm滑って、前へ出した手がネットを越えていた（2026-12-17）
+   z＝ネットからの距離（味方も相手も＋）。返すのは、ここより近づかないという距離 */
+function spkFloor(g, z) {
+  const u = g.userData, tc = u.spkTc, t = now - tc; if (window.__noSpkHold || oldHit || !(t >= 0 && t < 1.1)) return 0;
+  if (u.spkZt !== tc) { u.spkZt = tc; u.spkZ = z; } 
+  const z0 = u.spkZ > 1.6 ? 0.85 : Math.min(u.spkZ, Math.max(0.85, u.spkZ - 0.2 * clamp(t / 0.36, 0, 1))) + Math.max(0, 0.78 - u.spkZ) * sstep(clamp((t - 0.36) / 0.3, 0, 1)); /* ネットのすぐ近くで跳んだ人は、着地したら半歩下がる */ return t < 0.68 ? z0 : Math.max(0, z0 - 1.5 * (t - 0.68));
+}
 const isSpikeClip = n => n === 'spike' || SPIKE_KINDS.includes(n) || n.startsWith('spike') && n.endsWith('_l');
 function stopSpikeClip(g) { SET_EVENTS = SET_EVENTS.filter(e => !(e.g === g && isSpikeClip(e.name))); }
 // rise＝踏み切ってから打つまで（秒）。渡すと「ステップ合わせ」（stepWarp）を使う
 function spikeClip(g, tc, lefty = false, kind = 'spike', rise = 0.33) {
-  if (!CLIPS.spike) return;
+  if (!CLIPS.spike) return; g.userData.spkTc = tc;
   // もう流れている助走の動きは、止めずに続ける（経験者 2026-12-06「走りからスパイクへの切りかわりの1歩目も直して」）
   // なぜ：トスが上がって踏み切る時刻が決め直されると、今まではスパイクの動きを最初からやり直していた。そのとき一度ふつうの走りに戻るので、足が1コマで最大1m跳び、すべっていた
   // 今の動きの位置（ct）から、新しい踏み切りの時刻にちょうど踏み切れる速さ（r）に直して、そのまま流す
@@ -2173,16 +2180,16 @@ function gaitFeet(g, M, flip) { // poseBody から：足を運ぶ。true＝こ�
   { let need = 0; for (const k of ['l', 'r']) { const F = G.F[k], b = B[k], Hh = m['thigh_' + k].getWorldPosition(_gA), K = m['calf_' + k].getWorldPosition(_gB); if (F.sw && G.t - F.t0 < F.dur * 0.8) continue;
       const Lm = (Hh.distanceTo(K) + K.distanceTo(b.A)) * 0.985, late = F.sw ? 0 : clamp((F.pitch || 0) / 0.8, 0, 1) * 0.11, h = Math.min(Math.hypot(F.x - Hh.x, F.z - Hh.z), 0.6); need = Math.max(need, Hh.y - (b.A.y + FOOT_FLOOR - b.low + late) - Math.sqrt(Math.max(0.01, Lm * Lm - h * h))); }
     need = clamp(need, 0, 0.16); G.dn = (G.dn || 0) + (need - (G.dn || 0)) * Math.min(1, dt * (need > (G.dn || 0) || window.__rawBob ? 16 : G.want ? 2.5 : 8)); /* 腰は足が届くところまで速く下げ、戻すのはゆっくり。1歩ごとに戻していたので、腰と頭が1歩で8〜12cm上下していた（2026-12-17「視界が揺れすぎ」） */ if (G.dn > 0.001) { const up = m.pelvis.parent.worldToLocal(m.pelvis.parent.getWorldPosition(_gA).add(_gB.set(0, -G.dn, 0))); m.pelvis.position.add(up); m.pelvis.updateMatrixWorld(true); for (const k of ['l', 'r']) { B[k].A.y -= G.dn; B[k].low -= G.dn; } } }
-  const C = G.c, duty = G.duty, dur = (1 - duty) / C, stT = duty / C, kl = { l: k => 1, r: k => -1 };
+  const hw = 0.1 + 0.2 * (r.ob || 0); /* 止まるときの足の開き（片側）。下がった前衛は、最後の1歩を初めから広く着く */ const C = G.c, duty = G.duty, dur = (1 - duty) / C, stT = duty / C, kl = { l: k => 1, r: k => -1 };
   for (const k of ['l', 'r']) {
     const F = G.F[k], b = B[k], S = st[k], sd = k === 'l' ? 1 : -1, ph = _fr(G.p + (k === G.i0 ? 0 : G.D)), O = G.F[k === 'l' ? 'r' : 'l'];
     const dist = Math.hypot(F.x - hx, F.z - hz), behind = (F.x - hx) * ux + (F.z - hz) * uz;
-    const off = Math.hypot(F.x - hx - lx * sd * 0.09, F.z - hz - lz * sd * 0.09);
+    const off = Math.hypot(F.x - hx - lx * sd * (hw - 0.01), F.z - hz - lz * sd * (hw - 0.01));
     if (!F.sw && ((G.want && ph >= duty && ph < duty + 0.3 && G.t - F.at > 0.06) || (dist > 0.66 && behind < 0 && G.t - F.at > 0.05) || (dist > 0.5 && behind > 0 && v < 1.2 && !O.sw && G.t - F.at > 0.04) || (!G.want && !O.sw && off > 0.12 && G.t - F.at > 0.04))) { F.sw = true; F.tx = null; F.t0 = G.t; F.x0 = F.x; F.z0 = F.z; F.yw0 = F.yw; F.dur = G.want ? clamp(dur, 0.14, 0.42) : 0.24; F.ph0 = F.pitch || 0; }
     let px, pz, yw, up = 0, pit = 0;
     if (F.sw) {
       const s = clamp((G.t - F.t0) / F.dur, 0, 1), tr = F.dur * (1 - s), lead0 = G.want ? stT * v * _lerp(0.5, 0.42, G.run * G.fw) : 0, lead = Math.min(lead0, 0.42); // 着く瞬間に体がいる所＋少し先
-      if (s < 0.7 || F.tx == null) { F.tx = hx + G.vx * tr * (G.want ? 1 : 0.4) + ux * lead + lx * sd * (G.want ? G.wid : 0.1); F.tz = hz + G.vz * tr * (G.want ? 1 : 0.4) + uz * lead + lz * sd * (G.want ? G.wid : 0.1); } const tx = F.tx, tz = F.tz;
+      if (s < 0.7 || F.tx == null) { F.tx = hx + G.vx * tr * (G.want ? 1 : 0.4) + ux * lead + lx * sd * (G.want ? Math.max(G.wid, hw * (r.ob || 0)) : hw); F.tz = hz + G.vz * tr * (G.want ? 1 : 0.4) + uz * lead + lz * sd * (G.want ? Math.max(G.wid, hw * (r.ob || 0)) : hw); } const tx = F.tx, tz = F.tz;
       const s1 = clamp((s - 0.06) / 0.8, 0, 1), e = s1 * s1 * (3 - 2 * s1); px = F.x0 + (tx - F.x0) * e; pz = F.z0 + (tz - F.z0) * e; yw = F.yw0 + wrapA(b.yw - F.yw0) * Math.min(1, e * 1.3);
       const H = (0.055 + 0.055 * Math.max(0, v - 1.5) * G.run) * G.fw + (0.05 + 0.02 * v) * G.side + (0.07 + 0.02 * v) * G.back; up = Math.min(0.3, H) * Math.sin(Math.PI * Math.pow(s, G.fw > 0.5 && G.run > 0.5 ? 0.72 : 0.9));
       pit = F.ph0 * Math.max(0, 1 - s * 1.7) + (G.fw > 0.5 ? -0.22 : 0) * _ss(0.55, 1, s);
@@ -2203,7 +2210,7 @@ function gaitFeet(g, M, flip) { // poseBody から：足を運ぶ。true＝こ�
     const V = m['foot_' + k].getWorldPosition(_gA); F.vx = V.x; F.vz = V.z; S.on = !F.sw; S.rel = null; if (!F.sw) { S.x = F.x; S.z = F.z; S.yw = F.yw; S.ox = F.x - b.A.x; S.oz = F.z - b.A.z; S.dy = 0; }
   }
   if (ud.ff) { ud.ff.l.on = ud.ff.r.on = false; ud.ff.l.rel = ud.ff.r.rel = null; ud.ffG && ud.ffG.copy(g.position); } ud.glTp = false; if (ud.glP) { ud.glP.x = g.position.x; ud.glP.z = g.position.z; }
-  if (!G.want && !G.F.l.sw && !G.F.r.sw) { const of = k => { const sd = k === 'l' ? 1 : -1, F = G.F[k]; return Math.hypot(F.x - hx - lx * sd * 0.1, F.z - hz - lz * sd * 0.1); }; if ((of('l') < 0.13 && of('r') < 0.13) || (G.idle = (G.idle || 0) + dt) > 0.7) { G.idle = 0; for (const k of ['l', 'r']) { const F = G.F[k], P = st[k].pl || (st[k].pl = {}); P.x = F.x; P.z = F.z; P.yw = F.yw; P.st = null; P.tp = false; P.sx = F.x; P.sz = F.z; st[k].on = false; } stop(); } } else G.idle = 0;
+  if (!G.want && !G.F.l.sw && !G.F.r.sw) { const of = k => { const sd = k === 'l' ? 1 : -1, F = G.F[k]; return Math.hypot(F.x - hx - lx * sd * hw, F.z - hz - lz * sd * hw); }; if ((of('l') < 0.13 && of('r') < 0.13) || (G.idle = (G.idle || 0) + dt) > 0.7) { G.idle = 0; for (const k of ['l', 'r']) { const F = G.F[k], P = st[k].pl || (st[k].pl = {}); P.x = F.x; P.z = F.z; P.yw = F.yw; P.st = null; P.tp = false; P.sx = F.x; P.sz = F.z; st[k].on = false; } stop(); } } else G.idle = 0;
   return true;
 }
 // 足を床に置いたままにし、体からずれたら1歩踏みかえる（立ち止まって向きを変える・ゆっくり横へ動くとき）
@@ -2929,7 +2936,7 @@ async function loadBody() {
   geo0.setAttribute('part', new THREE.BufferAttribute(Float32Array.from(region, r => SH.includes(r) ? 1 : r === SK ? 2 : r === WR ? 3 : 0), 1)); // 1＝シャツ（模様を貼る）・2＝肌（アームカバーを塗る）・3＝手首
   const armP = k => ({ S: pos['upperarm_' + k].clone(), E: pos['lowerarm_' + k].clone(), W: pos['hand_' + k].clone() }); // 立った形の肩・ひじ・手首
   BODY = { geo: geo0, arm: { l: armP('l'), r: armP('r') }, names, region, root: top, boneNames: sk.bones.map(b => b.name), inverses: sk.boneInverses, rest, hang, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02, side: THREE.DoubleSide }) };
-  armFix(); applyUni();
+  armFix(); spikeForm(); applyUni();
   for (const g of PEOPLE) attachBody(g);
 }
 // 腕を伸ばした体（player_body_v3。経験者 2026-12-09「上腕・前腕の長さを直す」）に、触れる瞬間のボールの位置を合わせる
@@ -2965,6 +2972,73 @@ function armFix() {
   { const d = dClip('set', 'hands'); if (d) TOUCH_LO += d.y; const e = dClip('set_hi', 'hands'); if (e) TOUCH_HI += e.y; }
   { const d = dClip('block', 'hands'); if (d) BLOCK_JUMP_H = BLOCK_REACH - (2.23 + d.y); } // 指先の最高到達点3m30（経験者 2026-12-05）はそのまま。腕が長くなったぶん跳ぶ高さが下がる
   root.clear?.();
+}
+// ================= スパイクの形を石川選手に寄せる（経験者 2026-12-17） =================
+// 打つ瞬間に体を左へ倒す／打ったあと上体を前へ折って腕を体の前へ振り抜く／片足ずつ下りる。14枚の元データは変えず、読みこんだあとに角度を足す
+// 打つ瞬間の手の位置と向きは元と同じ（体のほうをずらす）。なので、ボールの当たる所・跳ぶ高さは変わらない。試験用 ?oldspike=1 で前の形
+// 時刻は打つ瞬間が0（秒）、角度は度。lean＝左へ倒す、fold＝前へ折る、twist＝右肩を前へ（−は胸を開く）
+const SPK = {
+  lean: [[-0.36, 0], [-0.22, 6], [-0.09, 16], [0, 25], [0.06, 26], [0.2, 19], [0.36, 9], [0.55, 0]],
+  fold: [[-0.1, 0], [0, 3], [0.06, 9], [0.14, 21], [0.24, 29], [0.36, 30], [0.5, 18], [0.69, 0]],
+  twist: [[-0.36, 0], [-0.2, -14], [-0.09, -18], [0, 0], [0.06, 12], [0.14, 24], [0.24, 27], [0.36, 20], [0.5, 8], [0.66, 0]],
+  // 脚：もも（前へ／外へ）・ひざ（曲げる）を足す角度
+  rF: [[-0.3, 0], [-0.16, -12], [-0.05, -8], [0.04, 4], [0.14, -8], [0.3, -16], [0.42, -8], [0.6, 0]], rO: [[0, 0], [0.12, 14], [0.28, 16], [0.42, 6], [0.6, 0]], rK: [[-0.3, 0], [-0.16, 12], [0, 4], [0.14, 22], [0.3, 34], [0.42, 12], [0.56, 0]],
+  lF: [[-0.3, 0], [-0.14, 10], [0, 8], [0.12, 10], [0.28, 4], [0.36, 0]], lK: [[-0.3, 0], [-0.14, -10], [0, 0]],
+};
+// 打ったあとの腕の向き [左, 上, 前]：上腕・前腕。右腕は体の前を通って左の腰の横まで、左腕は横へ開いてつり合いを取る
+const SPK_R = [[0.05, [-0.2, 0.25, 0.95], [0.0, -0.15, 0.99]], [0.11, [0.1, -0.35, 0.93], [0.3, -0.7, 0.65]], [0.19, [0.32, -0.75, 0.58], [0.62, -0.72, 0.3]], [0.32, [0.3, -0.93, 0.15], [0.62, -0.75, 0.2]], [0.5, [0.1, -0.98, -0.05], [0.4, -0.85, 0.2]]];
+const SPK_L = [[0.0, [0.45, -0.8, 0.2], [0.1, -0.3, 0.95]], [0.12, [0.75, -0.6, -0.2], [0.6, -0.5, 0.6]], [0.24, [0.82, -0.45, -0.35], [0.85, -0.45, 0.25]], [0.36, [0.65, -0.7, -0.3], [0.6, -0.78, 0.1]], [0.5, [0.45, -0.85, -0.25], [0.4, -0.88, 0.2]]];
+const SPK_TIP = [[0.07, [-0.3, 0.75, 0.55], [0.0, 0.98, 0.2]], [0.16, [-0.4, 0.15, 0.6], [0.05, 0.98, 0.1]], [0.26, [-0.4, -0.65, 0.3], [0.1, 0.85, 0.4]], [0.38, [-0.35, -0.92, 0.0], [0.15, 0.2, 0.8]], [0.5, [-0.3, -0.95, -0.1], [0.1, -0.3, 0.85]]]; // フェイント・プッシュで触ったあとの右腕
+const SPK_KIND = { spike: 1, spike_straight: 1, spike_inner: 1, spike_rcross: 1, spike_rinner: 0.6, spike_back: 0.7, spike_broad: 0.6, serve_jump: 0.8 }; // どれだけ倒す・折るか
+const spkAt = (K, t) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), m = j => j <= 0 || j >= K.length - 1 ? 0 : (K[j + 1][1] - K[j - 1][1]) / (K[j + 1][0] - K[j - 1][0]), h = K[i][0] - K[i - 1][0], a = K[i - 1][1], b = K[i][1], u2 = u * u, u3 = u2 * u; return a * (2 * u3 - 3 * u2 + 1) + m(i - 1) * h * (u3 - 2 * u2 + u) + b * (3 * u2 - 2 * u3) + m(i) * h * (u3 - u2); } return K[K.length - 1][1]; };
+function spikeForm() {
+  if (window.__noSpikeForm || /[?&]oldspike=1/.test(location.search)) return;
+  const root = BODY.root.clone(true), map = {}, rest = BODY.rest, D = Math.PI / 180, Q = () => new THREE.Quaternion(), X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1); root.traverse(b => { map[b.name] = b; });
+  const wp = n => map[n].getWorldPosition(new V3()), wq = n => map[n].getWorldQuaternion(Q()), setW = (n, q) => { const b = map[n]; b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q)); b.updateMatrixWorld(true); }, turn = (n, q) => setW(n, q.clone().multiply(wq(n)));
+  const aim = (n, c, d, w) => { const a = wp(c).sub(wp(n)).normalize(); turn(n, Q().slerp(Q().setFromUnitVectors(a, d), w)); };
+  const dirAt = (K, t, i) => { const v = new V3(...[0, 1, 2].map(j => spkAt(K.map(k => [k[0], k[i][j]]), t))); return v.normalize(); };
+  const LEGS = ['thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'], AR = ['upperarm_r', 'lowerarm_r', 'hand_r'], AL = ['upperarm_l', 'lowerarm_l', 'hand_l'];
+  for (const kind in SPK_KIND) {
+    const C = CLIPS[kind]; if (!C) continue; const k = SPK_KIND[kind], nb = C.bones.length, fc = Math.round(C.contact * C.fps), f0 = Math.max(0, fc - Math.round(0.36 * C.fps)), f1 = Math.min(C.n - 1, fc + Math.round(0.69 * C.fps)), q0 = C.q.slice(), p0 = C.p.slice();
+    const pose = f => { // f コマ目の新しい形を作る。返す値：手がどれだけずれたか・足の一番低い所がどれだけずれたか
+      const t = (f - fc) / C.fps; for (const n in rest) if (map[n]) map[n].quaternion.copy(rest[n].l);
+      for (let j = 0; j < nb; j++) { const n = C.bones[j], b = map[n], R = rest[n]; if (!b || !R || n === 'Root') continue; const a = (f * nb + j) * 4; b.quaternion.copy(R.l).multiply(_cq.set(q0[a], q0[a + 1], q0[a + 2], q0[a + 3])); }
+      const P = rest.pelvis; map.pelvis.position.set(p0[f * 3], p0[f * 3 + 1] - C.air[f], p0[f * 3 + 2]).applyQuaternion(P.pinv).add(P.pos); root.updateMatrixWorld(true);
+      const low = () => Math.min(...['foot_l', 'foot_r', 'ball_l', 'ball_r'].map(n => wp(n).y)), H0 = wp('hand_r'), l0 = low(), G = {}; for (const n of [...LEGS, ...AR, ...AL, 'head']) G[n] = wq(n);
+      const ln = -spkAt(SPK.lean, t) * D * k, fd = spkAt(SPK.fold, t) * D * k, tw = spkAt(SPK.twist, t) * D * Math.max(0.7, k), part = (a, b, c) => Q().setFromAxisAngle(Y, tw * c).multiply(Q().setFromAxisAngle(Z, ln * a)).multiply(Q().setFromAxisAngle(X, fd * b));
+      turn('pelvis', part(0.4, 0.3, 0.25)); for (const [n, w] of [['spine_01', 0.2], ['spine_02', 0.2], ['spine_03', 0.2]]) turn(n, part(w, 0.7 / 3, 0.25));
+      for (const n of LEGS) { const m = n.slice(-1), up = n.startsWith('thigh'), F = spkAt(SPK[m + 'F'], t), O = m === 'r' ? spkAt(SPK.rO, t) : 0, Kn = up ? 0 : spkAt(SPK[m + 'K'], t); setW(n, Q().setFromAxisAngle(Z, -O * D).multiply(Q().setFromAxisAngle(X, (Kn - F) * D)).multiply(G[n])); }
+      setW('head', wq('head').slerp(G.head, 0.6));
+      if (t <= 0.0001) { const w = sstep(clamp((t + 0.12) / 0.1, 0, 1)); for (const n of AR) setW(n, wq(n).slerp(G[n], w)); }
+      else { const u = sstep(clamp(t / 0.05, 0, 1)), o = 1 - sstep(clamp((t - 0.44) / 0.24, 0, 1)); for (const n of AR) setW(n, wq(n).slerp(G[n], 1)); // 打つ瞬間の手の向きは元のまま
+        const tt = Math.max(t, 0.05), w = t < 0.05 ? u : o; if (t < 0.05) { /* 打つ瞬間の腕から、前へ振り出す */ const a = C._hit; aim('upperarm_r', 'lowerarm_r', a[0].clone().lerp(dirAt(SPK_R, 0.05, 1), t / 0.05).normalize(), 1); aim('lowerarm_r', 'hand_r', a[1].clone().lerp(dirAt(SPK_R, 0.05, 2), t / 0.05).normalize(), 1); }
+        else { aim('upperarm_r', 'lowerarm_r', dirAt(SPK_R, tt, 1), w); aim('lowerarm_r', 'hand_r', dirAt(SPK_R, tt, 2), w); } map.hand_r.quaternion.slerp(rest.hand_r.l, 0.6 * w); map.hand_r.updateMatrixWorld(true); }
+      if (t > 0) { const w = sstep(clamp(t / 0.12, 0, 1)) * (1 - sstep(clamp((t - 0.44) / 0.24, 0, 1))); aim('upperarm_l', 'lowerarm_l', dirAt(SPK_L, t, 1), w); aim('lowerarm_l', 'hand_l', dirAt(SPK_L, t, 2), w); }
+      if (f === fc) C._hit = [wp('lowerarm_r').sub(wp('upperarm_r')).normalize(), wp('hand_r').sub(wp('lowerarm_r')).normalize()];
+      return { d: H0.sub(wp('hand_r')), l: l0 - low() };
+    };
+    const c0 = pose(fc).d; // 打つ瞬間に手が元の場所へ来るよう、腰をずらす量
+    for (let f = f0; f <= f1; f++) {
+      const t = (f - fc) / C.fps, r = pose(f), e = t < 0 ? sstep(clamp((t + 0.34) / 0.3, 0, 1)) : 1 - sstep(clamp((t - 0.04) / 0.3, 0, 1)), g = sstep(clamp((t - 0.2) / 0.14, 0, 1));
+      C.p[f * 3] = p0[f * 3] + c0.x * e; C.p[f * 3 + 1] = p0[f * 3 + 1] + c0.y * e + r.l * g; C.p[f * 3 + 2] = p0[f * 3 + 2] + c0.z * e;
+      for (let j = 0; j < nb; j++) { const n = C.bones[j], b = map[n], R = rest[n]; if (!b || !R || n === 'Root') continue; _cq.copy(R.l).invert().multiply(b.quaternion); if (_cq.w < 0) _cq.set(-_cq.x, -_cq.y, -_cq.z, -_cq.w); _cq.toArray(C.q, (f * nb + j) * 4); }
+    }
+    (window.__spk || (window.__spk = {}))[kind] = c0.toArray().map(x => +x.toFixed(3));
+  }
+  // フェイント・プッシュ：触ったら、ひじをたたんで手を体のほうへ引く（前は振り下ろす形で、近いトスだと手がネットを最大25cm越えていた。2026-12-17）。触る瞬間までは変えない
+  if (!oldHit) for (const kind of ['spike_feint', 'spike_push']) {
+    const C = CLIPS[kind]; if (!C) continue; const nb = C.bones.length, fc = Math.round(C.contact * C.fps), f1 = Math.min(C.n - 1, fc + Math.round(0.69 * C.fps));
+    let a0 = null; for (let f = fc; f <= f1; f++) {
+      const t = (f - fc) / C.fps; for (const n in rest) if (map[n]) map[n].quaternion.copy(rest[n].l);
+      for (let j = 0; j < nb; j++) { const n = C.bones[j], b = map[n], R = rest[n]; if (!b || !R || n === 'Root') continue; const a = (f * nb + j) * 4; b.quaternion.copy(R.l).multiply(_cq.set(C.q[a], C.q[a + 1], C.q[a + 2], C.q[a + 3])); }
+      root.updateMatrixWorld(true);
+      if (!a0) { a0 = [wp('lowerarm_r').sub(wp('upperarm_r')).normalize(), wp('hand_r').sub(wp('lowerarm_r')).normalize()]; continue; }
+      const K = [[0, a0[0].toArray(), a0[1].toArray()], ...SPK_TIP], w = 1 - sstep(clamp((t - 0.5) / 0.18, 0, 1));
+      aim('upperarm_r', 'lowerarm_r', dirAt(K, t, 1), w); aim('lowerarm_r', 'hand_r', dirAt(K, t, 2), w);
+      for (const n of ['upperarm_r', 'lowerarm_r']) { const j = C.bones.indexOf(n); _cq.copy(rest[n].l).invert().multiply(map[n].quaternion); if (_cq.w < 0) _cq.set(-_cq.x, -_cq.y, -_cq.z, -_cq.w); _cq.toArray(C.q, (f * nb + j) * 4); }
+    }
+  }
+  mirrorSpikes();
 }
 // フライングの形（経験者 2026-12-08「フライングのモーション作ろう」→「胸から滑るのとパンケーキどっちも」「距離で分ける」「全員」）
 // 前は棒立ちのまま両腕を上げて倒れ、うつ伏せで滑り、板のように起き上がるだけだった。本物の流れに分ける：
@@ -3064,6 +3138,17 @@ function diveShape(dv, ds) {
 const YAW_RATE = 14; // レシーブ・トスなどの動きの最中は、この0.4倍（足を広げて構えているので、回ると足が大きく動く）
 const BW_A = 0.5, BW_E = 1.75; // ブロックを待つ手：上腕の角度・ひじの曲がり（ラジアン）
 const LOW_DROP = 0.33, LOW_SPREAD = 0.52, LOW_FWD = 0.2, LOW_LEAN = 0.62; // 低い構え：腰を下げる量（m）・足の開き・足を腰より前へ・前傾（ラジアン）
+// ブロックに跳ばず下がった前衛が、下がり終わりに両腕を横へ広げ、足を開いて低く止まる構え（試合映像 TBS 1:49）。打たれて0.35秒たつか、ボールに触る動きが始まるとほどける。試験用 window.__noOffB
+const OB_ARM = [0.6, 0.85, 0.5]; // 腕：前へ上げる角度・横へ開く角度・ひじ（ラジアン）
+function offReady(g) {
+  if (window.__noOffB || replay) return 0;
+  if (g.position.z > 0) {
+    if (rally.phase !== 'defense' || !rally.def) return 0; const k = frontMates().find(k => H[k].mesh === g), sp = k && rally.def[k], t = oppHitEst();
+    return sp && !sp.block && rally.oppAtk && isFinite(rally.oppAtk.t) && now < t + 0.35 && Math.hypot(sp.p.x - g.position.x, sp.p.z - g.position.z) < 0.9 ? 1 : 0;
+  }
+  if (!rally.offBlock || !(rally.phase === 'set' || (rally.phase === 'dead' && now < (rally.hitTime || 0) + 0.35))) return 0; const b = rally.offBlock.find(b => b.mesh === g); if (!b) return 0;
+  const os = offBlockSpot(b, (rally.setTf || 1) > OPEN_TF); return Math.hypot(os.x - g.position.x, os.z - g.position.z) < 0.9 ? 1 : 0;
+}
 function animatePerson(g, dt) {
   const r = g.userData.rig, A = g.userData.arms, f = r.face;
   if ((!g.visible && !g.userData.alwaysAnim) || !(dt > 0)) return;
@@ -3115,6 +3200,7 @@ function animatePerson(g, dt) {
   { const bc = [rally.boChase, rally.boChase2].find(c => c && c.g === g), pre = (dv && dv.nf && ds < 0 && ds > -0.3) || (!window.__oldDiveForm && bc && bc.sk && (bc.g === (rally.boChase && rally.boChase.g) || bc.dive) && bc.tc - now < 0.6); if (pre && !air && !flying && g !== meBody) { crouch = Math.max(crouch, 1.2); lean = Math.max(lean, 0.62); } }
   // 守り・カバーの低い構え（0〜1）：着いて止まっている間だけ。走り出したら解く。サーブレシーブ・自分の体は今までどおり（経験者 2026-12-17「1〜4を直す」。男子日本代表の映像では、足は肩幅より広く、腰はひざの少し上まで低い）
   { const on = !window.__oldStance && platform && !air && !diving && g !== meBody && !/^(serve|served|myserve|over|pass|chance|tut)$/.test(rally.phase); r.low = (r.low || 0) + ((on ? clamp((1.8 - spd) / 1.0, 0, 1) : 0) - (r.low || 0)) * Math.min(1, dt * (on ? 7 : 12)); if (flying || air) r.low = 0; if (on && spd > 0.8) { crouch = Math.max(crouch, 1.1); lean = Math.max(lean, 0.55); } /* 動いている間も腰を落としたまま */ if (r.low > 0.01) lean = Math.max(lean, _lerp(0.38, LOW_LEAN, r.low)); }
+  { const on = platform && !air && !flying && !diving && g !== meBody && offReady(g); r.ob = (r.ob || 0) + ((on ? 1 : 0) - (r.ob || 0)) * Math.min(1, dt * (on ? 11 : 9)); if (flying || air || r.ob < 0.002) r.ob = 0; }
   const GT = gaitPlan(g, r, dt, spd, !air && !flying && !diving, f, vx, vz);
   if (GT && GT.want && g !== meBody) { // 映像の形：走るほど前かがみ、走り出しはさらに深く。寄せ足は腰を落とす
     const lk = GT.run * GT.fw; lean = Math.max(armsBack || ready ? lean : 0, _lerp(0.05 + 0.03 * spd, 0.2 + 0.08 * Math.min(spd, 6) + 0.025 * clamp(GT.ac, 0, 8), lk) * GT.fw + 0.2 * GT.side + 0.16 * GT.back, platform ? 0.34 : 0);
@@ -3124,7 +3210,7 @@ function animatePerson(g, dt) {
   // 脚：腰を下げたぶん、太ももを前・すねを後ろへ曲げて、足の裏を床に残す
   const drop = 0.24 * r.crouch, bend = Math.acos(clamp((LEG_L - drop) / LEG_L, 0, 1));
   { const h = g.userData.platform && !air && !flying && !diving && (g.userData.clipW || 0) < 0.3 && Math.abs(g.position.z) > 2.2 && spd < 1.2 ? splitHop(g) : 0; g.userData.hop = h; }
-  r.hips.position.y = HIP_H - drop + (GT ? GT.bob * clamp(spd / 1.5, 0, 1) : 0); const lw = r.low || 0, lowSp = _lerp(0.1, LOW_SPREAD, lw), lowFw = LOW_FWD * lw; if (lw > 0.01) r.hips.position.y = HIP_H - _lerp(drop, LOW_DROP, lw); if (g.userData.hop) r.hips.position.y += 0.085 * g.userData.hop;
+  r.hips.position.y = HIP_H - drop + (GT ? GT.bob * clamp(spd / 1.5, 0, 1) : 0); const lw = r.low || 0, lowSp = _lerp(0.1, LOW_SPREAD + 0.07 * (r.ob || 0), lw), lowFw = LOW_FWD * lw; if (lw > 0.01) r.hips.position.y = HIP_H - _lerp(drop, LOW_DROP, lw); if (g.userData.hop) r.hips.position.y += 0.085 * g.userData.hop;
   const bendL = lw > 0.01 ? Math.acos(clamp((LEG_L - _lerp(drop, LOW_DROP, lw)) / Math.cos(lowSp) / Math.cos(lowFw) / LEG_L, 0, 1)) : bend; // 足を横へ開いたぶん、ひざの曲がりは浅くなる
   const backStep = spd > 0.3 && -f * (r.svx * Math.sin(g.rotation.y) + r.svz * Math.cos(g.rotation.y)) < -0.3 * spd; // 体の向きと反対へ動いている（バック走）
   const run = air || diving ? 0 : clamp(spd / 4, 0, 1);
@@ -3180,6 +3266,7 @@ function animatePerson(g, dt) {
     if (air && i === 1 && aR > 2.85 && aL < 2.8) e = 1.9;        // スパイク：打つ腕を後ろへ引く（弓を引く形）
     if (bw > 0.005) { e = _lerp(e, BW_E, bw); r.sh[i].rotation.z = _lerp(r.sh[i].rotation.z, s * 0.18, bw); }
     if (mvA > 0.005 || mvB > 0.005) { const q = Math.max(mvA, mvB); e = _lerp(e, _lerp(0.6, 1.35, mvR), q); r.sh[i].rotation.z = _lerp(r.sh[i].rotation.z, s * _lerp(0.24, 0.1, mvR), q); }
+    if (r.ob > 0.002) { const q = r.ob; r.sh[i].rotation.x = _lerp(ax, OB_ARM[0], q) * f - r.spine.rotation.x; r.sh[i].rotation.z = _lerp(r.sh[i].rotation.z, s * OB_ARM[1], q); e = _lerp(e, OB_ARM[2], q); } // 下がった前衛：両腕を横へ広げる
     if (flying) e = DS.e[i];
     r.el[i].rotation.x = e * f;
   }
@@ -3619,15 +3706,17 @@ function doJump() {
   if (rally.phase === 'defense' && setterFront() && me.pos.z < 1.6) blockClip(meBody, Math.abs(me.vel.x) > 0.6 ? me.vel.x : 0.01, now + me.jhalf, true); // ブロックの動き（踏み切りから）
 }
 
+// 前衛の打つ位置（ネットからの距離）。経験者 2026-12-17「手がネットを突き抜けるんだったら打つ位置をもう少し遠く」：前はオープン0.6・平行0.55・時間差0.5・クイック0.45mだった
+const oldHit = /[?&]oldhit=1/.test(location.search), HIT_HI = oldHit ? 0.6 : 0.85, HIT_PAR = oldHit ? 0.55 : 0.8, HIT_SEMI = oldHit ? 0.5 : 0.75, HIT_QK = oldHit ? 0.45 : 0.7;
 // 味方アタッカー（トス先）
 const H = {
-  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-5.4, 0, 4.8), atk: () => new V3(-3.5, 3.42, 0.6), ft: 1.25 },
+  left:  { name: 'レフト',   key: '1', home: new V3(-3.9, 0, 4.2), prep: () => new V3(-5.4, 0, 4.8), atk: () => new V3(-3.5, 3.42, HIT_HI), ft: 1.25 },
   quick: { name: 'クイック', key: '2', home: new V3(0, 0, 3.0),
            prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)),
-           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), ft: 0.30 },
+           atk:  (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, HIT_QK, 2.6)), ft: 0.30 },
   right: { name: 'ライト',   key: '3', home: new V3(4.0, 0, 4.4),
            prep: () => setterFront() ? new V3(4.2, 0, 8.0) : new V3(5.4, 0, 4.8),
-           atk:  () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.6, 3.42, 0.6), ft: 1.0 },
+           atk:  () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.6, 3.42, HIT_PAR), ft: 1.0 },
   pipe:  { name: 'パイプ',   key: '4', home: new V3(-0.4, 0, 7.0), prep: () => new V3(-0.6, 0, 8.0), atk: () => new V3(-0.8, 3.32, 2.5), ft: 1.05 },
 };
 const ORDER = ['left', 'quick', 'right', 'pipe'];
@@ -3637,27 +3726,27 @@ const ORDER = ['left', 'quick', 'right', 'pipe'];
 const VARS = {
   left: {
     // オープンの打点の高さ＝最高到達点3m50の手でとらえるボールの中心（経験者 2026-12-05）。後衛から打つオープンは前へ跳ぶぶん12cm低い
-    open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.42, 0.6) },
-    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => new V3(-3.6, 3.42, 0.55) },
+    open: { name: 'オープン', tempo: '高い', ft: 1.65, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => new V3(-3.7, 3.42, HIT_HI) },
+    par:  { name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => new V3(-3.6, 3.42, HIT_PAR) },
     // Aセミ＝AクイックとBクイックの間（セミは打つ場所で呼び分ける：A〜Bの間＝Aセミ、B〜平行＝Bセミ、C〜D＝Cセミ、D〜平行＝Dセミ。経験者 2026-12-04）。Aクイックの囮の一拍あとに打つので、事実上の時間差
-    semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
+    semi: { name: 'Aセミ', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_SEMI, 2.6)) },
     // ライト側のセミ（移動）：ライトがレフト側へ入ったとき、レフトはセッターの背中を回ってライト側のセミを打てる（経験者、2026-12-04。ライトが前衛のときだけ）
     // Bクイック（レフト）：ミドルのBクイックと同じ速さ・同じ位置を、レフトが打つ。ミドルはAかCなど別のクイックで囮（経験者、2026-12-04）
-    B: { name: 'Bクイック（レフト）', short: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.45, 2.6)) },
+    B: { name: 'Bクイック（レフト）', short: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_QK, 2.6)) },
     // Bセミ＝Bクイックとレフトの平行の間（経験者 2026-12-04）
-    bsemi: { name: 'Bセミ', short: 'Bセミ', tempo: '速め', ft: 0.66, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp((b.x - 2.5 - 3.6) / 2, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
-    rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
+    bsemi: { name: 'Bセミ', short: 'Bセミ', tempo: '速め', ft: 0.66, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, pos: (b = me.pos) => new V3(clamp((b.x - 2.5 - 3.6) / 2, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_SEMI, 2.6)) },
+    rsemi: { name: 'Cセミ（移動）', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x + 0.3, 0, T.z + 2.2), pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_SEMI, 2.6)) },
   },
   right: {
-    open: { back: () => setterFront(), name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.7, 3.42, 0.6) },
-    par:  { back: () => setterFront(), name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.6, 3.42, 0.6) },
+    open: { back: () => setterFront(), name: 'オープン', tempo: '高い', ft: 1.5, lead: -0.1, offTol: 0.9, pow: 0.93, pos: () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.7, 3.42, HIT_HI) },
+    par:  { back: () => setterFront(), name: '平行', tempo: '中くらい', ft: 0.85, lead: 0.45, offTol: 0.6, pos: () => setterFront() ? new V3(3.3, 3.32, 2.5) : new V3(3.6, 3.42, HIT_PAR) },
     // Cセミ＝セッターの後ろ、CクイックとDクイックの間（前衛のときだけ）。Cクイックの囮の一拍あと
-    semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
+    semi: { name: 'Cセミ', short: 'Cセミ', tempo: '速め', ft: 0.60, lead: 0.55, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 1.4, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_SEMI, 2.6)) },
     // レフト側のセミ（移動時間差）：ライトがミドルの囮（AかB）の後ろを回ってレフト側へ入り、セミを打つ（経験者が見せてくれた動画、2026-12-04。ライトが前衛のときだけ）
     // 遠くから走るので早めに助走を始める（lead）。via＝囮のミドルの後ろを通る道筋
     // Cクイック（ライト）：ミドルのCクイックと同じ速さ・同じ位置（セッターのすぐ後ろ）を、ライトが打つ。ライトが前衛のときだけ（経験者、2026-12-04）
-    C: { name: 'Cクイック（ライト）', short: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)) },
-    lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.5, 2.6)) },
+    C: { name: 'Cクイック（ライト）', short: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, frontOnly: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.42, clamp(b.z - 0.3, HIT_QK, 2.6)) },
+    lsemi: { name: 'Aセミ（移動）', short: 'Aセミ', tempo: '速め', ft: 0.60, lead: 1.1, tol: 0.3, offTol: 0.5, fast: true, frontOnly: true, cross: true, via: T => new V3(T.x - 0.6, 0, T.z + 2.8), pos: (b = me.pos) => new V3(clamp(b.x - 1.75, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_SEMI, 2.6)) },
   },
   pipe: {
     // バックアタックの打点（経験者 2026-12-08「バックアタックのトスは普通アタックラインより50cmくらい前だよ」）：前は3.3〜3.6m（3mラインより後ろ）で打っていた。
@@ -3674,17 +3763,17 @@ const VARS = {
     bleft: { back: true, name: 'バックレフト', tempo: '中くらい', ft: 1.15, lead: 0.2, offTol: 0.6, own: true, pos: () => new V3(-3.0, 3.32, 2.5) },
   },
   quick: {
-    A: { name: 'Aクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
-    B: { name: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.42, clamp(b.z - 0.25, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
-    C: { name: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => window.__noQuickCurve ? new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) : new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) }, /* 走り出す位置はAクイックと同じ（経験者 2026-12-06「ミドルのC,D、ブロードの助走開始位置をAクイックと同じにして」）。そこからライトへカーブして入る（経験者 2026-12-06「ミドルのC,Dクイックはセンターからライトにむかってカーブして助走して」） */
+    A: { name: 'Aクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, HIT_QK, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    B: { name: 'Bクイック', tempo: '速い', ft: 0.36, rise: 0.39, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x - 2.5, -3.8, 3.8), 3.42, clamp(b.z - 0.25, HIT_QK, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 2.6, -3.8, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    C: { name: 'Cクイック', tempo: '速い', ft: 0.30, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 0.8, -3.8, 3.8), 3.42, clamp(b.z - 0.3, HIT_QK, 2.6)), prep: (b = me.pos) => window.__noQuickCurve ? new V3(clamp(b.x + 0.6, -3.5, 3.8), 0, clamp(b.z + 1.8, 1.8, 4.2)) : new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) }, /* 走り出す位置はAクイックと同じ（経験者 2026-12-06「ミドルのC,D、ブロードの助走開始位置をAクイックと同じにして」）。そこからライトへカーブして入る（経験者 2026-12-06「ミドルのC,Dクイックはセンターからライトにむかってカーブして助走して」） */
     // ブロード（移動攻撃）：セッターの前側から背中の後ろを横切ってライト側へ走り、片足で踏み切って空中で横に流れながら打つ。
     // drift＝踏み切ってから打つまでに横へ流れる距離。相手ミドルを横へ引っ張る
-    broad: { name: 'ブロード', tempo: '速め', ft: 0.62, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, quick: true, drift: 1.0, pos: (b = me.pos) => new V3(clamp(b.x + 2.4, -2.8, 4.0), 3.30, clamp(b.z - 0.2, 0.5, 2.6)), prep: (b = me.pos) => window.__noQuickCurve ? new V3(clamp(b.x - 1.0, -3.5, 3.0), 0, clamp(b.z + 1.4, 1.8, 4.2)) : new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) }, /* 走り出す位置はAクイックと同じ（経験者 2026-12-06「ミドルのC,D、ブロードの助走開始位置をAクイックと同じにして」） */
+    broad: { name: 'ブロード', tempo: '速め', ft: 0.62, lead: 0.9, tol: 0.3, offTol: 0.5, fast: true, quick: true, drift: 1.0, pos: (b = me.pos) => new V3(clamp(b.x + 2.4, -2.8, 4.0), 3.30, clamp(b.z - 0.2, HIT_SEMI, 2.6)), prep: (b = me.pos) => window.__noQuickCurve ? new V3(clamp(b.x - 1.0, -3.5, 3.0), 0, clamp(b.z + 1.4, 1.8, 4.2)) : new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) }, /* 走り出す位置はAクイックと同じ（経験者 2026-12-06「ミドルのC,D、ブロードの助走開始位置をAクイックと同じにして」） */
     // Dクイック：セッターの後ろ、約2m。Cより離れるので少し遅い
-    D: { name: 'Dクイック', tempo: '速い', ft: 0.34, rise: 0.37, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => window.__noQuickCurve ? new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) : new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) }, /* 走り出す位置はAクイックと同じ（経験者 2026-12-06「ミドルのC,D、ブロードの助走開始位置をAクイックと同じにして」）。そこからライトへカーブして入る（経験者 2026-12-06「ミドルのC,Dクイックはセンターからライトにむかってカーブして助走して」） */
+    D: { name: 'Dクイック', tempo: '速い', ft: 0.34, rise: 0.37, lead: 0.75, tol: 0.25, offTol: 0.45, fast: true, quick: true, pos: (b = me.pos) => new V3(clamp(b.x + 2.2, -3.8, 4.0), 3.42, clamp(b.z - 0.3, HIT_QK, 2.6)), prep: (b = me.pos) => window.__noQuickCurve ? new V3(clamp(b.x + 1.9, -3.5, 4.0), 0, clamp(b.z + 1.8, 1.8, 4.2)) : new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) }, /* 走り出す位置はAクイックと同じ（経験者 2026-12-06「ミドルのC,D、ブロードの助走開始位置をAクイックと同じにして」）。そこからライトへカーブして入る（経験者 2026-12-06「ミドルのC,Dクイックはセンターからライトにむかってカーブして助走して」） */
     // 一人時間差：Aクイックと同じ助走で、Aのタイミング（fakeFt）に小さく跳ぶふりをして、一拍おいて本当に跳ぶ。
     // 相手ミドルがフェイクに跳べばノーブロック。読まれると、Aより遅いぶんミドルにしっかり止められる
-    solo: { name: '一人時間差', tempo: '速め', ft: 0.68, fakeFt: 0.30, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, 0.45, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
+    solo: { name: '一人時間差', tempo: '速め', ft: 0.68, fakeFt: 0.30, lead: 0.75, tol: 0.3, offTol: 0.5, fast: true, quick: true, solo: true, pos: (b = me.pos) => new V3(clamp(b.x - 1.0, -3.8, 3.8), 3.42, clamp(b.z - 0.3, HIT_QK, 2.6)), prep: (b = me.pos) => new V3(clamp(b.x - 1.3, -3.5, 3.5), 0, clamp(b.z + 1.6, 1.8, 4.2)) },
   },
 };
 const VAR_ORDER = { left: ['open', 'par', 'semi', 'bsemi', 'B', 'rsemi'], right: ['open', 'par', 'semi', 'C', 'lsemi'], pipe: ['open', 'par', 'bleft', 'bickA', 'bickB', 'bickC', 'bbroad'], quick: ['A', 'B', 'C', 'D', 'broad', 'solo'] };
@@ -3792,7 +3881,7 @@ const pbKey = (k, id) => k + '.' + id;
 //   もとの動きを借りれば新しいトスでも選手が正しく入れる。違う動きにしたいときは、その動きのトスを「もと」に選ぶ
 // 打つ所はもとの打つ所から横 ±1.8m、ネットからは前衛 0.4〜2.6m・後衛は踏み切りが3mラインの後ろになる所（2.3m）〜4.0m。テンポは動きの種類ごとの「本物でありえる範囲」
 const PB_MAKE_MAX = 12;
-const PB_FRONT = { 'right.open': new V3(3.7, 3.42, 0.6), 'right.par': new V3(3.6, 3.42, 0.6) }; // ライトのオープン・平行は、セッターが前衛のとき後衛の位置になる。作るトスは前衛のときの位置から（ライトが前衛のときだけ使える）
+const PB_FRONT = { 'right.open': new V3(3.7, 3.42, HIT_HI), 'right.par': new V3(3.6, 3.42, HIT_PAR) }; // ライトのオープン・平行は、セッターが前衛のとき後衛の位置になる。作るトスは前衛のときの位置から（ライトが前衛のときだけ使える）
 const pbPos0 = (k, id, b = PB_BASE) => PB_FRONT[pbKey(k, id)] ? PB_FRONT[pbKey(k, id)].clone() : PB_ORIG[k][id].pos(b);
 function pbMakeRange(bk, base, k = bk) { // bk＝もとにしたトスの持ち主、k＝打つ人（ほかのポジションの動きを借りるときは違う）
   const B = VARS[bk][base], f = PB_ORIG[bk][base].ft, p = pbPos0(bk, base), q = pbPos0(bk, base, new V3(PB_BASE.x - 1, 0, PB_BASE.z + 0.4));
@@ -6851,7 +6940,7 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
   const eQ = (1 - q) * 1.5 * (by ? 1 : tossErrK(id) * makeHard(id, VARS[id] && VARS[id][game.vars && game.vars[id]]).err) * rand(0.4, 1), uD = rand(0.3, 1), errR = eQ + (quickFail ? 1.0 : 0) + (qD != null ? quickSpread(qD) * uD : 0); // クイック：ネットから遠いほどぶれる（quickSpread）
   // 後衛の攻撃（パイプ・ライト(バック)）は、トスが乱れても打点を2.3m（バックブロードは2.8m）より前にしない。踏み切りが3mラインの後ろに残り、アタックラインの反則を起こさない（2026-12-08 打点を線の50cm前に直した）
   const backRow = id === 'pipe' || (id === 'right' && setterFront());
-  const T = new V3(base.x + Math.cos(a) * errR, base.y + rand(-0.15, 0.15) * (1 - q), clamp(base.z + Math.sin(a) * errR * 0.8, backRow ? (vd.kid === 'bbroad' ? 2.8 : 2.3) : 0.12, 6));
+  const T = new V3(base.x + Math.cos(a) * errR, base.y + rand(-0.15, 0.15) * (1 - q), clamp(base.z + Math.sin(a) * errR * 0.8, backRow ? (vd.kid === 'bbroad' ? 2.8 : 2.3) : 0.12, 6)); if (window.__testTz && !backRow) T.z = window.__testTz; // 点検用：近いトスをわざと上げる
   const tf = vd.ft * (1 + (1 - q) * 0.1) * (jump ? 0.85 : 1); // ジャンプトスは速い
   launch(ball.pos.clone(), velTo(ball.pos, T, tf), tf, resolveAttack);
   rally.T = T; rally.base = base; rally.hitTime = now + tf; rally.setTf = tf; // setTf：トスから打つまで（相手の守る位置を2段トスの位置にするか）
@@ -6910,7 +6999,7 @@ function performSet(id, q, quickFail, note, jump = false, by = null, under = fal
   // 跳ぶ：本当は打つ瞬間に頂点が来るよう tf−0.32 に踏み切りたいが、トスを見てから0.25秒より前には踏み切れない。クイックにコミットして先に跳んだミドルはそのまま
   // 跳ぶ時刻：空中の人（頂点がまだ先）はそのまま。着地したばかりの人は、着地して0.2秒たってから跳び直す（REJUMP）。間に合うかは速さしだい
   const REJUMP = 0.37 + 0.2 + 0.37;
-  later(Math.max(BLOCK_REACT + (jump ? 0.15 : 0) + fake, tf - 0.32), () => { for (const b of B) if (Math.abs(b.x - T.x) < 1.7) { b.jumpT0 = b.jumpT; b.jumpT = b.jumpT >= now ? b.jumpT : b.jumpT > now - 0.6 ? Math.max(now + 0.37, b.jumpT + REJUMP) : now + 0.37 + OPP_JLATE(); } }); // 弱い相手は跳ぶのが遅れる（OPP_STEP の jlate）
+  later(Math.max(BLOCK_REACT + (jump ? 0.15 : 0) + fake, tf - 0.32), () => { for (const b of B) if (Math.abs(b.x - T.x) < 1.7 && (window.__noOffB || !(rally.offBlock && rally.offBlock.includes(b)))) { /* 下がって守る人は跳ばない：ネットから1.7m離れた所でブロックの跳びをしていた（2026-12-17） */ b.jumpT0 = b.jumpT; b.jumpT = b.jumpT >= now ? b.jumpT : b.jumpT > now - 0.6 ? Math.max(now + 0.37, b.jumpT + REJUMP) : now + 0.37 + OPP_JLATE(); } }); // 弱い相手は跳ぶのが遅れる（OPP_STEP の jlate）
   game.twoRead *= 0.6;
   // アンダートスは、体もアンダーの形（レシーブの動きを、触れた瞬間に合わせて途中から流す）。経験者 2026-12-11「アンダーで上げるときもオーバーのモーションしてる」
   if (!by && under) { const rc = recvClip(meBody, ball.seg.p0.clone(), now, 'recv'); const e = rc && SET_EVENTS.find(x => x.name === rc.name); if (e) e.t0 = now - CLIP_LEAD[rc.name]; }
@@ -7139,7 +7228,7 @@ function blockText(n) { return n === 0 ? 'ノーブロック' : n < 1.5 ? '1枚�
 // ================= 打ち方を決める（経験者 2026-12-05、スパイク姿勢ツールのきまりをゲームへ） =================
 // 走る速さには上限がある。間に合わないトスは、遅れて（ボールが落ちてきて）低い所で打つか、フェイント・プッシュでつなぐ。もっと遅れると打てない。
 // そのうえで：ネットに近すぎる → プッシュ（スパイクを打つとネットに触れる）／ブロックが来ない → 低くても打つ／高すぎる・低すぎる → フェイント
-const VMAX = 6.0, LATE_SOFT = 0.08, LATE_MISS = 0.35, NEAR_NET = 0.22, TOO_HIGH = 3.65, TOO_LOW = 2.85;
+const VMAX = 6.0, LATE_SOFT = 0.08, LATE_MISS = 0.35, NEAR_NET = 0.22, NEAR_SWING = oldHit ? 0 : 0.5, TOO_HIGH = 3.65, TOO_LOW = 2.85;
 function blockReady(T, tHit) {
   let c = 0;
   for (const b of B) {
@@ -7172,6 +7261,7 @@ function planSpike(id, T, tf) {
   let kind = 'spike', why = '';
   if (rally.lateMiss) why = '助走が間に合わない';
   else if (T2.z < NEAR_NET) { kind = 'spike_push'; why = 'ネットに近すぎる（打つとネットに触れる）'; }
+  else if (T2.z < NEAR_SWING) { const hs = Math.abs(Math.sin(T2.x * 91.7 + T2.z * 37.3) * 1000) % 1; kind = blk >= 2 ? (hs < 0.7 ? 'spike_feint' : 'spike_push') : hs < 0.5 ? 'spike_feint' : 'spike_push'; why = 'ネットに近くて、振り切ると手がネットに触れる'; } // 経験者 2026-12-17「突き抜ける位置にいる場合はフェイントかプッシュ」。2枚そろっていたら上から落とすほうを多めに
   else if (late > LATE_SOFT) { kind = T2.z < 0.5 ? 'spike_push' : 'spike_feint'; why = '助走が遅れたので、つないだ'; }
   else if (blk === 0) why = 'ブロックが来ないので打ち切る';
   else if (T2.y > TOO_HIGH) { kind = 'spike_feint'; why = 'トスが高すぎて、手に十分に当たらない'; }
@@ -8388,25 +8478,25 @@ function oppTwo(kind, pLose, why) {
 // パスが乱れた（pLose が低い）ときは、速いトスは使いにくく、高いトス（オープン）が増える
 const OPP_SETS = [
   // オープンはパスが乱れたときの逃げ道。パスが良いほど減らす（経験者 2026-12-08「相手がオープン使い過ぎ。もっとコンビ使わせて」）
-  { id: 'openL', name: 'オープン（相手のレフト）', who: 2, x: () => rand(2.8, 3.8), tSet: 1.6, z: -0.7, dL: -0.06, w: p => 3 * (1 - p) + 0.4 },
-  { id: 'openR', name: 'オープン（相手のライト）', who: 0, x: () => rand(-3.8, -2.8), tSet: 1.5, z: -0.7, dL: -0.06, w: p => 2 * (1 - p) + 0.3 },
-  { id: 'parL', name: '平行（相手のレフト）', who: 2, x: () => rand(3.2, 3.9), tSet: 0.85, z: -0.6, dL: 0.03, w: p => 2.5 * p },
-  { id: 'parR', name: '平行（相手のライト）', who: 0, x: () => rand(-3.9, -3.2), tSet: 0.85, z: -0.6, dL: 0.03, w: p => 1.5 * p },
-  { id: 'semi', name: 'Aセミ（時間差：Aクイックの囮 → 相手のレフト）', who: 2, x: S => S.x + 1.75, tSet: 0.6, z: -0.6, dL: 0.05, fast: true, w: p => 1.5 * p * p },
-  { id: 'A', name: 'Aクイック', who: 1, x: S => S.x + 1.0, tSet: 0.32, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 2.5 * p * p },
-  { id: 'B', name: 'Bクイック', who: 1, x: S => S.x + 2.5, tSet: 0.38, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 1.2 * p * p },
-  { id: 'C', name: 'Cクイック', who: 1, x: S => S.x - 0.8, tSet: 0.32, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 1.2 * p * p },
+  { id: 'openL', name: 'オープン（相手のレフト）', who: 2, x: () => rand(2.8, 3.8), tSet: 1.6, z: -HIT_HI - (oldHit ? 0.1 : 0), dL: -0.06, w: p => 3 * (1 - p) + 0.4 },
+  { id: 'openR', name: 'オープン（相手のライト）', who: 0, x: () => rand(-3.8, -2.8), tSet: 1.5, z: -HIT_HI - (oldHit ? 0.1 : 0), dL: -0.06, w: p => 2 * (1 - p) + 0.3 },
+  { id: 'parL', name: '平行（相手のレフト）', who: 2, x: () => rand(3.2, 3.9), tSet: 0.85, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.03, w: p => 2.5 * p },
+  { id: 'parR', name: '平行（相手のライト）', who: 0, x: () => rand(-3.9, -3.2), tSet: 0.85, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.03, w: p => 1.5 * p },
+  { id: 'semi', name: 'Aセミ（時間差：Aクイックの囮 → 相手のレフト）', who: 2, x: S => S.x + 1.75, tSet: 0.6, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.05, fast: true, w: p => 1.5 * p * p },
+  { id: 'A', name: 'Aクイック', who: 1, x: S => S.x + 1.0, tSet: 0.32, z: -HIT_QK - 0.05, dL: 0.08, fast: true, quick: true, w: p => 2.5 * p * p },
+  { id: 'B', name: 'Bクイック', who: 1, x: S => S.x + 2.5, tSet: 0.38, z: -HIT_QK - 0.05, dL: 0.08, fast: true, quick: true, w: p => 1.2 * p * p },
+  { id: 'C', name: 'Cクイック', who: 1, x: S => S.x - 0.8, tSet: 0.32, z: -HIT_QK - 0.05, dL: 0.08, fast: true, quick: true, w: p => 1.2 * p * p },
   // 経験者（2026-12-05）「全部いれて」：こちらと同じ種類を相手も上げる。相手から見た左右なので、x はこちらの種類の左右反対（相手の左＝+x）、ネットからの距離は前後反対
   // 前衛
-  { id: 'bsemi', name: 'Bセミ（相手のレフト）', who: 2, x: S => S.x + 3.05, tSet: 0.66, z: -0.6, dL: 0.05, fast: true, w: p => 0.8 * p * p },
-  { id: 'Bl', name: 'Bクイック（相手のレフトが打つ）', who: 2, x: S => S.x + 2.5, tSet: 0.36, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 0.6 * p * p },
-  { id: 'rsemiL', name: 'Cセミ（相手のレフトが移動）', who: 2, x: S => S.x - 1.4, tSet: 0.6, z: -0.6, dL: 0.07, fast: true, via: (S, ax) => new V3(ax - 0.3, 0, -2.4), w: p => 0.5 * p * p },
-  { id: 'semiR', name: 'Cセミ（ライト時間差：Cクイックの囮 → 相手のライト）', who: 0, x: S => S.x - 1.4, tSet: 0.6, z: -0.6, dL: 0.05, fast: true, w: p => 0.8 * p * p },
-  { id: 'Cr', name: 'Cクイック（相手のライトが打つ）', who: 0, x: S => S.x - 0.8, tSet: 0.30, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 0.6 * p * p },
-  { id: 'xjisa', name: 'Aセミ（ライト移動時間差：相手のライトが囮の後ろを回り込む）', who: 0, x: S => S.x + 1.75, tSet: 0.6, z: -0.6, dL: 0.09, fast: true, via: (S, ax) => new V3(ax + 0.6, 0, -2.8), w: p => 0.6 * p * p },
-  { id: 'D', name: 'Dクイック', who: 1, x: S => S.x - 2.2, tSet: 0.34, z: -0.5, dL: 0.08, fast: true, quick: true, w: p => 0.6 * p * p },
-  { id: 'broad', name: 'ブロード（相手のミドルが横へ流れながら打つ）', who: 1, x: S => S.x - 2.4, tSet: 0.62, z: -0.6, y: 3.30, dL: 0.09, fast: true, quick: true, drift: -1.0, early: S => new V3(S.x + 1.0, 0, -1.4), w: p => 0.7 * p * p },
-  { id: 'solo', name: '一人時間差（相手のミドルが跳ぶふりをしてから打つ）', who: 1, x: S => S.x + 1.0, tSet: 0.68, fakeFt: 0.30, z: -0.5, dL: 0.09, fast: true, quick: true, solo: true, w: p => 0.6 * p * p },
+  { id: 'bsemi', name: 'Bセミ（相手のレフト）', who: 2, x: S => S.x + 3.05, tSet: 0.66, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.05, fast: true, w: p => 0.8 * p * p },
+  { id: 'Bl', name: 'Bクイック（相手のレフトが打つ）', who: 2, x: S => S.x + 2.5, tSet: 0.36, z: -HIT_QK - 0.05, dL: 0.08, fast: true, quick: true, w: p => 0.6 * p * p },
+  { id: 'rsemiL', name: 'Cセミ（相手のレフトが移動）', who: 2, x: S => S.x - 1.4, tSet: 0.6, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.07, fast: true, via: (S, ax) => new V3(ax - 0.3, 0, -2.4), w: p => 0.5 * p * p },
+  { id: 'semiR', name: 'Cセミ（ライト時間差：Cクイックの囮 → 相手のライト）', who: 0, x: S => S.x - 1.4, tSet: 0.6, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.05, fast: true, w: p => 0.8 * p * p },
+  { id: 'Cr', name: 'Cクイック（相手のライトが打つ）', who: 0, x: S => S.x - 0.8, tSet: 0.30, z: -HIT_QK - 0.05, dL: 0.08, fast: true, quick: true, w: p => 0.6 * p * p },
+  { id: 'xjisa', name: 'Aセミ（ライト移動時間差：相手のライトが囮の後ろを回り込む）', who: 0, x: S => S.x + 1.75, tSet: 0.6, z: -HIT_PAR - (oldHit ? 0.05 : 0), dL: 0.09, fast: true, via: (S, ax) => new V3(ax + 0.6, 0, -2.8), w: p => 0.6 * p * p },
+  { id: 'D', name: 'Dクイック', who: 1, x: S => S.x - 2.2, tSet: 0.34, z: -HIT_QK - 0.05, dL: 0.08, fast: true, quick: true, w: p => 0.6 * p * p },
+  { id: 'broad', name: 'ブロード（相手のミドルが横へ流れながら打つ）', who: 1, x: S => S.x - 2.4, tSet: 0.62, z: -HIT_PAR - (oldHit ? 0.05 : 0), y: 3.30, dL: 0.09, fast: true, quick: true, drift: -1.0, early: S => new V3(S.x + 1.0, 0, -1.4), w: p => 0.7 * p * p },
+  { id: 'solo', name: '一人時間差（相手のミドルが跳ぶふりをしてから打つ）', who: 1, x: S => S.x + 1.0, tSet: 0.68, fakeFt: 0.30, z: -HIT_QK - 0.05, dL: 0.09, fast: true, quick: true, solo: true, w: p => 0.6 * p * p },
   // 後衛（バックアタック）：後衛のアウトサイド（diggers[0]）が3mラインの後ろから跳ぶ。打点は前衛より低い（3.32m）
   { id: 'pipe', name: 'パイプ（バックアタック）', who: 'back', x: S => S.x + 0.8, tSet: 1.3, z: -2.5, y: 3.32, dL: 0.02, w: p => 0.8 },
   { id: 'pipeP', name: 'パイプ（速いバックアタック）', who: 'back', x: S => S.x + 0.8, tSet: 0.93, z: -2.5, y: 3.32, dL: 0.05, w: p => 1.0 * p },
@@ -11092,7 +11182,7 @@ function update(dt) {
       else if (preRun) { /* 先に横へ走っている（上で動かした） */ }
       else if (sp.block && !isFinite(tA)) moveTo(h.pos, new V3(h.pos.x, 0, sp.p.z), 4.8 * dt); // トスが上がるまでは、横へは動かずネット際で待つ
       else if (sp.block) moveTo(h.pos, sp.p, 4.8 * dt);
-      else runTo(R_, h.pos, sp.p, easeV(4.8, Math.hypot(sp.p.x - h.pos.x, sp.p.z - h.pos.z), oppHitEst() - 0.45) * dt, dt); // 拾う位置へ：走る向きへ体を向け、斜めはカーブ
+      else runTo(R_, h.pos, sp.p, easeV(4.8, Math.hypot(sp.p.x - h.pos.x, sp.p.z - h.pos.z), oppHitEst() - (frontMates().includes(k) ? 0.7 : 0.45)) * dt, dt); // 拾う位置へ：走る向きへ体を向け、斜めはカーブ
       if (sp.block && h.pos.z < 1.3) { // すり抜けない：自分（前衛でネット際にいるとき）と、ほかのブロッカー
         const yieldMe = sp.followMe && h.y === 0 && px0 < me.pos.x; // 自分に合わせて動くミドルは、地面にいる間は自分に押されて内側へずれる（自分の内側にいるときだけ）
         if (setterFront() && me.pos.z < 1.3) { if (yieldMe) h.pos.x = Math.min(h.pos.x, me.pos.x - BLOCK_GAP); else keepSide(h.pos, px0, me.pos.x); }
@@ -11183,6 +11273,7 @@ function update(dt) {
     const nw = game.serving === 'us' && serveNetWait() && frontMates().includes(k) && !h.plan;
     h.mesh.userData.ready = nw && !serveOverNet();
     if (nw) { h.y = 0; arms[0].rotation.x = arms[1].rotation.x = serveOverNet() ? 2.5 : 1.4; } // ネットを越えたら両手を上げてブロックの構え
+    if (h.plan == null || now > h.plan.tp) h.pos.z = Math.max(h.pos.z, spkFloor(h.mesh, h.pos.z)); // 打ったあとは着地するまで前へ滑らない
     { // 1コマに動ける量：空中は秒速6m・地上は秒速9.5mまで。速攻で空中のまま跳ぶ位置が決め直されると、体が1コマ50cm（秒速30m）飛んでいた（2026-12-06「直して」）
       const pp = h._pp || (h._pp = { x: h.pos.x, z: h.pos.z, y: h.y, t: now });
       if (!window.__noMateCap && now - pp.t < 0.05 && now > pp.t) { const dx = h.pos.x - pp.x, dz = h.pos.z - pp.z, L = Math.hypot(dx, dz), mx = (h.y > 0.02 && pp.y > 0.02 ? 6 : 9.5) * (now - pp.t); if (L > mx && L < 1.0) { h.pos.x = pp.x + dx / L * mx; h.pos.z = pp.z + dz / L * mx; } } /* 1m以上は点の間の並び直し（瞬間移動）なのでそのまま */
@@ -11304,7 +11395,7 @@ function update(dt) {
            なぜ：2026-12-06「先に入れる」の点検で見つけた。速いトス（0.6秒）だと、決めた瞬間にもう跳びの途中になり、床から1コマで47cm浮いていた（ワープ）。試験用 window.__noDecoyLate */
       }
     }
-    else if ((rally.phase === 'set' || rally.phase === 'dead') && rally.offBlock && rally.offBlock.includes(b) && !rally.oppAtk) { const os = offBlockSpot(b, (rally.setTf || 1) > OPEN_TF); goal = os.x; zGoal = os.z; sp = 2.5; zSp = 3.5; run = true; } // オフブロッカー：斜め後ろへ下がり、フェイントや短いクロスに備える（実測：アタックラインまでは下がりきらない。2026-12-06）
+    else if ((rally.phase === 'set' || rally.phase === 'dead') && rally.offBlock && rally.offBlock.includes(b) && !rally.oppAtk) { const os = offBlockSpot(b, (rally.setTf || 1) > OPEN_TF); goal = os.x; zGoal = os.z; sp = 2.5; zSp = window.__noOffB ? 3.5 : 5; run = true; } // オフブロッカー：斜め後ろへ下がり、フェイントや短いクロスに備える（実測：アタックラインまでは下がりきらない。2026-12-06）
     else if (now >= b.reactAt && rally.T) {
       // B8：スイングブロック。最初の一歩から加速して横へ（3歩のクロスステップ）
       goal = wallOn() ? wallX(b, rally.T.x) : clamp(rally.T.x, b.min, b.max); sp = b.speed * OPP_BSPD() * clamp(0.35 + (now - b.reactAt) / 0.25, 0.35, 1.3); swinging = Math.abs(goal - b.x) > 0.3;
@@ -11359,7 +11450,7 @@ function update(dt) {
     if (b.y > 0.05) b._airT = now; const landed = !window.__oldArmDown && b.y === 0 && ((b._airT != null && now >= b._airT && now - b._airT < 1.2) || rally.phase === 'dead'); // 跳んだあと・ラリーが終わったあとは、腕を下ろしておく
     const bDown = b.y > 0 && (u > (window.__oldArmDown ? 0.35 : 0.12) || (!window.__oldArmDown && !!b._air && (now - b._air.t0) / 0.37 > 0.12)) && !(rally.oppAtk && b === rally.oppAtk.b); // ブロックの頂点を過ぎたら手を下ろす（打つ人は除く）
     const ax0 = arms[0].rotation.x;
-    arms[0].rotation.x = arms[1].rotation.x = bDown ? -0.3 : b.y > 0 ? -3.0 : approaching ? 0.9 : recvPose || (offPose && !landed) ? -0.9 : landed ? -0.2 : waitPose ? -0.2 : swinging ? -0.9 : -2.3; // 助走は腕を後ろへ、スイングは腕を振る。受ける人・下がった人はレシーブの構え
+    arms[0].rotation.x = arms[1].rotation.x = bDown ? -0.3 : b.y > 0 ? -3.0 : approaching ? 0.9 : recvPose || (offPose && (!landed || offReady(b.mesh))) ? -0.9 : landed ? -0.2 : waitPose ? -0.2 : swinging ? -0.9 : -2.3; // 助走は腕を後ろへ、スイングは腕を振る。受ける人・下がった人はレシーブの構え
     if (!window.__oldArmDown && b.y === 0 && arms[0].rotation.x === -2.3 && ax0 > -2.3 && ax0 <= 0) arms[0].rotation.x = arms[1].rotation.x = Math.max(-2.3, ax0 - 8 * dt); // 構えへ戻すときは一気に上げない
     if (b.y > 0 && rally.phase === 'defense' && rally.oppAtk && b === rally.oppAtk.b) { const hi = b.lefty ? 0 : 1; arms[hi].rotation.x = now < rally.oppAtk.t ? -3.1 : -0.6; arms[1 - hi].rotation.x = -2.5; if (!window.__oldArmDown && b._air && (now - b._air.t0) / 0.37 > 0.12 && !(now < rally.oppAtk.t && rally.oppAtk.t - now < 0.5)) arms[0].rotation.x = arms[1].rotation.x = -0.3; } // 打つ腕（利き腕）だけ高く上げて振り下ろす
   }
@@ -11376,7 +11467,7 @@ function update(dt) {
     const gap = c.x - a.x;
     if (gap < BLOCK_GAP) { const push = Math.min((BLOCK_GAP - gap) / 2, window.__noPushCap ? 9 : 3 * dt / 2); /* 押し分けは秒速3mまで（2回くり返すので1回あたり半分）。上限がなく、重なっていた2人が1コマで最大47cm離されていた（2026-12-06「全て直して」） */ a.x = clamp(a.x - push, -4.4, 4.4); c.x = clamp(c.x + push, -4.4, 4.4); }
   }
-  for (const b of B) b.mesh.position.set(b.x, b.y, b.z);
+  for (const b of B) { b.z = -Math.max(-b.z, spkFloor(b.mesh, -b.z)); b.mesh.position.set(b.x, b.y, b.z); }
   // 相手のアタッカーの体の向き：助走中は走る向き、踏み切りまでに打つ向き（レフトの打ち方＝ネット、ライトの打ち方＝コートの内側へ35°）へそろえ、着地したら戻す
   for (const b of B) {
     const oa = rally.oppAtk;
@@ -11470,14 +11561,12 @@ function update(dt) {
     { const mm = meMesh(); if (mm && mm.geometry.index !== fpIndex(mm)) mm.geometry.setIndex(mm.userData.fp); } // 頭と首を描かない
     meBody.userData.rig.model.map.head.getWorldPosition(_eyeV);
     if (meBody.userData.clipOff) _eyeV.sub(meBody.userData.clipOff); // 指にボールを収めるために体をずらしたぶんは、目の位置に入れない
-    /* 目線の揺れ止め：頭の骨は走る1歩ごとに上下・左右へ動く。人は目と首でそれを打ち消しているので、カメラへそのまま出すと揺れすぎる。
-       体の位置（me.pos）から頭までのずれだけを、体の向きで見た前後・左右・上下に分けてゆっくり追う。移動・ジャンプそのものは遅れない。
-       トス・レシーブ・ブロック・飛びこみなどの動きの間は、手とボールの見え方が変わらないよう今までどおり頭に付ける。試験用 window.__rawEye */
-    { const ud = meBody.userData, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), ex = _eyeV.x - me.pos.x, ez = _eyeV.z - me.pos.z, R = ex * cy - ez * sy, B = ex * sy + ez * cy, Y = _eyeV.y - me.y, S = me.eyeS || (me.eyeS = { R, B, Y, b: 1, t: now });
-      const act = (ud.clipW || 0) > 0.02 || me.y > 0.02 || me.dive || me.crash || me.dig || dt <= 0 || now - S.t > 0.2 || now < S.t ? 1 : 0; S.t = now;
-      S.b += (act - S.b) * Math.min(1, dt * (act ? 14 : 5)); const q = act && S.b > 0.97 ? 1 : 1 - Math.exp(-dt * _lerp(2.2, 45, S.b * S.b)), far = (v, w, m) => clamp(v + (w - v) * q, w - m, w + m);
-      S.R = far(S.R, R, 0.25); S.B = far(S.B, B, 0.25); S.Y = far(S.Y, Y, 0.3);
-      if (!window.__rawEye) { _eyeV.x = me.pos.x + S.R * cy + S.B * sy; _eyeV.z = me.pos.z - S.R * sy + S.B * cy; _eyeV.y = S.Y + me.y; } }
+    /* 目線の固定：移動中・立っている間は、頭の骨を追わず、体の位置から決まった高さ（立ったときの目の高さ）にカメラを置く。1歩ごとの揺れは0になる（経験者 2026-12-17「視界が揺れすぎ」→「完全になくす」）。
+       トス・レシーブ・飛びこみなどの動作の間だけ、手とボールの見え方が変わらないよう頭に付ける。つなぎは入り0.14秒・戻り0.4秒。試験用 window.__rawEye */
+    { const ud = meBody.userData, act = (ud.clipW || 0) > 0.02 || me.dive || me.crash || me.dig;
+      if (me.eyeT == null || now - me.eyeT > 0.3 || now < me.eyeT) me.eyeW = act ? 1 : 0; me.eyeT = now;
+      me.eyeW = clamp(me.eyeW + (act ? dt / 0.14 : -dt / 0.4), 0, 1);
+      if (!window.__rawEye) { const w = me.eyeW * me.eyeW * (3 - 2 * me.eyeW); _eyeV.set(_lerp(me.pos.x + Math.sin(me.yaw) * 0.03, _eyeV.x, w), _lerp(FP_EYE_Y + me.y, _eyeV.y, w), _lerp(me.pos.z + Math.cos(me.yaw) * 0.03, _eyeV.z, w)); } }
     camera.position.set(_eyeV.x - Math.sin(me.yaw) * 0.03, _eyeV.y + 0.08 - 0.4 * me.crouch, _eyeV.z - Math.cos(me.yaw) * 0.03);
     { const ck = crashK(); if (ck) { camera.position.x -= me.crash.nx * 0.14 * ck; camera.position.z -= me.crash.nz * 0.14 * ck; } } // 板にはね返される
   } else if (!replay) { meBody.visible = false; heroAura.visible = true; for (const h of hands) h.visible = true; }
